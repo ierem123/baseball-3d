@@ -4282,18 +4282,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     const torSw = smooth(0.07, 0.55, swProg);
     const fin = smooth(0.52, 1.0, swProg);
     const coil = smooth(0.0, 0.14, swProg) * (1 - smooth(0.14, 0.36, swProg));
-    let hipsYaw = lerp(0.84 + loadAmt * 0.06 + coil * 0.10, -0.66, hipSw);
-    let torsoYaw = lerp(0.96 + loadAmt * 0.10 + coil * 0.10 + wag * 0.45, -0.80, torSw);
-    let lean = 0.19 + 0.05 * loadAmt + 0.10 * Math.sin(Math.min(1, swProg / 0.7) * Math.PI) - 0.26 * fin;
+    let hipsYaw = lerp(1.24 + loadAmt * 0.08 + coil * 0.12, -0.62, hipSw);
+    let torsoYaw = lerp(1.34 + loadAmt * 0.10 + coil * 0.12 + wag * 0.35, -0.78, torSw);
+    let lean = 0.13 + 0.04 * loadAmt + 0.09 * Math.sin(Math.min(1, swProg / 0.7) * Math.PI) - 0.22 * fin;
     let roll = 0;
-    // athletic knee bend: sink into the legs with a slightly wider stance, gentle weight sway
-    let hipX = 0.02 + 0.03 * torSw;
-    let hipZ = -0.01 + 0.075 * smooth(0.06, 0.5, swProg) + sway * 0.008;
-    let hipY = 0.880 - 0.028 * loadAmt - 0.03 * smooth(0.08, 0.48, swProg) + sway * 0.006;
-    // feet: wider athletic base; front foot steps toward the pitch on load
-    let footL = [-0.118, 0.085, 0.255 + 0.13 * loadAmt + 0.02 * smooth(0.3, 0.5, swProg) - 0.05 * fin];
-    let footR = [0.095, 0.085, -0.275];
-    let footYawL = lerp(0.40, 0.12, torSw);
+    // athletic knee bend: sit into the legs with a wide balanced KBO stance
+    let hipX = 0.01 + 0.04 * torSw;
+    let hipZ = -0.01 + 0.085 * smooth(0.06, 0.5, swProg) + sway * 0.008;
+    let hipY = 0.835 - 0.025 * loadAmt - 0.025 * smooth(0.08, 0.48, swProg) + sway * 0.005;
+    // feet: wide athletic base parallel to the plate; lead foot strides on load
+    let footL = [-0.06, 0.085, 0.33 + 0.12 * loadAmt + 0.02 * smooth(0.3, 0.5, swProg) - 0.04 * fin];
+    let footR = [0.04, 0.085, -0.31];
+    let footYawL = lerp(1.15, 0.18, torSw);
     let footYawR = hipsYaw;
     let footPitchR = 0.42 * hipSw; // back foot rolls onto the toe as the hips open
     let footPitchL = 0;
@@ -4343,8 +4343,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       headYaw = watchYaw * track + Math.sin(flipStepPhase) * 0.05 * flipWBlend;
       headPitch = -watchUp * track;
     } else {
-      headYaw = lerp(torsoYaw * 0.42 + 0.22 + wag * 0.4, torsoYaw * 0.3 + 0.05, torSw);
-      headPitch = -0.06 - 0.04 * loadAmt;
+      // look squarely over the lead shoulder straight at the pitcher
+      headYaw = lerp(0.18 + wag * 0.25, torsoYaw * 0.25 + 0.05, torSw);
+      headPitch = -0.05 - 0.03 * loadAmt;
     }
     const headX = rig.neckBase.x + 0.025 * Math.sin(headYaw) * -1;
     const headYv = rig.neckBase.y + 0.135 + headBob;
@@ -4355,17 +4356,17 @@ window.addEventListener("unhandledrejection", function(ev) {
       -0.55, 0.15, 1.0, 0.55, 0.15, 1.0,
       footYawL, footYawR, footPitchL, footPitchR, 0.088);
 
-    // ── bat path & hands ──
+    // ── bat path & hands (natural right-handed chest-high ready stance) ──
     const Hkeys = [
-      [0.00, [0.03 + loadAmt * -0.02, 1.42 - loadAmt * 0.02 + wag * 0.42, -0.21 - loadAmt * 0.03]],
-      [0.20, [0.10, 1.30, -0.01]],
+      [0.00, [0.16 + loadAmt * -0.03, 1.24 - loadAmt * 0.02 + wag * 0.32, -0.17 - loadAmt * 0.04]],
+      [0.20, [0.19, 1.18, -0.02]],
       [0.50, [0.47, 1.05, 0.31]],
       [0.72, [0.43, 1.30, 0.43]],
       [1.00, [-0.03, 1.47, 0.27]]
     ];
     const Dkeys = [
-      [0.00, norm3([-0.20 + sway * 0.05, 0.86, -0.47])],
-      [0.20, norm3([-0.44, 0.82, -0.36])],
+      [0.00, norm3([-0.08 + sway * 0.04, 0.84, -0.52])],
+      [0.20, norm3([-0.26, 0.80, -0.44])],
       [0.36, norm3([0.10, 0.14, -0.98])],
       [0.50, norm3([0.90, 0.10, -0.42])],
       [0.70, norm3([0.08, 0.86, 0.50])],
@@ -4386,10 +4387,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else hideBat(rig);
     rig.batKnob = knob; rig.batDir = bd; rig.batReleased = batReleased;
 
-    // hands on the grip: top hand = left, bottom = right
-    let hl = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
-    let hr = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
-    let eHintL = [-0.75, -0.55, -0.35], eHintR = [0.75, -0.55, -0.45];
+    // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left, top (power) hand = right
+    let hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
+    let hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
+    let eHintL = [-0.40, -0.78, 0.35], eHintR = [0.55, -0.75, -0.45];
     if (isFlip) {
       const walkSwing = Math.sin((batterWalk(bfT) ? batterWalk(bfT).dist : 0) * (Math.PI / 0.62));
       // left hand lets go right away and swings loose at the side while walking
