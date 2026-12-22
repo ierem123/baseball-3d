@@ -2123,16 +2123,33 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     S.throwAnim = prog;
     const armAng = throwArmAngle(prog);
+    // right throwing hand position
     const hx = f.x + rX * 0.28 + fX * Math.sin(armAng) * 0.42;
     const hy = 1.32 + Math.cos(armAng) * 0.40;
     const hz = f.z + rZ * 0.28 + fZ * Math.sin(armAng) * 0.42;
-    if (play.pickupStart && prog < 0.28) {
-      const u = prog / 0.28;
+    // left glove hand position (reaches low/forward in front of chest)
+    const gx = f.x - rX * 0.24 + fX * 0.30;
+    const gy = 1.02;
+    const gz = f.z - rZ * 0.24 + fZ * 0.30;
+    if (prog < 0.26) {
+      // Stage 1: catch smoothly into the LEFT glove
+      const u = prog / 0.26;
       const e = u * u * (3 - 2 * u);
-      b.x = lerp(play.pickupStart.x, hx, e);
-      b.y = lerp(play.pickupStart.y, hy, e);
-      b.z = lerp(play.pickupStart.z, hz, e);
+      const sx = play.pickupStart ? play.pickupStart.x : gx;
+      const sy = play.pickupStart ? play.pickupStart.y : gy;
+      const sz = play.pickupStart ? play.pickupStart.z : gz;
+      b.x = lerp(sx, gx, e);
+      b.y = lerp(sy, gy, e);
+      b.z = lerp(sz, gz, e);
+    } else if (prog < 0.46) {
+      // Stage 2: transfer from LEFT glove across chest into RIGHT throwing hand
+      const u = (prog - 0.26) / 0.20;
+      const e = u * u * (3 - 2 * u);
+      b.x = lerp(gx, hx, e);
+      b.y = lerp(gy, hy, e);
+      b.z = lerp(gz, hz, e);
     } else {
+      // Stage 3: follow RIGHT throwing hand windup & release
       b.x = hx; b.y = hy; b.z = hz;
     }
   }
@@ -2156,9 +2173,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (play.cutoffToHome && play.throwTarget === 200) {
       const ss = S.fielders[2];
       const b = S.ball;
+      const fromF = play.holder != null ? getDefender(play.holder) : null;
       if (ss) {
-        b.x = ss.x; b.y = 1.25; b.z = ss.z;
-        ss.catchYaw = Math.atan2(S.ball.x - ss.x, S.ball.z - ss.z);
+        ss.catchYaw = Math.atan2((fromF ? fromF.x : b.x) - ss.x, (fromF ? fromF.z : b.z) - ss.z);
+        ss.receiveYaw = ss.catchYaw;
+        ss.receiveT = 0.34;
+        b.x = ss.x; b.y = 1.05; b.z = ss.z;
       }
       b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
       play.cutoffToHome = false;
@@ -2179,7 +2199,17 @@ window.addEventListener("unhandledrejection", function(ev) {
     const tb = play.throwTarget;
     const tp = basePos(tb);
     const b = S.ball;
-    b.x = tp.x; b.y = 1.1; b.z = tp.z; b.vx = 0; b.vy = 0; b.vz = 0;
+    const fromF = play.holder != null ? getDefender(play.holder) : null;
+    const recvIdx = tb === 1 ? 0 : (tb === 2 ? (play.holder !== 1 ? 1 : 2) : (tb === 3 ? 3 : -1));
+    const rf = recvIdx >= 0 ? getDefender(recvIdx) : null;
+    if (rf) {
+      rf.receiveT = 0.45;
+      rf.receiveYaw = Math.atan2((fromF ? fromF.x : b.x) - rf.x, (fromF ? fromF.z : b.z) - rf.z);
+      b.x = rf.x; b.y = 1.05; b.z = rf.z;
+    } else {
+      b.x = tp.x; b.y = 1.05; b.z = tp.z;
+    }
+    b.vx = 0; b.vy = 0; b.vz = 0;
     const list = S.runners.filter((r) => r.dest === tb && r.state !== "out" && r.state !== "score");
     let outRunner = null, safeRunner = null;
     for (let i = 0; i < list.length; i++) {
@@ -3621,35 +3651,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     addWing(1); addWing(-1);
 
-    // ── dugouts (simple recessed benches along each foul line) ──
-    [-1, 1].forEach(function (s) {
-      const g = new T3.Group();
-      const back = new T3.Mesh(new T3.BoxGeometry(0.3, 2.4, 10), new T3.MeshLambertMaterial({ color: 0x0d2a3d }));
-      back.position.set(s * 27.2, 1.2, 14.5); g.add(back);
-      const roof = new T3.Mesh(new T3.BoxGeometry(3.4, 0.22, 10.6), new T3.MeshLambertMaterial({ color: 0x14324a }));
-      roof.position.set(s * 25.6, 2.45, 14.5); g.add(roof);
-      const bench = new T3.Mesh(new T3.BoxGeometry(1.6, 0.12, 8.5), new T3.MeshLambertMaterial({ color: 0x23425c }));
-      bench.position.set(s * 26.3, 0.5, 14.5); g.add(bench);
-      // padded front rail + posts along the field edge of the dugout
-      const railMatD = new T3.MeshStandardMaterial({ color: 0xa9bccf, roughness: 0.35, metalness: 0.55 });
-      const railTop = new T3.Mesh(new T3.CylinderGeometry(0.045, 0.045, 9.8, 8), railMatD);
-      railTop.rotation.x = Math.PI / 2; railTop.position.set(s * 24.55, 1.06, 14.5); g.add(railTop);
-      const railMid = new T3.Mesh(new T3.CylinderGeometry(0.03, 0.03, 9.8, 6), railMatD);
-      railMid.rotation.x = Math.PI / 2; railMid.position.set(s * 24.55, 0.62, 14.5); g.add(railMid);
-      for (let k = 0; k < 7; k++) {
-        const post = new T3.Mesh(new T3.CylinderGeometry(0.035, 0.035, 1.06, 6), railMatD);
-        post.position.set(s * 24.55, 0.53, 9.7 + k * 1.6); g.add(post);
-      }
-      // padded rail cover (team-colour strip on the top rail)
-      const padRail = new T3.Mesh(new T3.BoxGeometry(0.10, 0.09, 9.6), new T3.MeshStandardMaterial({ color: 0x1b3a57, roughness: 0.85 }));
-      padRail.position.set(s * 24.55, 1.13, 14.5); g.add(padRail);
-      // water cooler + bat rack silhouettes on the bench
-      const cooler = new T3.Mesh(new T3.BoxGeometry(0.5, 0.75, 0.5), new T3.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.6 }));
-      cooler.position.set(s * 25.6, 0.93, 11.2); g.add(cooler);
-      const rack = new T3.Mesh(new T3.BoxGeometry(0.16, 1.1, 1.6), new T3.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.8 }));
-      rack.position.set(s * 26.0, 1.1, 16.8); g.add(rack);
-      worldGroup.add(g);
-    });
+    // dugouts removed per user request (looked like sheds protruding into foul territory)
 
     // ── light towers ──
     const TOWERS = [{ x: -76, z: 96 }, { x: 76, z: 96 }, { x: -38, z: -27 }, { x: 38, z: -27 }];
@@ -4387,9 +4389,9 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // ── bat path & hands: smooth coil → lag → flush contact → full extension → high wrap finish ──
     const Hkeys = [
-      [0.00, [0.22 + loadAmt * -0.02, 1.28 - loadAmt * 0.02 + wag * 0.28, -0.09 - loadAmt * 0.04]],
-      [0.14, [0.18, 1.25, -0.14]],  // load / coil back slightly
-      [0.28, [0.24, 1.15, 0.04]],   // hands slot inside the ball
+      [0.00, [0.22 + loadAmt * -0.02, 1.28 - loadAmt * 0.08 + wag * 0.28, -0.09 - loadAmt * 0.06]],
+      [0.14, [0.18, 1.21, -0.15]],  // loaded drop for explosive drive
+      [0.28, [0.24, 1.13, 0.04]],   // hands slot inside the ball
       [0.42, [0.42, 1.08, 0.26]],   // contact point out front
       [0.56, [0.48, 1.18, 0.46]],   // full two-hand extension through the ball
       [0.72, [0.24, 1.38, 0.44]],   // high wrap past lead shoulder
@@ -4397,8 +4399,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, [-0.18, 1.38, 0.04]]   // balanced proud finish
     ];
     const Dkeys = [
-      [0.00, norm3([-0.10 + sway * 0.03, 0.88, -0.46])],
-      [0.14, norm3([-0.14, 0.88, -0.45])],  // slight barrel tip on coil
+      [0.00, norm3([-0.10 + sway * 0.03, 0.88 - loadAmt * 0.16, -0.46 - loadAmt * 0.20])],
+      [0.14, norm3([-0.14, 0.72, -0.66])],  // slight barrel drop right before firing
       [0.28, norm3([0.05, 0.28, -0.96])],   // lag behind the shoulders
       [0.42, norm3([0.98, 0.06, -0.16])],   // flush square barrel across plate
       [0.56, norm3([0.58, 0.34, 0.74])],    // explosive whip out to left-center
@@ -4641,6 +4643,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       eHintL = [-0.8, -0.3, 0.0]; eHintR = [0.7, 0.5, -0.6];
       gloveRot = [-0.2, 0.2, 0.1];
       headYaw = -torsoYaw * 0.75; headPitch = -0.08;
+    } else if (pose === "receive_glove") {
+      // reach forward with the LEFT glove hand to catch an incoming throw at the base
+      hipY = 0.86; hipZ = 0.05; lean = 0.24; torsoYaw = -0.22; hipsYaw = -0.10;
+      footL = [-0.14, 0.085, 0.26]; footR = [0.14, 0.085, -0.16];
+      handL = [-0.10, 1.05, 0.56]; handR = [0.22, 0.96, 0.24];
+      eHintL = [-0.55, -0.25, 0.25]; eHintR = [0.75, -0.35, -0.20];
+      gloveRot = [-0.15, 0.0, 0.1];
+      headPitch = -0.10; headYaw = 0.10;
     } else if (pose === "dive") {
       // Athletic horizontal Superman layout: launch arc → full-extension slide → smooth recovery
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
@@ -4837,15 +4847,20 @@ window.addEventListener("unhandledrejection", function(ev) {
       camGoal.tx = fx; camGoal.ty = 1.15; camGoal.tz = fz;
       camGoal.fov = clamp(36 - dl * 0.09, 19, 36);
     } else if (inPlay && (p.stage === "windup" || p.stage === "throw" || p.stage === "after")) {
-      // ── throw / relay: telephoto camera rides with the ball (shot-put on the fielder, pans to the bag) ──
+      // ── throw / relay: smoothly tracks both the ball and the target bag with wider FOV so it never loses the ball ──
       cat = "throw";
-      const bx = b.x, by = b.y, bz = b.z;
-      camGoal.px = clamp(bx * 0.24, -8, 22); camGoal.py = 6.8 + clamp(bz * 0.025, 0, 3.0); camGoal.pz = clamp(bz * 0.27 - 9.5, -12, 32);
-      camGoal.tx = bx; camGoal.tz = bz;
-      const dT = Math.hypot(bx - camGoal.px, bz - camGoal.pz);
-      const tA = Math.atan2((by + 3.0) - camGoal.py, dT), bA = Math.atan2(0.0 - camGoal.py, dT);
-      camGoal.ty = camGoal.py + Math.tan(tA * 0.52 + bA * 0.48) * dT;
-      camGoal.fov = clamp(((tA - bA) * 180 / Math.PI) / 0.72, 10, 46);
+      const tp = throwDestPos(p);
+      const lead = p.stage === "throw" ? 0.35 : 0.12;
+      const fx = tp ? lerp(b.x, tp.x, lead) : b.x;
+      const fz = tp ? lerp(b.z, tp.z, lead) : b.z;
+      const distTB = tp ? Math.hypot(tp.x - b.x, tp.z - b.z) : 12;
+      camGoal.px = clamp(fx * 0.22, -10, 18);
+      camGoal.py = 7.6 + clamp(distTB * 0.06, 0, 4.0);
+      camGoal.pz = clamp(fz * 0.25 - 11.5, -14, 24);
+      camGoal.tx = fx;
+      camGoal.ty = Math.max(1.0, b.y * 0.55);
+      camGoal.tz = fz;
+      camGoal.fov = clamp(28 + distTB * 0.38, 28, 48);
     } else if (inPlay && (p.hr || p.willHR) && p.batFlip && p.batFlipT >= 1.55) {
       // ── follow the ball out over the fence (stadium + fireworks in frame) ──
       cat = "hr";
@@ -4856,8 +4871,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const topHr = Math.atan2((lb.y + 3.5) - camGoal.py, dhr), botHr = Math.atan2(2.0 - camGoal.py, dhr);
       camGoal.ty = camGoal.py + Math.tan(topHr * 0.76 + botHr * 0.24) * dhr;
       camGoal.fov = clamp(((topHr - botHr) * 180 / Math.PI) / 0.78, 16, 54);
-    } else if (inPlay && p.t >= 0.42) {
-      // ── live ball tracking broadcast camera (after showing the full swing & contact!) ──
+    } else if (inPlay && p.t >= 0.22) {
+      // ── live ball tracking broadcast camera (after a crisp glimpse of contact & swing!) ──
       cat = "track";
       const ch = (p.chaserIdx != null && p.chaserIdx >= 0) ? getDefender(p.chaserIdx) : null;
       const dist = Math.hypot(b.x, b.z);
@@ -4884,9 +4899,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       camGoal.px = -0.16; camGoal.py = 1.48 + breathe; camGoal.pz = -2.65;
       camGoal.tx = -0.05; camGoal.ty = 0.94; camGoal.tz = 5.0;
       camGoal.fov = 58;
-      if (inPlay && p.t < 0.42) {
-        // stay on the batter through contact & follow-through before cutting to field track
-        const ft = clamp(p.t / 0.42, 0, 1);
+      if (inPlay && p.t < 0.22) {
+        // brief crisp glimpse of contact & follow-through before tracking the ball
+        const ft = clamp(p.t / 0.22, 0, 1);
         const e = ft * ft * (3 - 2 * ft);
         camGoal.pz = -2.65 - e * 0.70;
         camGoal.py = 1.48 + e * 0.22;
@@ -4931,7 +4946,10 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function updateCamera(dt) {
     if (!debugCamOn) computeCameraGoal();
-    const k = camSnapNext ? 1 : (1 - Math.exp(-Math.max(0, dt) * 5.0));
+    const dampSpd = (S.phase === "play" && S.play)
+      ? ((S.play.stage === "throw" || S.play.stage === "windup") ? 10.5 : 8.5)
+      : 5.5;
+    const k = camSnapNext ? 1 : (1 - Math.exp(-Math.max(0, dt) * dampSpd));
     camSnapNext = false;
     cam.px += (camGoal.px - cam.px) * k; cam.py += (camGoal.py - cam.py) * k; cam.pz += (camGoal.pz - cam.pz) * k;
     cam.tx += (camGoal.tx - cam.tx) * k; cam.ty += (camGoal.ty - cam.ty) * k; cam.tz += (camGoal.tz - cam.tz) * k;
@@ -5066,7 +5084,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       let yaw = Math.atan2(-f.x, -f.z);
       let armVal = S.throwAnim, diveT = 0, runPhase = null;
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
+      const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
+        (p.throwTarget === 200 && i === 2) ||
+        (p.throwTarget === 1 && i === 0) ||
+        (p.throwTarget === 2 && ((p.holder !== 1 && i === 1) || (p.holder === 1 && i === 2))) ||
+        (p.throwTarget === 3 && i === 3)
+      );
+      if (f.receiveT > 0) f.receiveT = Math.max(0, f.receiveT - (dt || 0.016));
       if (f.diveT > 0) { pose = "dive"; yaw = f.diveYaw; diveT = 1 - f.diveT / (f.diveDur || 0.62); }
+      else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+      else if (isRecvThrow && Math.hypot(f.tx - f.x, f.tz - f.z) <= 1.2) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isHolder && p.throwTarget) {
         const tp = throwDestPos(p);
         const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
@@ -5379,16 +5406,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
 
-    // flying bat after a home-run flip
+    // flying bat after a home-run flip OR gentle bat drop beside home plate on regular hits
     const p = S.play, batRig = RIGS.batter;
-    if (p && p.batFlip && batRig.root.visible && batRig.batReleased) {
+    const isDropHit = p && p.kind === "hit" && !p.batFlip && !p.foulContact && p.t >= 0.30 && !p.ended;
+    const isFlipBat = p && p.batFlip && batRig.root.visible && batRig.batReleased;
+    if (isFlipBat || isDropHit) {
       if (!ENG.flipState || ENG.flipState.play !== p) {
-        const knob = rigWorld(batRig, batRig.batKnob[0], batRig.batKnob[1], batRig.batKnob[2], _V1.clone());
-        const dirW = _V2.set(batRig.batDir[0], batRig.batDir[1], batRig.batDir[2]).applyAxisAngle(UPV, batRig.root.rotation.y).clone();
+        const knob = (batRig.batKnob && isFlipBat)
+          ? rigWorld(batRig, batRig.batKnob[0], batRig.batKnob[1], batRig.batKnob[2], _V1.clone())
+          : new T3.Vector3(BATTER_BOX.x + 0.35, 1.05, BATTER_BOX.z + 0.15);
+        const dirW = (batRig.batDir && isFlipBat)
+          ? _V2.set(batRig.batDir[0], batRig.batDir[1], batRig.batDir[2]).applyAxisAngle(UPV, batRig.root.rotation.y).clone().normalize()
+          : new T3.Vector3(-0.75, 0.35, -0.55).normalize();
         const axis = new T3.Vector3().crossVectors(dirW, UPV); if (axis.lengthSq() < 1e-4) axis.set(1, 0, 0); axis.normalize();
+        const vel = isFlipBat
+          ? new T3.Vector3(dirW.x * 1.55 + 0.80, 3.15 + dirW.y * 0.95, dirW.z * 1.55 + 1.05)
+          : new T3.Vector3(-0.45, 0.55, -0.65);
         ENG.flipState = {
-          play: p, pos: knob, vel: new T3.Vector3(dirW.x * 1.55 + 0.80, 3.15 + dirW.y * 0.95, dirW.z * 1.55 + 1.05),
-          axis: axis, spin: 12.0, q: new T3.Quaternion().setFromUnitVectors(UPV, dirW), age: 0, rest: false
+          play: p, isDrop: !isFlipBat, pos: knob, vel: vel,
+          axis: axis, spin: isFlipBat ? 12.0 : 3.2,
+          q: new T3.Quaternion().setFromUnitVectors(UPV, dirW), age: 0, rest: false
         };
         ENG.flipBat.visible = true;
       }
@@ -5399,15 +5436,23 @@ window.addEventListener("unhandledrejection", function(ev) {
         st.vel.y -= 9.0 * dt;
         _Q1.setFromAxisAngle(st.axis, st.spin * dt);
         st.q.premultiply(_Q1);
-        if (st.pos.y < 0.05) {
-          st.pos.y = 0.05; st.vel.y = Math.abs(st.vel.y) * 0.28; st.vel.x *= 0.55; st.vel.z *= 0.55; st.spin *= 0.55;
-          if (st.vel.y < 0.6) { st.rest = true; st.vel.set(0, 0, 0); st.spin = 0; }
+        if (st.pos.y < 0.045) {
+          st.pos.y = 0.045; st.vel.y = Math.abs(st.vel.y) * (st.isDrop ? 0.18 : 0.28);
+          st.vel.x *= 0.45; st.vel.z *= 0.45; st.spin *= 0.42;
+          if (st.vel.y < 0.45) {
+            st.rest = true; st.vel.set(0, 0, 0); st.spin = 0;
+            // settle the bat flat on the dirt
+            const flat = new T3.Vector3(0, 1, 0).applyQuaternion(st.q);
+            flat.y = 0;
+            if (flat.lengthSq() > 1e-4) flat.normalize(); else flat.set(1, 0, 0);
+            st.q.setFromUnitVectors(UPV, flat);
+          }
         }
       }
       ENG.flipBat.position.copy(st.pos);
       ENG.flipBat.quaternion.copy(st.q);
-      if (st.age > 6 || !p || p.ended) ENG.flipBat.visible = false;
-    } else if (!p || !p.batFlip) {
+      if (st.age > 8 || !p || p.ended) ENG.flipBat.visible = false;
+    } else if (!p || (!p.batFlip && p.kind !== "hit")) {
       ENG.flipState = null;
       ENG.flipBat.visible = false;
     }
