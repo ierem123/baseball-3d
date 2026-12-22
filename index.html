@@ -5692,7 +5692,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < list.length && n < 64; i++) {
       const s = list[i];
       const a = clamp(s.life / 0.20, 0, 1);
-      const len = 0.018 + 0.030 * a; // streak length in seconds of travel (short, crisp sparks)
+      const len = 0.010 + 0.020 * a; // streak length in seconds of travel (tight, crisp sparks)
       pos[n * 6] = s.x; pos[n * 6 + 1] = s.y; pos[n * 6 + 2] = s.z;
       pos[n * 6 + 3] = s.x - s.vx * len; pos[n * 6 + 4] = s.y - s.vy * len; pos[n * 6 + 5] = s.z - s.vz * len;
       const r = 1.0, g = s.hot ? 0.96 : 0.80, bl = s.hot ? 0.82 : 0.38;
