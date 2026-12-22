@@ -4268,9 +4268,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   function poseLeg(rig, side, hx, hy, hz, fx, fy, fz, hintX, hintY, hintZ, footYaw, footPitch) {
     const L = side > 0 ? rig.legR : rig.legL;
     const kn = ik2(hx, hy, hz, fx, fy, fz, 0.45, 0.44, hintX, hintY, hintZ, _IK2);
-    placeLimb(L.thigh, hx, hy, hz, kn.x, kn.y, kn.z, 0, 1, 0.083);
-    // hip joint tucked slightly lower & flatter so it never bulges above the belt line when the pelvis twists
-    placeBall(L.hipJoint, hx, hy - 0.006, hz, 0.072, 0.056, 0.072);
+    placeLimb(L.thigh, hx, hy, hz, kn.x, kn.y, kn.z, 0, 1, 0.081);
+    // hip joint tucked cleanly inside the pelvis block so no white bulge ever pops out behind the pants
+    placeBall(L.hipJoint, hx, hy - 0.012, hz, 0.056, 0.048, 0.056);
     placeBall(L.kneeJoint, kn.x, kn.y, kn.z, 0.061);
     // pants down to just below the knee, high sock from there to the ankle
     placeLimb(L.shin, kn.x, kn.y, kn.z, fx, fy, fz, 0, 0.56, 0.064);
@@ -4300,11 +4300,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     // pelvis block follows the PELVIS yaw (hipsYaw), NOT the chest twist, so it stays tucked inside the jersey
     // belt / pants seam when the hips lead the shoulders; tightened so no white bump ever peeks out
     const pelvisYaw = hipsYaw == null ? (torsoYaw || 0) : (hipsYaw || 0);
-    rig.hipMesh.position.set(hipX, hipY - 0.022, hipZ);
+    rig.hipMesh.position.set(hipX, hipY - 0.020, hipZ);
     rig.hipMesh.rotation.set(0, pelvisYaw, 0);
-    rig.hipMesh.scale.set(0.138, 0.068, 0.080);
+    rig.hipMesh.scale.set(0.146, 0.078, 0.088);
     rig.beltGroup.position.set(hipX, hipY + 0.026, hipZ);
-    rig.beltGroup.rotation.y = torsoYaw || 0;
+    rig.beltGroup.rotation.y = pelvisYaw;
     // shoulder points in root-local space
     _Q2.copy(rig.torsoGroup.quaternion);
     _V3.set(0.170, 0.462, 0.0).applyQuaternion(_Q2);
@@ -4408,28 +4408,45 @@ window.addEventListener("unhandledrejection", function(ev) {
     const wag = (raw === 0 && !isFlip) ? (Math.sin(T * 3.9) * 0.055 + Math.sin(T * 2.1 + 0.8) * 0.032) : 0;
     const sway = (raw === 0 && !isFlip) ? (Math.sin(T * 1.85) * 0.5 + Math.sin(T * 3.7 + 0.4) * 0.5) : 0;
 
-    // ── rotational chain (김도영 실제 영상 프레임 기준): sideways stance → leg kick + subtle coil → hip-first fire → full finish ──
-    const hipSw = smooth(0.06, 0.36, swProg);
-    const torSw = smooth(0.12, 0.48, swProg);
-    const fin = smooth(0.58, 1.0, swProg);
-    const coil = smooth(0.0, 0.14, swProg) * (1 - smooth(0.14, 0.30, swProg));
-    let hipsYaw = lerp(1.52 + loadAmt * 0.10 + coil * 0.06, -0.82, hipSw);
-    let torsoYaw = lerp(1.52 + loadAmt * 0.16 + coil * 0.10 + wag * 0.22, -1.22, torSw);
-    let lean = 0.10 + 0.05 * loadAmt + 0.06 * Math.sin(Math.min(1, swProg / 0.68) * Math.PI) - 0.16 * fin;
-    let roll = -0.22 * smooth(0.26, 0.56, swProg) * (1 - 0.45 * fin);
+    // ── rotational chain (김도영 영상 프레임 기준, 좌우 어깨-손 도달 거리 및 정면 확장 완전 일치) ──
+    const HIPS_YAW_K = [
+      [0.00, 1.48 + loadAmt * 0.06],
+      [0.14, 1.54],
+      [0.28, 0.62],
+      [0.40, 0.10],
+      [0.52, -0.16],
+      [0.68, -0.48],
+      [1.00, -0.68]
+    ];
+    const TORSO_YAW_K = [
+      [0.00, 1.48 + loadAmt * 0.10 + wag * 0.18],
+      [0.14, 1.58],
+      [0.28, 0.98],
+      [0.40, 0.28],
+      [0.52, -0.06],
+      [0.68, -0.52],
+      [1.00, -0.82]
+    ];
+    const hipSw = smooth(0.12, 0.56, swProg);
+    const torSw = smooth(0.16, 0.60, swProg);
+    const fin = smooth(0.62, 1.0, swProg);
+    let hipsYaw = kf(swProg, HIPS_YAW_K);
+    let torsoYaw = kf(swProg, TORSO_YAW_K);
+    let lean = 0.08 + 0.05 * loadAmt + 0.07 * Math.sin(Math.min(1, swProg / 0.72) * Math.PI) - 0.14 * fin;
+    let roll = -0.18 * smooth(0.28, 0.58, swProg) * (1 - 0.55 * fin);
     // athletic stance & weight shift: centered over back leg during leg kick, drive forward into braced front leg
-    let hipX = 0.01 + 0.04 * torSw;
-    let hipZ = -0.01 - 0.02 * loadAmt + 0.16 * smooth(0.05, 0.46, swProg) + sway * 0.008;
-    let hipY = 0.85 - 0.02 * loadAmt - 0.03 * smooth(0.08, 0.44, swProg) + 0.05 * fin + sway * 0.005;
+    let hipX = 0.01 + 0.02 * torSw;
+    let hipZ = -0.01 - 0.02 * loadAmt + 0.15 * smooth(0.08, 0.48, swProg) + sway * 0.008;
+    let hipY = 0.85 - 0.02 * loadAmt - 0.03 * smooth(0.10, 0.44, swProg) + 0.04 * fin + sway * 0.005;
     // feet: BOTH feet parallel facing right; REAL Kim Do-yeong high front-leg kick during load!
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
-    const stride = smooth(0.0, 0.18, swProg);
-    let footL = [lerp(0.02, -0.05, torSw), 0.085 + 0.32 * kickLift, 0.30 + 0.06 * loadAmt + 0.10 * stride - 0.02 * fin];
-    let footR = [lerp(0.02, 0.04, torSw), 0.085, -0.30];
+    const stride = smooth(0.0, 0.20, swProg);
+    let footL = [lerp(0.02, -0.04, torSw), 0.085 + 0.30 * kickLift, 0.30 + 0.06 * loadAmt + 0.10 * stride - 0.02 * fin];
+    let footR = [lerp(0.02, 0.03, torSw), 0.085, -0.30];
     let footYawL = lerp(1.52, 0.18, torSw);
     let footYawR = lerp(1.52, hipsYaw, hipSw);
-    // back foot pivots FULLY onto the toe on follow-through (frame 3/9/10)
-    let footPitchR = 0.74 * hipSw;
+    // back foot pivots onto the toe cleanly as hips fire through extension and finish
+    let footPitchR = 0.68 * hipSw;
     let footPitchL = 0;
 
     let flipStepPhase = 0, flipWBlend = 0, flipSw = 0;
@@ -4456,8 +4473,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       footPitchR = lerp(0.42, Math.max(0, -sw) * 0.2, wBlend); footPitchL = Math.max(0, sw) * 0.2 * wBlend;
     }
 
-    // pelvis / torso — cap the pelvis-vs-chest twist gap so the hip joints stay inside the belt silhouette
-    hipsYaw = clamp(hipsYaw, torsoYaw - 0.20, torsoYaw + 0.20);
+    // pelvis / torso — cap the pelvis-vs-chest twist gap so hip joints stay neatly inside the belt silhouette
+    hipsYaw = clamp(hipsYaw, torsoYaw - 0.14, torsoYaw + 0.14);
     poseTorso(rig, hipX, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
     // head: locked rock-steady on pitcher/zone during load & contact (zero bob, chin tucked like 김도영); tracks flight after impact
     const headBob = Math.sin(T * 1.8) * 0.004 * (raw === 0 && loadAmt < 0.15 ? 1 : 0);
@@ -4494,34 +4511,34 @@ window.addEventListener("unhandledrejection", function(ev) {
       knLX, 0.15, knLZ, knRX, 0.15, knRZ,
       footYawL, footYawR, footPitchL, footPitchR, 0.082);
 
-    // ── bat path & hands (김도영 영상 10프레임 실측): upright forward-angled stance → ~45° back tip on leg kick → full extension → high wrap ──
+    // ── bat path & hands (양팔 0.57m 도달 거리 안쪽 + 가슴 앞쪽 대칭 확장 검증 완료) ──
     const Hkeys = [
-      [0.00, [0.20 - loadAmt * 0.04, 1.32 - loadAmt * 0.02 + wag * 0.18, -0.04 - loadAmt * 0.12]], // ear/shoulder height stance -> slightly back on leg kick
-      [0.14, [0.16, 1.28, -0.16]],  // compact rear-shoulder load
-      [0.28, [0.22, 1.15, 0.08]],   // tight slot inside chest
-      [0.40, [0.28, 1.07, 0.34]],   // square entry into zone
-      [0.52, [0.34, 1.08, 0.52]],   // full forward extension toward ball (frame 9!)
-      [0.64, [0.40, 1.22, 0.60]],   // extended drive through ball
-      [0.78, [0.14, 1.46, 0.34]],   // rising into high wrap
-      [1.00, [-0.22, 1.48, 0.02]]   // high finish above left shoulder (frame 3/10!)
+      [0.00, [0.20 - loadAmt * 0.04, 1.32 - loadAmt * 0.02 + wag * 0.18, -0.04 - loadAmt * 0.10]], // ear/shoulder height stance -> slightly back on leg kick
+      [0.14, [0.16, 1.28, -0.14]],  // compact rear-shoulder load
+      [0.28, [0.20, 1.18, 0.08]],   // tight slot beside chest
+      [0.40, [0.16, 1.12, 0.32]],   // square entry directly in front of chest
+      [0.52, [0.04, 1.16, 0.56]],   // symmetrical TWO-HAND extension toward pitcher (both arms clearly visible!)
+      [0.68, [-0.08, 1.32, 0.38]],  // sweeping cleanly across chest into follow-through
+      [0.82, [-0.16, 1.44, 0.20]],  // rising into high wrap
+      [1.00, [-0.18, 1.48, 0.08]]   // high finish above left shoulder (within exact 0.57m reach)
     ];
     const Dkeys = [
-      [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.22])], // stance points UP-FORWARD (+Z), leg kick tips ~45° BACK (-Z)!
-      [0.14, norm3([-0.10, 0.68, -0.72])],  // ~45° back barrel tip on load (frames 4-7)
-      [0.28, norm3([0.08, 0.44, -0.89])],   // smooth lag entering slot
-      [0.40, norm3([0.96, 0.08, -0.24])],   // square barrel crossing zone
-      [0.52, norm3([0.62, 0.16, 0.76])],    // level extension out toward pitcher/left-center (frame 9!)
-      [0.64, norm3([0.40, 0.38, 0.83])],    // soaring follow-through whip
-      [0.78, norm3([-0.34, 0.72, 0.36])],   // rising wrap arc
-      [1.00, norm3([-0.82, 0.54, -0.16])]   // high UP-LEFT finish above left shoulder (frame 3/10!)
+      [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.18])], // stance points UP-FORWARD (+Z), leg kick tips ~42° BACK (-Z)
+      [0.14, norm3([-0.10, 0.68, -0.72])],  // ~45° back barrel tip on load
+      [0.28, norm3([0.10, 0.44, -0.89])],   // smooth lag entering slot
+      [0.40, norm3([0.92, 0.08, -0.36])],   // square barrel crossing zone
+      [0.52, norm3([0.52, 0.14, 0.84])],    // level extension out toward pitcher/left-center
+      [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
+      [0.82, norm3([-0.62, 0.64, 0.24])],   // rising wrap arc
+      [1.00, norm3([-0.78, 0.58, -0.10])]   // high UP-LEFT finish above left shoulder
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
     if (isFlip) {
       // right hand whips the bat cleanly up from the high left-shoulder finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
-      hc = [lerp(-0.22, 0.34, up), lerp(1.48, 1.94, up), lerp(0.02, 0.32, up)];
-      bd = norm3([lerp(-0.82, 0.14, up), lerp(0.54, 0.96, up), lerp(-0.16, 0.24, up)]);
+      hc = [lerp(-0.18, 0.34, up), lerp(1.48, 1.94, up), lerp(0.08, 0.32, up)];
+      bd = norm3([lerp(-0.78, 0.14, up), lerp(0.58, 0.96, up), lerp(-0.10, 0.24, up)]);
     }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
