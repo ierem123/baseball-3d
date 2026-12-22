@@ -1674,8 +1674,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (depth > play.depthMax) play.depthMax = depth;
     const d = play.depthMax;
     let bonus;
-    if (d >= 78) bonus = 2;
-    else if (d >= 48) bonus = (S.outs === 2) ? 2 : 1;
+    if (d >= 84) bonus = 2;
+    else if (d >= 60) bonus = 1;
     else bonus = 0;
     const forced = play.forcedAtPlay || [false, false, false];
     let prevDest = 5, minDest = 9;
@@ -1692,7 +1692,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (dest < minDest) minDest = dest;
     }
     let bDest = 1;
-    if (play.wallHit) bDest = 2; else if (d >= 88) bDest = 3; else if (d >= 76) bDest = 2;
+    if (play.wallHit) bDest = 2; else if (d >= 91) bDest = 3; else if (d >= 84) bDest = 2;
     if (minDest < 9) bDest = Math.min(bDest, minDest - 1);
     const br = S.runners.find((r) => r.isBatter);
     if (br && br.state !== "out" && br.state !== "score") {
@@ -2070,8 +2070,16 @@ window.addEventListener("unhandledrejection", function(ev) {
     play.pickupStart = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
     // don't send the batter suicidally into 2B when the fielder already has the ball in shallow/mid outfield
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
-    if (br && !play.wallHit && pDepth < 76 && br.dest >= 2 && br.cur === 0) {
-      br.dest = 1;
+    if (br && !play.wallHit && pDepth < 84 && br.dest >= 2 && br.cur <= 1) {
+      const dTo2B = Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
+      const throwD2 = Math.hypot(BASE_POS[2].x - S.ball.x, BASE_POS[2].z - S.ball.z);
+      const runnerEta = dTo2B / (br.speed || 9.3);
+      const throwEta = (throwD2 / 36.0) + 0.45;
+      // hold at 1B unless the batter is already comfortably beating the throw to 2B
+      if (br.cur === 0 || runnerEta > throwEta - 0.18) {
+        br.dest = 1;
+        if (br.cur === 1) br.state = "retreat";
+      }
     }
     const lead = pickLeadThreat();
     if (!lead) {
@@ -4399,7 +4407,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const fin = smooth(0.56, 1.0, swProg);
     const coil = smooth(0.0, 0.16, swProg) * (1 - smooth(0.16, 0.34, swProg));
     let hipsYaw = lerp(1.18 + loadAmt * 0.08 + coil * 0.14, -0.72, hipSw);
-    let torsoYaw = lerp(1.22 + loadAmt * 0.10 + coil * 0.14 + wag * 0.35, -0.96, torSw);
+    let torsoYaw = lerp(1.26 + loadAmt * 0.12 + coil * 0.16 + wag * 0.35, -1.16, torSw);
     let lean = 0.13 + 0.04 * loadAmt + 0.08 * Math.sin(Math.min(1, swProg / 0.65) * Math.PI) - 0.18 * fin;
     let roll = -0.06 * smooth(0.28, 0.58, swProg) * (1 - 0.45 * fin);
     // athletic knee bend: load back leg, brace front leg through contact, tall finish
@@ -4473,26 +4481,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       -0.55, 0.15, 1.0, 0.55, 0.15, 1.0,
       footYawL, footYawR, footPitchL, footPitchR, 0.082);
 
-    // ── bat path & hands: smooth coil → lag → flush contact → full extension → high wrap finish ──
+    // ── bat path & hands: big full-power coil → lag → flush contact → wide extension → high wrap finish ──
     const Hkeys = [
       [0.00, [0.22 + loadAmt * -0.02, 1.28 - loadAmt * 0.08 + wag * 0.28, -0.09 - loadAmt * 0.06]],
-      [0.14, [0.18, 1.21, -0.15]],  // loaded drop for explosive drive
-      [0.28, [0.24, 1.13, 0.04]],   // hands slot inside the ball
-      [0.42, [0.42, 1.08, 0.26]],   // contact point out front
-      [0.56, [0.48, 1.18, 0.46]],   // full two-hand extension through the ball
-      [0.72, [0.24, 1.38, 0.44]],   // high wrap past lead shoulder
-      [0.86, [-0.08, 1.44, 0.16]],  // sweeping behind/around shoulder
-      [1.00, [-0.18, 1.38, 0.04]]   // balanced proud finish
+      [0.14, [0.13, 1.24, -0.22]],  // deep powerful coil back
+      [0.28, [0.24, 1.13, 0.05]],   // hands slot inside the ball
+      [0.42, [0.47, 1.09, 0.30]],   // contact point out front
+      [0.56, [0.56, 1.22, 0.56]],   // huge full two-hand extension through the ball
+      [0.72, [0.26, 1.48, 0.48]],   // soaring high wrap past lead shoulder
+      [0.86, [-0.14, 1.52, 0.14]],  // wide sweep behind shoulder
+      [1.00, [-0.24, 1.44, -0.04]]  // big proud full-cut finish
     ];
     const Dkeys = [
       [0.00, norm3([-0.10 + sway * 0.03, 0.88 - loadAmt * 0.16, -0.46 - loadAmt * 0.20])],
-      [0.14, norm3([-0.14, 0.72, -0.66])],  // slight barrel drop right before firing
+      [0.14, norm3([-0.20, 0.68, -0.70])],  // deeper barrel load before firing
       [0.28, norm3([0.05, 0.28, -0.96])],   // lag behind the shoulders
       [0.42, norm3([0.98, 0.06, -0.16])],   // flush square barrel across plate
-      [0.56, norm3([0.58, 0.34, 0.74])],    // explosive whip out to left-center
-      [0.72, norm3([-0.22, 0.82, 0.53])],   // high launch arc
-      [0.86, norm3([-0.78, 0.48, -0.40])],  // wrapping behind the back
-      [1.00, norm3([-0.86, 0.30, -0.42])]   // crisp over-the-shoulder finish
+      [0.56, norm3([0.52, 0.42, 0.74])],    // explosive wide whip out front
+      [0.72, norm3([-0.24, 0.84, 0.48])],   // high launch arc
+      [0.86, norm3([-0.82, 0.48, -0.32])],  // wide wrap behind back
+      [1.00, norm3([-0.90, 0.34, -0.26])]   // big over-the-shoulder finish
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
