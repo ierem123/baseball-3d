@@ -2031,13 +2031,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     play.pickupInfielder = idx <= 3 || idx === 7;
     // an outfielder picking the ball up = the ball got through: send runners
     if (idx >= 4 && idx !== 7) goOnHit(S.ball.x, S.ball.z);
+    // save where the ball actually was so the glove-to-hand transfer blends smoothly (no teleport snap)
+    play.pickupStart = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
     // don't send the batter suicidally into 2B when the fielder already has the ball in shallow/mid outfield
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
-    if (br && !play.wallHit && pDepth < 76 && br.dest >= 2) {
-      if (br.cur === 0) br.dest = 1;
-      else if (br.cur === 1 && Math.hypot(br.x - BASE_POS[1].x, br.z - BASE_POS[1].z) < 10) {
-        br.dest = 1; br.state = "retreat";
-      }
+    if (br && !play.wallHit && pDepth < 76 && br.dest >= 2 && br.cur === 0) {
+      br.dest = 1;
     }
     const lead = pickLeadThreat();
     if (!lead) {
@@ -2065,20 +2064,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     const turnAng = Math.abs(Math.atan2(Math.sin(destYaw - f.yaw), Math.cos(destYaw - f.yaw)));
     const chaseDist = Math.hypot(f.x - f.hx, f.z - f.hz);
     const wasDiving = f.diveT > 0 || f.pose === "dive";
-    let windup = 0.72;
-    let throwFactor = 1.0;
+    let windup = 0.44;
+    let throwFactor = 1.02;
     if (wasDiving) {
-      windup = 1.15; throwFactor = 0.78;
+      windup = 0.78; throwFactor = 0.82;
     } else if (play.wallHit) {
-      // carom off the wall: long crow-hop relay from deep outfield — wall balls stay doubles
-      windup = 0.95; throwFactor = 0.78;
+      // carom off the wall: quick crow-hop relay from deep outfield
+      windup = 0.56; throwFactor = 0.84;
     } else if (chaseDist > 9.5) {
-      windup = 0.95; throwFactor = 0.86;
+      windup = 0.52; throwFactor = 0.92;
     } else if (play.throwFromInfield) {
       // quick infield turn — crisp ground-ball outs and double-play feeds
-      windup = 0.30; throwFactor = 1.08;
+      windup = 0.28; throwFactor = 1.08;
     } else if (turnAng > 1.35) {
-      windup = 0.95; throwFactor = 0.86;
+      windup = 0.54; throwFactor = 0.92;
     }
 
     play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup; play.throwFactor = throwFactor; play.stageT = 0;
@@ -2102,19 +2101,40 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     return basePos(play ? play.throwTarget : 1);
   }
-  function holdBallAtFielder(f) {
+  function holdBallAtFielder(f, dt) {
     const play = S.play, b = S.ball;
     const tp = throwDestPos(play);
     const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
     const prog = clamp(1 - play.throwTimer / play.windupDur, 0, 1);
-    const tYaw = lerp(f.catchYaw != null ? f.catchYaw : destYaw, destYaw, clamp(prog / 0.28, 0, 1));
+    const turnEase = prog * prog * (3 - 2 * prog);
+    const startYaw = f.catchYaw != null ? f.catchYaw : destYaw;
+    const dYaw = Math.atan2(Math.sin(destYaw - startYaw), Math.cos(destYaw - startYaw));
+    const tYaw = startYaw + dYaw * clamp(turnEase / 0.65, 0, 1);
+    f.yaw = tYaw;
     const rX = Math.cos(tYaw), rZ = -Math.sin(tYaw);
     const fX = Math.sin(tYaw), fZ = Math.cos(tYaw);
+    // natural crow-hop forward momentum while gathering & throwing
+    if (dt && !play.throwFromInfield && prog > 0.10 && prog < 0.85) {
+      const hopSpd = Math.sin(prog * Math.PI) * 2.1;
+      const nx = f.x + fX * hopSpd * dt, nz = f.z + fZ * hopSpd * dt;
+      const clamped = { x: nx, z: nz };
+      clampToStadium(clamped);
+      f.x = clamped.x; f.z = clamped.z;
+    }
     S.throwAnim = prog;
     const armAng = throwArmAngle(prog);
-    b.x = f.x + rX * 0.28 + fX * Math.sin(armAng) * 0.42;
-    b.y = 1.32 + Math.cos(armAng) * 0.40;
-    b.z = f.z + rZ * 0.28 + fZ * Math.sin(armAng) * 0.42;
+    const hx = f.x + rX * 0.28 + fX * Math.sin(armAng) * 0.42;
+    const hy = 1.32 + Math.cos(armAng) * 0.40;
+    const hz = f.z + rZ * 0.28 + fZ * Math.sin(armAng) * 0.42;
+    if (play.pickupStart && prog < 0.28) {
+      const u = prog / 0.28;
+      const e = u * u * (3 - 2 * u);
+      b.x = lerp(play.pickupStart.x, hx, e);
+      b.y = lerp(play.pickupStart.y, hy, e);
+      b.z = lerp(play.pickupStart.z, hz, e);
+    } else {
+      b.x = hx; b.y = hy; b.z = hz;
+    }
   }
   function releaseThrow(holderIdx) {
     const play = S.play, f = getDefender(holderIdx), b = S.ball;
@@ -2555,38 +2575,43 @@ window.addEventListener("unhandledrejection", function(ev) {
         } else if (isLiner) {
           if (swCand >= 0) {
             onCatch(swCand);
-          } else if (!isFoulBall && cand !== 7 && cand !== 5 && cd < 1.95 && b.y < 1.35 && b.vy <= 1.5 && b.y > 0.02 && play.t > 0.14 && !(play.linerTried && play.linerTried[cand])) {
+          } else if (!isFoulBall && cand !== 7 && cand !== 5 && cd < 1.55 && b.y < 1.25 && b.vy <= 1.2 && b.y > 0.08 && play.t > 0.18 && !(play.linerTried && play.linerTried[cand])) {
             if (!play.linerTried) play.linerTried = {};
             play.linerTried[cand] = true;
             const df = getDefender(cand);
-            df.diveDur = 0.62;
-            df.diveT = 0.62;
+            df.diveDur = 0.72;
+            df.diveT = 0.72;
             df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
-            const lunge = clamp(cd * 0.85, 0.9, 1.8) / 0.36;
+            const lunge = clamp(cd * 0.78, 0.85, 1.55) / 0.42;
             df.diveVx = Math.sin(df.diveYaw) * lunge;
             df.diveVz = Math.cos(df.diveYaw) * lunge;
-            spawnParticles(df.x, 0.15, df.z, "#a3e635", 8);
-            if (Math.random() < 0.46) {
+            spawnParticles(df.x, 0.12, df.z, "#c9a06a", 6);
+            if (Math.random() < 0.28) {
               onCatch(cand);
-              showCallout("다이빙 캐치!", "몸을 날려 직선타를 잡아냅니다!", "#38bdf8", 950);
+              showCallout("슈퍼 캐치!", "몸을 날려 직선타를 잡아냅니다!", "#38bdf8", 950);
             }
           }
         } else if (swCand >= 0) {
           onCatch(swCand);
-        } else if (!isFoulBall && cand !== 7 && cd < 1.95 && b.y <= 0.65 && b.vy < 0 && b.y > 0.02 && play.t > (play.reaction || 0) * 0.45) {
+        } else if (!isFoulBall && cand !== 7 && cd < 1.55 && b.y <= 0.55 && b.vy < 0 && b.y > 0.06 && play.t > (play.reaction || 0) * 0.65 && !(play.diveTried && play.diveTried[cand])) {
+          if (!play.diveTried) play.diveTried = {};
+          play.diveTried[cand] = true;
           const df = getDefender(cand);
-          df.diveDur = 0.58;
-          df.diveT = 0.58;
+          df.diveDur = 0.70;
+          df.diveT = 0.70;
           df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
-          const lunge = clamp(cd * 0.65, 0.7, 1.4) / 0.34;
+          const lunge = clamp(cd * 0.72, 0.75, 1.45) / 0.40;
           df.diveVx = Math.sin(df.diveYaw) * lunge;
           df.diveVz = Math.cos(df.diveYaw) * lunge;
-          spawnParticles(df.x, 0.15, df.z, "#a3e635", 7);
-          onCatch(cand);
+          spawnParticles(df.x, 0.12, df.z, "#a3e635", 6);
+          if (Math.random() < 0.30) {
+            onCatch(cand);
+            showCallout("다이빙 캐치!", "끝까지 따라가 잡아냅니다!", "#38bdf8", 900);
+          }
         }
       } else if (b.y < 1.35) {
-        // swept ground pick-up (2D closest approach of the ball step to each fielder)
-        let pickCand = -1, pickD = 1.35;
+        // swept ground pick-up — slightly tighter glove reach so the ball actually meets the fielder
+        let pickCand = -1, pickD = 1.05;
         const dxS = b.x - _pbx, dzS = b.z - _pbz;
         const l2 = dxS * dxS + dzS * dzS || 1e-6;
         for (let i = 0; i < S.fielders.length; i++) {
@@ -2603,7 +2628,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (play.stage === "windup") {
       play.throwTimer -= dt;
       const f = getDefender(play.holder);
-      if (f) holdBallAtFielder(f);
+      if (f) holdBallAtFielder(f, dt);
       if (play.throwTimer <= 0) releaseThrow(play.holder);
     } else if (play.stage === "throw") {
       b.vy += GRAV * dt;
@@ -4264,9 +4289,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (isFlip) raw = 1;
     else if (S.batSwing > 0) raw = 1 - S.batSwing;
     else if (holdFinish) raw = 1;
-    const swProg = raw <= 0 ? 0 : raw < 0.5
-      ? 2 * raw * raw * 0.45 + raw * 0.55
-      : 1 - Math.pow(1 - raw, 1.55);
+    // continuous smooth S-curve easing (no discontinuity at 0.5): slight load → explosive whip → smooth finish
+    const swProg = raw <= 0 ? 0 : (raw < 0.5
+      ? 2.0 * raw * raw
+      : 1 - Math.pow(-2 * raw + 2, 2) / 2);
     // load (stride + coil) builds while the pitcher winds up & delivers
     let loadTarget = 0;
     if (!isFlip && raw === 0) {
@@ -4616,19 +4642,23 @@ window.addEventListener("unhandledrejection", function(ev) {
       gloveRot = [-0.2, 0.2, 0.1];
       headYaw = -torsoYaw * 0.75; headPitch = -0.08;
     } else if (pose === "dive") {
+      // Athletic horizontal Superman layout: launch arc → full-extension slide → smooth recovery
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
-      const ext = dp < 0.24 ? (dp / 0.24) : (dp < 0.66 ? 1.0 : lerp(1.0, 0.25, (dp - 0.66) / 0.34));
-      const lift = dp < 0.42 ? Math.sin((dp / 0.42) * Math.PI) * 0.16 : 0;
-      hipY = lerp(0.72, 0.36, ext) + lift; hipZ = lerp(0.04, 0.30, ext);
-      lean = lerp(0.35, 1.12, ext);
-      footL = [-0.13, lerp(0.085, 0.20, ext) + lift, lerp(0.02, -0.58, ext)];
-      footR = [0.13, lerp(0.085, 0.30, ext) + lift, lerp(0.02, -0.46, ext)];
-      handL = [-0.15, lerp(0.62, 0.20, ext) + lift, hipZ + lerp(0.34, 0.80, ext)];
-      handR = [0.22, lerp(0.66, 0.34, ext) + lift, hipZ + lerp(0.30, 0.72, ext)];
-      hintL = [-0.2, -0.3, 0.6]; hintR = [0.2, -0.3, 0.6];
-      eHintL = [-0.8, 0.25, -0.2]; eHintR = [0.8, 0.25, -0.2];
-      footPitchL = 0.9 * ext; footPitchR = 0.9 * ext;
-      headPitch = -0.5 * ext; headYaw = 0;
+      const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const ext = dp < 0.28 ? sm(0, 0.28, dp) : (dp < 0.66 ? 1.0 : lerp(1.0, 0.18, sm(0.66, 1.0, dp)));
+      const lift = dp < 0.46 ? Math.sin((dp / 0.46) * Math.PI) * 0.26 : 0;
+      hipY = lerp(0.76, 0.30, ext) + lift;
+      hipZ = lerp(0.02, 0.36, ext);
+      lean = lerp(0.28, 1.38, ext);
+      roll = -0.22 * ext; // lead slightly with the glove shoulder
+      footL = [-0.14, lerp(0.085, 0.26, ext) + lift * 0.7, lerp(0.02, -0.78, ext)];
+      footR = [0.14, lerp(0.085, 0.22, ext) + lift * 0.7, lerp(0.02, -0.70, ext)];
+      handL = [-0.18, lerp(0.64, 0.18, ext) + lift * 0.85, hipZ + lerp(0.32, 1.04, ext)];
+      handR = [0.28, lerp(0.66, 0.28, ext) + lift * 0.6, hipZ + lerp(0.22, 0.62, ext)];
+      hintL = [-0.2, -0.2, 0.8]; hintR = [0.3, -0.2, 0.6];
+      eHintL = [-0.5, 0.35, 0.1]; eHintR = [0.85, 0.2, -0.35];
+      footPitchL = 1.05 * ext; footPitchR = 1.05 * ext;
+      headPitch = -0.58 * ext; headYaw = -0.10 * ext;
       gloveRot = [-1.1, 0.1, 0.0];
     }
 
@@ -4826,8 +4856,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const topHr = Math.atan2((lb.y + 3.5) - camGoal.py, dhr), botHr = Math.atan2(2.0 - camGoal.py, dhr);
       camGoal.ty = camGoal.py + Math.tan(topHr * 0.76 + botHr * 0.24) * dhr;
       camGoal.fov = clamp(((topHr - botHr) * 180 / Math.PI) / 0.78, 16, 54);
-    } else if (inPlay) {
-      // ── live ball tracking broadcast camera (behind home, pans & zooms) ──
+    } else if (inPlay && p.t >= 0.42) {
+      // ── live ball tracking broadcast camera (after showing the full swing & contact!) ──
       cat = "track";
       const ch = (p.chaserIdx != null && p.chaserIdx >= 0) ? getDefender(p.chaserIdx) : null;
       const dist = Math.hypot(b.x, b.z);
@@ -4848,18 +4878,27 @@ window.addEventListener("unhandledrejection", function(ev) {
       camGoal.ty = camGoal.py + Math.tan(midA) * d3;
       camGoal.fov = clamp(((topA - botA) * 180 / Math.PI) / 0.66, 30, 54);
     } else if (S.mode === "bat") {
-      // ── batting broadcast lens: low & close behind home plate ──
+      // ── batting broadcast lens: closer & centered on the strike zone, pulls back on contact to show the full swing ──
       cat = "mode";
       const breathe = Math.sin(S.t * 1.1) * 0.012;
-      camGoal.px = -0.40; camGoal.py = 1.64 + breathe; camGoal.pz = -2.85;
-      camGoal.tx = -0.15; camGoal.ty = 0.98; camGoal.tz = 5.0;
-      camGoal.fov = 64;
-      if (S.phase === "pitch" && S.pitchInfo) {
+      camGoal.px = -0.16; camGoal.py = 1.48 + breathe; camGoal.pz = -2.65;
+      camGoal.tx = -0.05; camGoal.ty = 0.94; camGoal.tz = 5.0;
+      camGoal.fov = 58;
+      if (inPlay && p.t < 0.42) {
+        // stay on the batter through contact & follow-through before cutting to field track
+        const ft = clamp(p.t / 0.42, 0, 1);
+        const e = ft * ft * (3 - 2 * ft);
+        camGoal.pz = -2.65 - e * 0.70;
+        camGoal.py = 1.48 + e * 0.22;
+        camGoal.tx = -0.05 + clamp(b.x * 0.04, -0.8, 0.8) * e;
+        camGoal.ty = 0.94 + clamp((b.y - 1.0) * 0.14, -0.1, 0.6) * e;
+        camGoal.fov = 58 + e * 9;
+      } else if (S.phase === "pitch" && S.pitchInfo) {
         const pr = clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1);
-        camGoal.py += pr * 0.03; camGoal.ty -= pr * 0.05; camGoal.fov = 64 - pr * 4.5; camGoal.pz += pr * 0.12;
+        camGoal.py += pr * 0.03; camGoal.ty -= pr * 0.05; camGoal.fov = 58 - pr * 4.0; camGoal.pz += pr * 0.12;
       } else if (S.phase === "windup") {
         const w = clamp(S.pitchAnim || 0, 0, 1);
-        camGoal.fov = 64 - w * 1.2;
+        camGoal.fov = 58 - w * 1.0;
       }
     } else {
       // ── pitching mode: centre-field broadcast telephoto behind the pitcher ──
@@ -5031,15 +5070,21 @@ window.addEventListener("unhandledrejection", function(ev) {
       else if (isHolder && p.throwTarget) {
         const tp = throwDestPos(p);
         const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
-        yaw = lerp(f.catchYaw != null ? f.catchYaw : destYaw, destYaw, clamp(S.throwAnim / 0.28, 0, 1));
+        const sy = f.catchYaw != null ? f.catchYaw : destYaw;
+        const dyaw = Math.atan2(Math.sin(destYaw - sy), Math.cos(destYaw - sy));
+        yaw = sy + dyaw * clamp(S.throwAnim / 0.60, 0, 1);
         pose = "throw";
       } else if (f.throwFollowT > 0) {
         pose = "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw; armVal = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
       } else if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
       else {
         const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
-        if (distToTgt > 0.65) { pose = "run"; yaw = Math.atan2(dx, dz); }
-        else if (p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i && S.ball.y > 1.1) { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+        const isAirChaser = p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i;
+        if (!isAirChaser) f._waitCatch = false;
+        else if (distToTgt <= 1.25 && S.ball.y > 0.9) f._waitCatch = true;
+        else if (distToTgt > 2.15) f._waitCatch = false;
+        if (f._waitCatch) { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+        else if (distToTgt > 0.65) { pose = "run"; yaw = Math.atan2(dx, dz); }
         else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
         else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       }
@@ -5073,7 +5118,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       posePitcher(rig, anim, { now: now });
     } else {
       poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt });
-      if (rig.glove) rig.glove.visible = (pose !== "dive");
+      if (rig.glove) rig.glove.visible = true;
     }
     // remember where the ball is while it is still in the throwing hand
     rig.handWorldR.set(p.x, gy, p.z);
@@ -5173,8 +5218,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (b.visible) ENG.lastBall.set(b.x, b.y, b.z);
       const d = camera3.position.distanceTo(_V1.set(-bx, by, bz));
       const pxPerRad = (H * 0.5) / Math.tan(camera3.fov * Math.PI / 360);
-      const minPx = b.visible ? (S.phase === "pitch" ? 6.4 : 5.2) : 3.4;
-      const rWorld = Math.max(0.05, minPx * d / pxPerRad);
+      const minPx = b.visible ? (S.phase === "pitch" ? 4.2 : 3.4) : 2.4;
+      const rWorld = Math.min(0.085, Math.max(0.038, minPx * d / pxPerRad));
       ENG.ball.visible = true;
       ENG.ball.position.set(bx, by, bz);
       ENG.ball.scale.setScalar(rWorld);
