@@ -4268,9 +4268,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   function poseLeg(rig, side, hx, hy, hz, fx, fy, fz, hintX, hintY, hintZ, footYaw, footPitch) {
     const L = side > 0 ? rig.legR : rig.legL;
     const kn = ik2(hx, hy, hz, fx, fy, fz, 0.45, 0.44, hintX, hintY, hintZ, _IK2);
-    placeLimb(L.thigh, hx, hy, hz, kn.x, kn.y, kn.z, 0, 1, 0.081);
-    // hip joint tucked cleanly inside the pelvis block so no white bulge ever pops out behind the pants
-    placeBall(L.hipJoint, hx, hy - 0.012, hz, 0.056, 0.048, 0.056);
+    placeLimb(L.thigh, hx, hy, hz, kn.x, kn.y, kn.z, 0, 1, 0.072);
+    // hip joint tucked flush inside the pelvis/belt silhouette so no white rim crescent pops out under the belt
+    placeBall(L.hipJoint, hx, hy - 0.020, hz, 0.044, 0.044, 0.044);
     placeBall(L.kneeJoint, kn.x, kn.y, kn.z, 0.061);
     // pants down to just below the knee, high sock from there to the ankle
     placeLimb(L.shin, kn.x, kn.y, kn.z, fx, fy, fz, 0, 0.56, 0.064);
@@ -4438,15 +4438,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     let hipX = 0.01 + 0.02 * torSw;
     let hipZ = -0.01 - 0.02 * loadAmt + 0.15 * smooth(0.08, 0.48, swProg) + sway * 0.008;
     let hipY = 0.85 - 0.02 * loadAmt - 0.03 * smooth(0.10, 0.44, swProg) + 0.04 * fin + sway * 0.005;
-    // feet: BOTH feet parallel facing right; REAL Kim Do-yeong high front-leg kick during load!
+    // feet: BOTH feet parallel facing right; REAL Kim Do-yeong swing3 high leg kick → WIDE athletic stride landing!
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
-    const stride = smooth(0.0, 0.20, swProg);
-    let footL = [lerp(0.02, -0.04, torSw), 0.085 + 0.30 * kickLift, 0.30 + 0.06 * loadAmt + 0.10 * stride - 0.02 * fin];
-    let footR = [lerp(0.02, 0.03, torSw), 0.085, -0.30];
+    const stride = smooth(0.0, 0.22, swProg);
+    let footL = [lerp(0.02, -0.04, torSw), 0.085 + 0.30 * kickLift, 0.30 + 0.08 * loadAmt + 0.16 * stride - 0.02 * fin];
+    let footR = [lerp(0.02, 0.03, torSw), 0.085, -0.32];
     let footYawL = lerp(1.52, 0.18, torSw);
     let footYawR = lerp(1.52, hipsYaw, hipSw);
-    // back foot pivots onto the toe cleanly as hips fire through extension and finish
-    let footPitchR = 0.68 * hipSw;
+    // back foot pivots cleanly VERTICAL onto the toe on follow-through (swing3 frames 13–15!)
+    let footPitchR = 0.86 * hipSw;
     let footPitchL = 0;
 
     let flipStepPhase = 0, flipWBlend = 0, flipSw = 0;
@@ -4509,7 +4509,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw,
       footL, footR,
       knLX, 0.15, knLZ, knRX, 0.15, knRZ,
-      footYawL, footYawR, footPitchL, footPitchR, 0.082);
+      footYawL, footYawR, footPitchL, footPitchR, 0.070);
 
     // ── bat path & hands (양팔 0.57m 도달 거리 안쪽 + 가슴 앞쪽 대칭 확장 검증 완료) ──
     const Hkeys = [
@@ -4519,8 +4519,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, [0.18, 0.98, 0.30]],   // square entry directly through middle of strike zone!
       [0.52, [0.06, 1.10, 0.52]],   // symmetrical TWO-HAND extension toward pitcher (both arms clearly visible!)
       [0.68, [-0.08, 1.30, 0.38]],  // sweeping cleanly across chest into follow-through
-      [0.82, [-0.16, 1.44, 0.20]],  // rising into high wrap
-      [1.00, [-0.18, 1.48, 0.08]]   // high finish above left shoulder (within exact 0.57m reach)
+      [0.82, [-0.15, 1.48, 0.18]],  // rising into high wrap (swing3 frame 13)
+      [1.00, [-0.16, 1.54, 0.06]]   // high two-hand finish above left shoulder (swing3 frames 14-15!)
     ];
     const Dkeys = [
       [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.18])], // stance points UP-FORWARD (+Z), leg kick tips ~42° BACK (-Z)
@@ -4529,16 +4529,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
       [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
-      [0.82, norm3([-0.62, 0.64, 0.24])],   // rising wrap arc
-      [1.00, norm3([-0.78, 0.58, -0.10])]   // high UP-LEFT finish above left shoulder
+      [0.82, norm3([-0.62, 0.68, 0.20])],   // rising wrap arc
+      [1.00, norm3([-0.72, 0.66, -0.10])]   // high UP-LEFT finish above left shoulder (swing3!)
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
     if (isFlip) {
       // right hand whips the bat cleanly up from the high left-shoulder finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
-      hc = [lerp(-0.18, 0.34, up), lerp(1.48, 1.94, up), lerp(0.08, 0.32, up)];
-      bd = norm3([lerp(-0.78, 0.14, up), lerp(0.58, 0.96, up), lerp(-0.10, 0.24, up)]);
+      hc = [lerp(-0.16, 0.34, up), lerp(1.54, 1.94, up), lerp(0.06, 0.32, up)];
+      bd = norm3([lerp(-0.72, 0.14, up), lerp(0.66, 0.96, up), lerp(-0.10, 0.24, up)]);
     }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
