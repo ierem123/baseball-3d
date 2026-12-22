@@ -2107,15 +2107,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (idx >= 4 && idx !== 7) goOnHit(S.ball.x, S.ball.z);
     // save where the ball actually was so the glove-to-hand transfer blends smoothly (no teleport snap)
     play.pickupStart = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
-    // don't send the batter suicidally into 2B when the fielder already has the ball in shallow/mid outfield
+    // don't send the batter into 2B when the throw would likely beat him (even on deep/wall balls)
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
-    if (br && !play.wallHit && pDepth < 84 && br.dest >= 2 && br.cur <= 1) {
+    if (br && br.dest >= 2 && br.cur <= 1) {
       const dTo2B = Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
       const throwD2 = Math.hypot(BASE_POS[2].x - S.ball.x, BASE_POS[2].z - S.ball.z);
       const runnerEta = dTo2B / (br.speed || 9.3);
-      const throwEta = (throwD2 / 36.0) + 0.45;
-      // hold at 1B unless the batter is already comfortably beating the throw to 2B
-      if (br.cur === 0 || runnerEta > throwEta - 0.18) {
+      const throwEta = (throwD2 / 38.0) + 0.38;
+      // hold at 1B unless the batter comfortably beats the throw to 2B
+      if (br.cur === 0 || runnerEta > throwEta - 0.32) {
         br.dest = 1;
         if (br.cur === 1) br.state = "retreat";
       }
@@ -2287,11 +2287,16 @@ window.addEventListener("unhandledrejection", function(ev) {
     const recvIdx = tb === 1 ? 0 : (tb === 2 ? (play.holder !== 1 ? 1 : 2) : (tb === 3 ? 3 : -1));
     const rf = recvIdx >= 0 ? getDefender(recvIdx) : null;
     if (rf) {
-      rf.receiveT = 0.45;
+      rf.receiveT = 0.55;
       rf.receiveYaw = Math.atan2((fromF ? fromF.x : b.x) - rf.x, (fromF ? fromF.z : b.z) - rf.z);
       rf.postGazeT = 1.05;
       rf.postGazeSrc = fromF ? { x: fromF.x, z: fromF.z } : null;
-      b.x = rf.x; b.y = 1.05; b.z = rf.z;
+      // place the caught ball visibly in the receiver's LEFT glove hand instead of his chest center
+      const grX = Math.cos(rf.receiveYaw), grZ = -Math.sin(rf.receiveYaw);
+      const gfX = Math.sin(rf.receiveYaw), gfZ = Math.cos(rf.receiveYaw);
+      b.x = rf.x - grX * 0.24 + gfX * 0.34;
+      b.y = 1.12;
+      b.z = rf.z - grZ * 0.24 + gfZ * 0.34;
     } else {
       b.x = tp.x; b.y = 1.05; b.z = tp.z;
     }
@@ -2300,7 +2305,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     let outRunner = null, safeRunner = null;
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
-      if (r.cur < tb) { if (!outRunner) outRunner = r; }
+      if (r.cur < tb) {
+        // close-play sliding margin on outfield throws into 2B: tie/close goes SAFE to the runner
+        if (!play.throwFromInfield && tb === 2 && Math.hypot(tp.x - r.x, tp.z - r.z) <= 1.65) {
+          r.cur = 2; r.x = tp.x; r.z = tp.z; r.state = "hold";
+          if (!safeRunner) safeRunner = r;
+        } else if (!outRunner) {
+          outRunner = r;
+        }
+      }
       else if (!safeRunner) safeRunner = r;
     }
     if (outRunner) {
@@ -5367,7 +5380,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (f.receiveT > 0) f.receiveT = Math.max(0, f.receiveT - (dt || 0.016));
       if (f.diveT > 0) { pose = "dive"; yaw = f.diveYaw; diveT = 1 - f.diveT / (f.diveDur || 0.62); }
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
-      else if (isRecvThrow && Math.hypot(f.tx - f.x, f.tz - f.z) <= 1.2) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+      else if (isRecvThrow && Math.hypot(f.tx - f.x, f.tz - f.z) <= 2.6) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isHolder && p.throwTarget) {
         const tp = throwDestPos(p);
         const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
