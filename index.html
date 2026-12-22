@@ -5354,7 +5354,11 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function syncBatter(now, dt) {
     const rig = RIGS.batter;
-    const show = !S.batterLeftBox;
+    // keep the batter rig visible through contact, extension & follow-through (and the bat drop at 0.30s)
+    // before the runner rig takes over — so the full swing is always on screen, even on regular hits
+    const plHold = S.play;
+    const followHold = !!(plHold && plHold.kind === "hit" && !plHold.batFlip && plHold.t < 0.32 && !plHold.ended);
+    const show = !S.batterLeftBox || followHold;
     setRigVisible(rig, show);
     if (!show) { hideBat(rig); return; }
     const bt = TEAMS[battingTeam()];
@@ -5373,7 +5377,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < ENG.rings.length; i++) ENG.rings[i].visible = false;
     for (let i = 0; i < S.runners.length && slot < RIGS.runners.length; i++) {
       const r = S.runners[i];
-      if (r.isBatter && !S.batterLeftBox) continue;
+      const plNow = S.play;
+      const holdBatter = !!(plNow && plNow.kind === "hit" && !plNow.batFlip && plNow.t < 0.32 && !plNow.ended);
+      if (r.isBatter && (!S.batterLeftBox || holdBatter)) continue;
       if (r.state === "out" && (r.outT || 0) > 0.85) continue;
       if (r.state === "score" && (r.scoreT || 0) > 0.6) continue;
       const rig = RIGS.runners[slot];
