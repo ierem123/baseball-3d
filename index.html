@@ -1725,7 +1725,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (dest < minDest) minDest = dest;
     }
     let bDest = 1;
-    if (play.wallHit) bDest = 2; else if (d >= 91) bDest = 3; else if (d >= 84) bDest = 2;
+    const isGap = Math.abs(play.spray || 0) >= 12 && d >= 66;
+    if (play.wallHit) bDest = d >= 93 ? 3 : 2;
+    else if (d >= 92) bDest = 3;
+    else if (d >= 74 || isGap) bDest = 2;
     if (minDest < 9) bDest = Math.min(bDest, minDest - 1);
     const br = S.runners.find((r) => r.isBatter);
     if (br && br.state !== "out" && br.state !== "score") {
@@ -2108,14 +2111,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (idx >= 4 && idx !== 7) goOnHit(S.ball.x, S.ball.z);
     // save where the ball actually was so the glove-to-hand transfer blends smoothly (no teleport snap)
     play.pickupStart = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
-    // don't send the batter into 2B when the throw would likely beat him (even on deep/wall balls)
+    // don't send the batter blindly into 2B on shallow outfield singles —
+    // ALWAYS let wall hits & deep gap shots stretch cleanly into doubles!
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
-    if (br && br.dest >= 2 && br.cur <= 1) {
+    const isGapShot = Math.abs(play.spray || 0) >= 12 && pDepth >= 62;
+    if (br && !play.wallHit && pDepth < 70 && !isGapShot && br.dest >= 2 && br.cur <= 1) {
       const dTo2B = Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
       const throwD2 = Math.hypot(BASE_POS[2].x - S.ball.x, BASE_POS[2].z - S.ball.z);
       const runnerEta = dTo2B / (br.speed || 9.3);
       const throwEta = (throwD2 / 38.0) + 0.38;
-      // hold at 1B unless the batter comfortably beats the throw to 2B
       if (br.cur === 0 || runnerEta > throwEta - 0.32) {
         br.dest = 1;
         if (br.cur === 1) br.state = "retreat";
