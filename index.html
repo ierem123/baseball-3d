@@ -2725,7 +2725,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (play.stage === "air") {
         const isFoulBall = play.foulContact || Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25;
         const canCatchFoul = !isFoulBall || (play.launch >= 36 && play.t >= 0.88);
-        const catchRad = isFoulBall ? 0.95 : 1.05;
+        const catchRad = isFoulBall ? 0.95 : 1.32;
         const isLiner = play.launch < 16.5 && play.exit >= 25.5;
         const pitcherCanCatchAir = play.launch >= 35 && b.vy < 0 && play.t >= 0.75;
         // swept catch test along this frame's ball step — a 45 m/s fly ball must never tunnel
@@ -2735,7 +2735,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           for (let s = 1; s <= 5 && swCand < 0; s++) {
             const fr = s / 5;
             const sx = _pbx + (b.x - _pbx) * fr, sy = _pby + (b.y - _pby) * fr, sz = _pbz + (b.z - _pbz) * fr;
-            if (sy < 0.02 || sy > 2.05) continue;
+            if (sy < 0.02 || sy > 2.35) continue;
             let bc = -1, bd = catchRad;
             for (let i = 0; i < S.fielders.length; i++) {
               const fl = S.fielders[i];
@@ -2751,25 +2751,28 @@ window.addEventListener("unhandledrejection", function(ev) {
           if (swCand >= 0) onCatch(swCand);
         } else if (swCand >= 0) {
           onCatch(swCand);
-        } else if (!isFoulBall && cand !== 7 && cd < 1.55 && b.y <= 0.55 && b.vy < 0 && b.y > 0.06 && play.t > (play.reaction || 0) * 0.65 && !(play.diveTried && play.diveTried[cand])) {
+        } else if (!isFoulBall && cand !== 7 && cd >= 1.22 && cd < 1.68 && b.y <= 0.45 && b.vy < 0 && b.y > 0.06 && play.t > 0.55 && !(play.diveTried && play.diveTried[cand])) {
           if (!play.diveTried) play.diveTried = {};
           play.diveTried[cand] = true;
-          const df = getDefender(cand);
-          df.diveDur = 0.96;
-          df.diveT = 0.96;
-          df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
-          const lunge = clamp(cd * 0.78, 0.95, 1.85) / 0.50;
-          df.diveVx = Math.sin(df.diveYaw) * lunge;
-          df.diveVz = Math.cos(df.diveYaw) * lunge;
-          spawnParticles(df.x, 0.12, df.z, "#a3e635", 8);
-          if (Math.random() < 0.30) {
-            onCatch(cand);
-            showCallout("다이빙 캐치!", "끝까지 따라가 잡아냅니다!", "#38bdf8", 900);
+          // only a fraction of genuinely out-of-reach balls become a desperate dive attempt
+          if (Math.random() < 0.25) {
+            const df = getDefender(cand);
+            df.diveDur = 0.96;
+            df.diveT = 0.96;
+            df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
+            const lunge = clamp(cd * 0.78, 0.95, 1.85) / 0.50;
+            df.diveVx = Math.sin(df.diveYaw) * lunge;
+            df.diveVz = Math.cos(df.diveYaw) * lunge;
+            spawnParticles(df.x, 0.12, df.z, "#a3e635", 8);
+            if (Math.random() < 0.45) {
+              onCatch(cand);
+              showCallout("다이빙 캐치!", "끝까지 따라가 잡아냅니다!", "#38bdf8", 900);
+            }
           }
         }
       } else if (b.y < 1.35) {
         // swept ground pick-up — slightly tighter glove reach so the ball actually meets the fielder
-        let pickCand = -1, pickD = 1.05;
+        let pickCand = -1, pickD = 1.25;
         const dxS = b.x - _pbx, dzS = b.z - _pbz;
         const l2 = dxS * dxS + dzS * dzS || 1e-6;
         for (let i = 0; i < S.fielders.length; i++) {
@@ -2781,39 +2784,42 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         if (pickCand >= 0) {
           beginThrow(pickCand);
-        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 4.5) {
+        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 10.5) {
           // infield diving knock-down stop → seated throw across the diamond!
-          let diveCand = -1, diveD = 2.35;
+          // only for genuinely sharp balls in the hole, and only a fraction of those become dives
+          let diveCand = -1, diveD = 2.15;
           for (let i = 0; i <= 3; i++) {
             if (play.infieldDiveTried && play.infieldDiveTried[i]) continue;
             const fl = S.fielders[i];
             const u = clamp(((fl.x - _pbx) * dxS + (fl.z - _pbz) * dzS) / l2, 0, 1);
             const px2 = _pbx + dxS * u, pz2 = _pbz + dzS * u;
             const dd = Math.hypot(fl.x - px2, fl.z - pz2);
-            if (dd >= 1.05 && dd < diveD) { diveD = dd; diveCand = i; }
+            if (dd >= 1.25 && dd < diveD) { diveD = dd; diveCand = i; }
           }
           if (diveCand >= 0) {
             if (!play.infieldDiveTried) play.infieldDiveTried = {};
             play.infieldDiveTried[diveCand] = true;
-            const df = S.fielders[diveCand];
-            const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
-            const willStop = Math.random() < 0.62;
-            // dive-stop: the dive/skid lasts only the first 38% of the seated-throw windup (≈0.40s);
-            // otherwise a full 4-phase dive (0.88s) that recovers to his feet.
-            const diveDurIn = willStop ? DIVE_STOP_WINDUP * DIVE_STOP_DIVE_FRAC : 0.88;
-            // lunge speed so the glove actually reaches the knocked-down ball by the end of the dive/skid
-            const lunge = willStop ? clamp(diveD - 0.95, 0.12, 1.40) / 0.163 : clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
-            df.diveDur = diveDurIn;
-            df.diveT = diveDurIn;
-            df.diveYaw = dyaw;
-            df.diveVx = Math.sin(dyaw) * lunge;
-            df.diveVz = Math.cos(dyaw) * lunge;
-            spawnParticles(df.x, 0.10, df.z, "#c9a06a", 10);
-            if (willStop) {
-              play.divingStop = true;
-              df.seatedThrow = true;
-              showCallout("호수비!", "다이빙으로 막고 앉은 채 송구!", "#38bdf8", 850);
-              beginThrow(diveCand);
+            if (Math.random() < 0.35) {
+              const df = S.fielders[diveCand];
+              const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
+              const willStop = Math.random() < 0.62;
+              // dive-stop: the dive/skid lasts only the first 38% of the seated-throw windup (≈0.40s);
+              // otherwise a full 4-phase dive (0.88s) that recovers to his feet.
+              const diveDurIn = willStop ? DIVE_STOP_WINDUP * DIVE_STOP_DIVE_FRAC : 0.88;
+              // lunge speed so the glove actually reaches the knocked-down ball by the end of the dive/skid
+              const lunge = willStop ? clamp(diveD - 0.95, 0.12, 1.40) / 0.163 : clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
+              df.diveDur = diveDurIn;
+              df.diveT = diveDurIn;
+              df.diveYaw = dyaw;
+              df.diveVx = Math.sin(dyaw) * lunge;
+              df.diveVz = Math.cos(dyaw) * lunge;
+              spawnParticles(df.x, 0.10, df.z, "#c9a06a", 10);
+              if (willStop) {
+                play.divingStop = true;
+                df.seatedThrow = true;
+                showCallout("호수비!", "다이빙으로 막고 앉은 채 송구!", "#38bdf8", 850);
+                beginThrow(diveCand);
+              }
             }
           }
         }
