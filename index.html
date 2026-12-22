@@ -2294,9 +2294,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       // place the caught ball visibly in the receiver's LEFT glove hand instead of his chest center
       const grX = Math.cos(rf.receiveYaw), grZ = -Math.sin(rf.receiveYaw);
       const gfX = Math.sin(rf.receiveYaw), gfZ = Math.cos(rf.receiveYaw);
-      b.x = rf.x - grX * 0.24 + gfX * 0.34;
-      b.y = 1.12;
-      b.z = rf.z - grZ * 0.24 + gfZ * 0.34;
+      b.x = rf.x - grX * 0.22 + gfX * 0.44;
+      b.y = 1.44;
+      b.z = rf.z - grZ * 0.22 + gfZ * 0.44;
     } else {
       b.x = tp.x; b.y = 1.05; b.z = tp.z;
     }
@@ -4860,13 +4860,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       gloveRot = [-0.2, 0.2, 0.1];
       headYaw = -torsoYaw * 0.75; headPitch = -0.08;
     } else if (pose === "receive_glove") {
-      // reach forward with the LEFT glove hand to catch an incoming throw at the base
-      hipY = 0.86; hipZ = 0.05; lean = 0.24; torsoYaw = -0.22; hipsYaw = -0.10;
-      footL = [-0.14, 0.085, 0.26]; footR = [0.14, 0.085, -0.16];
-      handL = [-0.10, 1.05, 0.56]; handR = [0.22, 0.96, 0.24];
-      eHintL = [-0.55, -0.25, 0.25]; eHintR = [0.75, -0.35, -0.20];
-      gloveRot = [-0.15, 0.0, 0.1];
-      headPitch = -0.10; headYaw = 0.10;
+      // clearly raise the LEFT glove UP at chest/face height to give a big target and catch incoming throws
+      hipY = 0.90; hipZ = 0.04; lean = 0.14; torsoYaw = -0.18; hipsYaw = -0.08;
+      footL = [-0.16, 0.085, 0.22]; footR = [0.16, 0.085, -0.12];
+      handL = [-0.18, 1.44, 0.48]; handR = [0.18, 1.30, 0.32];
+      eHintL = [-0.72, -0.18, 0.30]; eHintR = [0.70, -0.25, -0.10];
+      gloveRot = [-0.08, 0.08, 0.12];
+      headPitch = -0.12; headYaw = 0.08;
     } else if (pose === "dive") {
       // Athletic horizontal Superman layout: launch arc → full-extension slide → smooth recovery
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
