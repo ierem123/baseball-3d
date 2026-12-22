@@ -493,18 +493,29 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function playSound(name) {
     switch (name) {
-      case "crack":
-        noiseBurst(0.08, 0.88, 2400, 0.65);
-        noiseBurst(0.06, 0.60, 650, 0.8);
-        tone(1450, 0.045, "square", 0.42, 180);
-        tone(420, 0.12, "triangle", 0.65, 75);
+      case "crack": {
+        // layered wood-bat crack: crisp splinter transient → brittle click → resonant barrel thump → brief crowd roar swell
+        noiseBurst(0.018, 0.95, 5200, 1.4);          // high splinter transient
+        noiseBurst(0.085, 0.90, 2400, 0.65);         // wooden crack body
+        noiseBurst(0.07, 0.62, 620, 0.85);           // hollow shell knock
+        tone(3100, 0.016, "square", 0.46, 1150);     // sharp click
+        tone(1450, 0.045, "square", 0.40, 180);
+        tone(168, 0.17, "sine", 0.78, 52);           // resonant low body thump
+        tone(420, 0.13, "triangle", 0.66, 70);
+        noiseBurst(0.95, 0.17, 820, 0.5, 0.03);      // brief crowd roar swell
+        noiseBurst(0.85, 0.10, 2500, 0.6, 0.04);
         break;
-      case "hit":
-        noiseBurst(0.065, 0.72, 1900, 0.7);
-        noiseBurst(0.05, 0.48, 550, 0.8);
-        tone(980, 0.04, "square", 0.34, 150);
-        tone(340, 0.11, "triangle", 0.52, 75);
+      }
+      case "hit": {
+        noiseBurst(0.02, 0.82, 4200, 1.2);
+        noiseBurst(0.07, 0.74, 1900, 0.7);
+        noiseBurst(0.06, 0.50, 520, 0.85);
+        tone(2200, 0.018, "square", 0.34, 850);
+        tone(980, 0.04, "square", 0.32, 150);
+        tone(150, 0.14, "sine", 0.58, 54);
+        tone(340, 0.11, "triangle", 0.52, 72);
         break;
+      }
       case "whoosh":
         noiseBurst(0.12, 0.12, 700, 0.9);
         break;
@@ -711,7 +722,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     runners: [],
     fielders: FIELDER_HOMES.map((f) => ({ pos: f.pos, hx: f.hx, hz: f.hz, x: f.hx, z: f.hz, tx: f.hx, tz: f.hz, speed: f.speed, yaw: Math.atan2(-f.hx, -f.hz), diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 })),
     pitcher: { x: 0, z: MOUND_Z, tx: 0, tz: MOUND_Z, speed: 9.4, yaw: Math.PI, diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 },
-    batSwing: 0, pitchAnim: 0, throwAnim: 0, batterLeftBox: false,
+    batSwing: 0, pitchAnim: 0, throwAnim: 0, batterLeftBox: false, swingToContact: 0, swingRate: 0,
     zoneMark: null,
     shake: 0, hitStop: 0,
     gameOver: false
@@ -970,6 +981,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f.x = f.hx; f.z = f.hz; f.tx = f.hx; f.tz = f.hz; f.yaw = Math.atan2(-f.hx, -f.hz);
+      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0;
     }
   }
   function resetPitcher() {
@@ -1087,8 +1099,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.aiPlan = null; S.aiExecuted = false;
     S.guess = -1; S.aim = { x: 0, y: 0.90 };
     S.gaugeT = 0; S.gaugeGrade = null;
-    S.zoneMark = null; S.shake = 0; S.hitStop = 0;
+    S.zoneMark = null; S.shake = 0; S.hitStop = 0; hitStop = 0;
     S.batSwing = 0; S.pitchAnim = 0; S.throwAnim = 0; S.batterLeftBox = false;
+    S.swingToContact = 0; S.swingRate = 0;
     S.hitStreak = 0; S.kStreak = 0;
     S.gameOver = false;
     S.st = { kBat: 0, kPitch: 0, kBatSwing: 0, kBatLook: 0, kPitchSwing: 0, kPitchLook: 0, bbBat: 0, bbPitch: 0, hardResolve: 0, batted: 0, foulContact: 0, hr: 0, caught: 0, sacFly: 0, batterOut: 0, single: 0, double: 0, triple: 0, infieldSingle: 0, runnerOut: 0, maxExitKmh: 0, maxHrDist: 0, grades: { PERFECT: 0, GREAT: 0, GOOD: 0, EARLY: 0, LATE: 0, MISS: 0 }, swings: 0, swingIn: 0, swingOut: 0, barrel: 0, barrelHR: 0, battedByAI: 0 };
@@ -1140,7 +1153,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.phase = S.mode === "pitch" ? "aim" : "pre";
     S.userSwung = false; S.swingResult = null; S.pendingContact = null; S.whiffPending = false;
     S.aiPlan = null; S.aiExecuted = false;
-    S.batSwing = 0; S.pitchAnim = 0; S.throwAnim = 0;
+    S.batSwing = 0; S.pitchAnim = 0; S.throwAnim = 0; S.swingToContact = 0; S.swingRate = 0;
     S.batterLeftBox = false;
     S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
     S.zoneMark = null;
@@ -1234,7 +1247,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchInfo = { key: key, def: def, kmh: kmh, mps: mps, px: tx, py: ty, ax: b.ax, ay: b.ay, by: "ai", grade: "good", crossed: false };
     S.pitchCount.away++;
     S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - 5.5);
-    S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false;
+    S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0;
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h`;
     playSound("whoosh");
     updateHUD();
@@ -1373,8 +1386,14 @@ window.addEventListener("unhandledrejection", function(ev) {
   function predictCross() {
     const b = S.ball;
     const t = (b.z - PLATE_Z) / Math.max(0.1, -b.vz);
-    if (t < 0) return { px: b.x, py: b.y, t: t };
+    // works for both signs of t: extrapolates forward before the plate AND back-extrapolates to the plate plane for late swings
     return { px: b.x + b.vx * t + 0.5 * b.ax * t * t, py: b.y + b.vy * t + 0.5 * b.ay * t * t, t: t };
+  }
+  // shared timing windows — the visual ring and the swing judgment read the exact same numbers
+  function swingWindows(guessHit, inZ) {
+    let wPerf = 0.045, wGreat = 0.075, wGood = 0.115, wContact = inZ ? 0.175 : 0.125;
+    if (guessHit) { wContact += 0.025; wGood += 0.012; }
+    return { wPerf: wPerf, wGreat: wGreat, wGood: wGood, wContact: wContact };
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1404,9 +1423,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!S.pitchInfo) return;
     const b = S.ball;
     const tRem = (b.z - PLATE_Z) / Math.abs(b.vz);
-    if (tRem < -0.085) return; // far too late — the catcher already has it
+    if (tRem < -0.22) return; // way past the mitt — the pitch is already resolved
     S.userSwung = true;
     S.batSwing = 1;
+    // swing clock: reach the flush-contact keyframe (raw 0.458 → swProg 0.42) exactly when the bat meets the ball
+    const contactDelay = Math.max(0, tRem - 0.012);
+    S.swingToContact = contactDelay > 0.012 ? contactDelay : 0;
+    S.swingRate = S.swingToContact > 0 ? (0.458 / S.swingToContact) : 2.45;
     playSound("whoosh");
     buzz(10);
     const cr = predictCross();
@@ -1414,8 +1437,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const inZ = inZone(px, py);
     const guessHit = isGuessHit(px, py);
     const type = "normal";
-    let wPerf = 0.045, wGreat = 0.075, wGood = 0.115, wContact = inZ ? 0.175 : 0.125;
-    if (guessHit) { wContact += 0.025; wGood += 0.012; }
+    const wins = swingWindows(guessHit, inZ);
+    const wPerf = wins.wPerf, wGreat = wins.wGreat, wGood = wins.wGood, wContact = wins.wContact;
     const a = Math.abs(tRem);
     let grade, quality;
     if (a <= wPerf) { grade = "PERFECT"; quality = 1.0; }
@@ -1445,7 +1468,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       // borderline pitch just outside the corner → foul
       showCallout(grade, guessHit ? "게스 적중!" : "보더라인 · 파울", gradeColor(grade), 800);
       const params = makeBattedBall({ q: 0.25, type: type, inZone: false, guessHit: false, tErr: tRem, px: px, py: py, forceFoul: true });
-      params.foulContact = true;
+      params.foulContact = true; params.cx = px; params.cy = py;
       scheduleContact(tRem, params);
       return;
     }
@@ -1455,6 +1478,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     showCallout(grade + (guessHit ? " · 적중!" : ""), guessHit ? "게스 적중 보너스!" : "타이밍 타격", gradeColor(grade), 800);
     if (grade === "PERFECT") buzz([20, 20, 30]);
     const params = makeBattedBall({ q: q, type: type, inZone: true, guessHit: guessHit, tErr: tRem, px: px, py: py, forceFoul: forceFoul });
+    params.cx = px; params.cy = py;
     S.points += grade === "PERFECT" ? 40 : (grade === "GREAT" ? 25 : 12);
     scheduleContact(tRem, params);
   }
@@ -1550,7 +1574,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     const b = S.ball;
     const play = S.play;
     S.pendingContact = null;
-    if (b.z < 0.1) b.z = PLATE_Z;
+    // late swing: snap the contact point back to where the pitch crossed the plate (not 2m behind it in the mitt)
+    if (params.cx != null && b.z < PLATE_Z) { b.x = params.cx; b.y = params.cy; b.z = PLATE_Z; }
+    else if (b.z < 0.1) b.z = PLATE_Z;
     const rad = Math.PI / 180;
     const lr = params.launch * rad, sr = params.spray * rad;
     const v = params.exit;
@@ -1586,14 +1612,23 @@ window.addEventListener("unhandledrejection", function(ev) {
     const kmh = Math.round(params.exit * 3.6 * 0.8);
     if (S.st && !params.foulContact && kmh > (S.st.maxExitKmh || 0)) S.st.maxExitKmh = kmh;
     if (S.pitchInfo) S.pitchInfo.crossed = true; // contact made → every pitch timing/guess ring hides immediately
-    ENG.swingPts = [];
-    if (params.exit >= 33) playSound("crack"); else playSound("hit");
-    S.shake = clamp(params.exit * (params.barrel ? 0.26 : 0.20), 2.5, 11);
-    hitStop = params.barrel ? 0.085 : (params.exit >= 33 ? 0.055 : 0.032);
-    spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffd166", params.barrel ? 26 : 16);
-    if (params.barrel) spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffffff", 12);
-    if (params.barrel || params.exit >= 33) ENG.flashState = { t: 0, x: b.x, y: Math.max(0.45, b.y), z: b.z, size: params.barrel ? 1.05 : 0.62, barrel: !!params.barrel };
-    S.batSwing = 0.9;
+    // (keep the pre-contact swing samples so the ribbon shows the whole loaded arc through contact & extension)
+    // contact tier drives hit-stop, audio, haptics, flash & camera punch
+    const g0 = S.swingResult ? S.swingResult.grade : null;
+    const tier = params.foulContact ? "foul" : ((params.barrel || g0 === "PERFECT") ? "barrel" : ((g0 === "GREAT" || params.exit >= 33) ? "great" : "good"));
+    if (tier === "barrel" || tier === "great") playSound("crack"); else playSound("hit");
+    // tiered haptic thump right at contact (Android Chrome navigator.vibrate; harmless no-op elsewhere)
+    buzz(tier === "barrel" ? [55, 25, 95] : (tier === "great" ? [38, 18, 25] : (tier === "good" ? 26 : 15)));
+    // punchier, differentiated freeze-frame: PERFECT/barrel 0.095s · GREAT/solid 0.055s · GOOD 0.025s · foul 0.015s
+    hitStop = tier === "barrel" ? 0.095 : (tier === "great" ? 0.055 : (tier === "good" ? 0.025 : 0.015));
+    S.shake = clamp(params.exit * (tier === "barrel" ? 0.30 : (tier === "great" ? 0.22 : 0.14)), 1.8, 13.5);
+    spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffd166", params.barrel ? 30 : 16);
+    if (params.barrel) spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffffff", 14);
+    // directional spark streak burst flying along the batted-ball vector
+    if (tier !== "foul") spawnHitSparks(b, params, tier);
+    if (tier === "barrel" || tier === "great") ENG.flashState = { t: 0, x: b.x, y: Math.max(0.45, b.y), z: b.z, size: tier === "barrel" ? 1.28 : 0.72, barrel: tier === "barrel", tier: tier };
+    // bat at the flush-contact keyframe (swProg 0.42) on impact, then follow through
+    S.batSwing = 0.542; S.swingToContact = 0; S.swingRate = 0;
     onBattedBallFx(params, kmh);
     // in pitching mode the play is seen from the batting broadcast angle (cut)
     if (S.mode === "pitch") {
@@ -2178,6 +2213,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         ss.catchYaw = Math.atan2((fromF ? fromF.x : b.x) - ss.x, (fromF ? fromF.z : b.z) - ss.z);
         ss.receiveYaw = ss.catchYaw;
         ss.receiveT = 0.34;
+        ss.postGazeT = 1.05;
+        ss.postGazeSrc = fromF ? { x: fromF.x, z: fromF.z } : null;
         b.x = ss.x; b.y = 1.05; b.z = ss.z;
       }
       b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
@@ -2205,6 +2242,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (rf) {
       rf.receiveT = 0.45;
       rf.receiveYaw = Math.atan2((fromF ? fromF.x : b.x) - rf.x, (fromF ? fromF.z : b.z) - rf.z);
+      rf.postGazeT = 1.05;
+      rf.postGazeSrc = fromF ? { x: fromF.x, z: fromF.z } : null;
       b.x = rf.x; b.y = 1.05; b.z = rf.z;
     } else {
       b.x = tp.x; b.y = 1.05; b.z = tp.z;
@@ -2805,7 +2844,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     // barrel/HR hitstop: freeze the whole play (ball on the bat, bat mid-swing, shake held at peak) for a crisp impact beat
     if (hitStop > 0) { hitStop -= dt; updateCamera(dt); updateLiveHUD(); return; }
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 26);
-    if (S.batSwing > 0) S.batSwing = Math.max(0, S.batSwing - dt * 2.5);
+    if (S.batSwing > 0) {
+      // swing clock: pre-contact rate is tuned so the barrel reaches the flush-contact keyframe exactly on impact;
+      // after contact it eases through extension & finish at 2.45/s
+      const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 2.45;
+      if (S.swingToContact > 0) S.swingToContact = Math.max(0, S.swingToContact - dt);
+      S.batSwing = Math.max(0, S.batSwing - dt * rate);
+    }
 
     if (S.phase === "pre") {
       if (S.mode === "bat") {
@@ -2860,6 +2905,35 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (p.y < 0.05) p.y = 0.05;
       p.life -= dt * 1.05;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+  // ── contact spark streaks: tight directional burst along the batted-ball vector ──
+  function spawnHitSparks(b, params, tier) {
+    if (!ENG.sparkList) return;
+    const n = tier === "barrel" ? 30 : (tier === "great" ? 16 : 8);
+    const v = Math.hypot(b.vx, b.vy, b.vz) || 30;
+    const dx = b.vx / v, dy = b.vy / v, dz = b.vz / v;
+    for (let i = 0; i < n; i++) {
+      const sp = (tier === "barrel" ? 9 : 5) + Math.random() * 11;
+      const jx = (Math.random() - 0.5) * 0.55, jy = (Math.random() - 0.5) * 0.55, jz = (Math.random() - 0.5) * 0.55;
+      let ux = dx + jx, uy = dy + jy, uz = dz + jz; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      ENG.sparkList.push({
+        x: b.x, y: Math.max(0.25, b.y), z: b.z,
+        vx: ux * sp + b.vx * 0.30, vy: uy * sp + b.vy * 0.30 + 1.4, vz: uz * sp + b.vz * 0.30,
+        life: 0.16 + Math.random() * 0.16,
+        hot: Math.random() < (tier === "barrel" ? 0.55 : 0.3)
+      });
+    }
+    if (ENG.sparkList.length > 120) ENG.sparkList.splice(0, ENG.sparkList.length - 120);
+  }
+  function updateHitSparks(dt) {
+    const list = ENG.sparkList; if (!list) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      s.vy -= 6.5 * dt; s.vx *= 1 - 1.6 * dt; s.vz *= 1 - 1.6 * dt;
+      s.life -= dt;
+      if (s.life <= 0) list.splice(i, 1);
     }
   }
 
@@ -3363,7 +3437,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     const sg = new T3.BufferGeometry();
     sg.setAttribute("position", new T3.Float32BufferAttribute(sp, 3));
-    const stars = new T3.Points(sg, new T3.PointsMaterial({ color: 0xbfd8ff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.42, fog: false, depthWrite: false }));
+    const stars = new T3.Points(sg, new T3.PointsMaterial({ color: 0xbfd8ff, size: 0.9, sizeAttenuation: false, transparent: true, opacity: 0.28, fog: false, depthWrite: false }));
     scene.add(stars);
 
     // large park ground beyond the walls
@@ -3779,24 +3853,26 @@ window.addEventListener("unhandledrejection", function(ev) {
     return c;
   }
   function paintJerseyFront(team) {
-    const W = 512, H = 128, c = mkCanvas(W, H), g = c.getContext("2d");
+    // Canvas aspect matches the curved chest patch on the torso (≈0.235 m wide × 0.26 m tall),
+    // so the letters render with true 1:1 proportions instead of being squished sideways.
+    const W = 256, H = 288, c = mkCanvas(W, H), g = c.getContext("2d");
     g.clearRect(0, 0, W, H);
     // button placket down the middle
-    g.fillStyle = "rgba(255,255,255,0.15)"; g.fillRect(W / 2 - 11, 0, 22, H);
-    g.fillStyle = "rgba(0,0,0,0.30)"; g.fillRect(W / 2 - 13, 0, 2.5, H); g.fillRect(W / 2 + 10.5, 0, 2.5, H);
+    g.fillStyle = "rgba(255,255,255,0.15)"; g.fillRect(W / 2 - 7, 0, 14, H);
+    g.fillStyle = "rgba(0,0,0,0.30)"; g.fillRect(W / 2 - 8.6, 0, 1.8, H); g.fillRect(W / 2 + 6.8, 0, 1.8, H);
     for (let i = 0; i < 5; i++) {
-      const by = 12 + i * 25;
-      g.fillStyle = "rgba(0,0,0,0.5)"; g.beginPath(); g.arc(W / 2 + 1, by + 1.2, 4.6, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#eef3f8"; g.beginPath(); g.arc(W / 2, by, 4.0, 0, Math.PI * 2); g.fill();
+      const by = 28 + i * 58;
+      g.fillStyle = "rgba(0,0,0,0.5)"; g.beginPath(); g.arc(W / 2 + 1, by + 1.2, 4.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#eef3f8"; g.beginPath(); g.arc(W / 2, by, 3.6, 0, Math.PI * 2); g.fill();
     }
-    // chest wordmark in trim colour
-    if (team.name) drawFit(g, team.name, W / 2, H * 0.42, W * 0.58, 46, { weight: 800, fill: team.trim || "#ffffff", stroke: "rgba(0,0,0,0.38)", strokeW: 5 });
-    // small chest crest patch (wearer's left chest → canvas x≈0.80 before the mirror flip)
-    const cx0 = W * 0.80;
-    g.fillStyle = "rgba(255,255,255,0.16)"; g.fillRect(cx0 - 20, H * 0.26, 40, 40);
-    g.strokeStyle = "rgba(255,255,255,0.40)"; g.lineWidth = 2.5; g.strokeRect(cx0 - 20, H * 0.26, 40, 40);
-    g.fillStyle = team.trim || "#ffffff"; g.font = "800 22px " + FONT_STACK; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText("K", cx0, H * 0.26 + 21);
+    // chest wordmark in trim colour — crisp, balanced lettering centred on the chest
+    if (team.name) drawFit(g, team.name, W * 0.45, H * 0.42, W * 0.62, 50, { weight: 800, fill: team.trim || "#ffffff", stroke: "rgba(0,0,0,0.38)", strokeW: 5 });
+    // small chest crest patch (wearer's left chest → canvas x≈0.86 before the mirror flip)
+    const cx0 = W * 0.86, cs = 28;
+    g.fillStyle = "rgba(255,255,255,0.16)"; g.fillRect(cx0 - cs / 2, H * 0.25, cs, cs);
+    g.strokeStyle = "rgba(255,255,255,0.40)"; g.lineWidth = 2.2; g.strokeRect(cx0 - cs / 2, H * 0.25, cs, cs);
+    g.fillStyle = team.trim || "#ffffff"; g.font = "800 17px " + FONT_STACK; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("K", cx0, H * 0.25 + cs / 2 + 1);
     return c;
   }
   function getFrontTex(team) {
@@ -4026,6 +4102,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       const b2 = addMesh(new T3.CylinderGeometry(0.0045, 0.0045, 0.19, 6), barM, mask);
       b2.position.set(0, -0.012, 0.088); b2.rotation.z = Math.PI / 2;
+      // throat guard: dark padded collar under the chin closing the neck gap down to the chest
+      const throatMat = new T3.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.72 });
+      const throat = addMesh(SHG.sphereLo, throatMat, mask);
+      throat.scale.set(0.078, 0.058, 0.052); throat.position.set(0, -0.150, 0.040); throat.castShadow = false;
+      const throatRim = addMesh(new T3.TorusGeometry(0.068, 0.012, 6, 16, Math.PI), throatMat, mask);
+      throatRim.position.set(0, -0.176, 0.052); throatRim.rotation.set(Math.PI / 2, 0, 0); throatRim.castShadow = false;
     }
     if (opts.helmet) { helmetGroup.visible = true; capGroup.visible = false; hair.visible = false; hairBack.visible = true; }
     else { helmetGroup.visible = false; capGroup.visible = true; }
@@ -4217,7 +4299,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function poseHeadNeck(rig, headX, headY, headZ, headYaw, headPitch, headRoll) {
     // neck from collar base to head (limb tapers 0.86→1.0 so the base is thicker at the yoke)
-    placeLimb(rig.neck, rig.neckBase.x, rig.neckBase.y - 0.022, rig.neckBase.z, headX, headY - 0.045, headZ, 0, 1, 0.048);
+    placeLimb(rig.neck, rig.neckBase.x, rig.neckBase.y - 0.022, rig.neckBase.z, headX, headY - 0.045, headZ, 0, 1, (rig.mask && rig.mask.visible ? 0.056 : 0.050));
     rig.headGroup.position.set(headX, headY, headZ);
     quatYX(rig.headGroup.quaternion, headYaw || 0, headPitch || 0, headRoll || 0);
   }
@@ -4536,7 +4618,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     const lean = isUmp ? 0.52 : 0.58;
     const torsoYaw = 0.06;
     poseTorso(rig, 0.0, hipY, hipZ, torsoYaw, lean, 0);
-    poseHeadNeck(rig, 0.0, (isUmp ? 1.33 : 1.10) + Math.sin(T * 1.6) * 0.005, hipZ + (isUmp ? 0.14 : 0.10), 0.0, isUmp ? -0.16 : -0.10, 0);
+    // head tucked right above the chest protector / collar so there is no floating neck gap
+    const headY = (isUmp ? 1.30 : 1.085) + Math.sin(T * 1.6) * 0.005;
+    const headZ = hipZ + (isUmp ? 0.235 : 0.185);
+    poseHeadNeck(rig, 0.0, headY, headZ, 0.0, isUmp ? -0.16 : -0.10, 0);
     // deep squat, knees flared, feet wide & flat
     const fw = isUmp ? 0.27 : 0.34, fz = isUmp ? 0.16 : 0.24;
     poseHipsAndLegs(rig, 0.0, hipY - 0.02, hipZ, 0.0,
@@ -4600,20 +4685,46 @@ window.addEventListener("unhandledrejection", function(ev) {
       headPitch = -0.55;
       gloveRot = [-0.15, 0.05, 0.1];
     } else if (pose === "run") {
-      const ph = (opts.runPhase != null ? opts.runPhase : (T * 11.5 + seed));
-      const sw = Math.sin(ph), cw = Math.cos(ph);
-      hipY = 0.905 + Math.abs(cw) * 0.032; lean = 0.26; hipZ = 0.02;
-      footL = [-0.095, 0.085 + Math.max(0, cw) * 0.16, sw * 0.46];
-      footR = [0.095, 0.085 + Math.max(0, -cw) * 0.16, -sw * 0.46];
-      footPitchL = Math.max(0, -sw) * 0.45; footPitchR = Math.max(0, sw) * 0.45;
-      torsoYaw = -sw * 0.16; hipsYaw = sw * 0.12; roll = cw * 0.03;
-      handL = [-0.25, 0.92 + Math.max(0, sw) * 0.10, -sw * 0.34 + 0.05];
-      handR = [0.25, 0.92 + Math.max(0, -sw) * 0.10, sw * 0.34 + 0.05];
-      eHintL = [-0.9, -0.2, -0.8]; eHintR = [0.9, -0.2, -0.8];
-      hintL = [-0.25, 0.15, 1.0]; hintR = [0.25, 0.15, 1.0];
+      // athletic sprint: forward lean, hip/shoulder counter-twist, strong knee drive + heel kick, bent-elbow pumping arms
+      const ph = (opts.runPhase != null ? opts.runPhase : (T * 12.5 + seed));
+      const sinP = Math.sin(ph);
+      const bounce = 0.5 - 0.5 * Math.cos(2 * ph);   // gentle vertical bounce synced to 2× the stride frequency
+      hipY = 0.895 + bounce * 0.042;
+      hipZ = 0.02;
+      lean = 0.34;                                    // natural athletic forward sprint lean
+      torsoYaw = -sinP * 0.24;                        // shoulders counter-rotate opposite to the leg stride
+      hipsYaw = sinP * 0.16;                          // pelvis rotates with the leading leg
+      roll = 0.028 * Math.cos(ph + 0.4);
+      // legs: θ = ph (left), ph + π (right). z forward at θ=π/2, back at 3π/2; stance (foot planted) while cos θ < 0
+      const legTarget = (theta) => {
+        const s = Math.sin(theta), c = Math.cos(theta);
+        const lift = Math.max(0, c);                  // swing phase only → grounded foot-contact timing, no floating stance leg
+        const back = Math.max(0, -s);                 // 1 when the foot is behind the hip → heel kick
+        const z = 0.34 * s;
+        const y = 0.085 + lift * (0.12 + 0.24 * back);
+        const pitch = lift * (0.30 + 0.50 * back);     // toe points down on the kick-back
+        return [y, z, pitch];
+      };
+      const Lg = legTarget(ph), Rg = legTarget(ph + Math.PI);
+      footL = [-0.095, Lg[0], Lg[1]];
+      footR = [0.095, Rg[0], Rg[1]];
+      footPitchL = Lg[2]; footPitchR = Rg[2];
+      footYawL = 0.08; footYawR = -0.08;
+      hintL = [-0.22, 0.15, 1.0]; hintR = [0.22, 0.15, 1.0];
+      // bent-elbow pumping arms (≈90° elbow): hands swing cheek ↔ hip, opposite to the same-side leg
+      const armHand = (side, f) => {
+        const u = (f + 1) * 0.5;                      // 0 = hand at hip (back) ↔ 1 = hand at cheek (front)
+        return [side * (0.245 - 0.080 * u), hipY + lerp(0.13, 0.40, u), hipZ + lerp(-0.20, 0.46, u)];
+      };
+      const fL = -sinP, fR = sinP;                    // left arm forward when the right leg leads
+      handL = armHand(-1, fL);
+      handR = armHand(1, fR);
+      const uL = (fL + 1) * 0.5, uR = (fR + 1) * 0.5;
+      // clean elbow hints: elbow below/behind the shoulder-hand line so arms never clip the torso
+      eHintL = [-0.55, -0.60 - 0.30 * (1 - uL), -0.30 - 0.55 * (1 - uL)];
+      eHintR = [0.55, -0.60 - 0.30 * (1 - uR), -0.30 - 0.55 * (1 - uR)];
       headYaw = 0; headPitch = -0.10;
       gloveRot = [-0.3, 0.0, 0.2];
-      if (opts.carryLoose) { handL = [-0.27, 0.90 + sw * 0.05, -sw * 0.22]; }
     } else if (pose === "throw") {
       // overhand throw: crow-hop, coil, whip, follow-through
       const prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
@@ -4693,6 +4804,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     zoneBat: null, zonePitch: null, aimDots: [], rings: [], flipBat: null, flipState: null,
     swingTrail: null, swingGeo: null, swingPos: null, swingCol: null, swingPts: [],
     flash: null, flashState: null,
+    sparks: null, sparkGeo: null, sparkPos: null, sparkCol: null, sparkList: [], camPunch: null,
     lastBall: new T3.Vector3(0, 1, 0),
     glowTex: null, ballMat: null, fovKick: 0
   };
@@ -4725,22 +4837,35 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // particles (two size classes)
     ENG.glowTex = toTexture(paintGlow());
-    function mkPoints(max, size) {
+    function mkPoints(max, size, alpha) {
       const g = new T3.BufferGeometry();
       g.setAttribute("position", new T3.BufferAttribute(new Float32Array(max * 3), 3).setUsage(T3.DynamicDrawUsage));
       g.setAttribute("color", new T3.BufferAttribute(new Float32Array(max * 3), 3).setUsage(T3.DynamicDrawUsage));
       g.setDrawRange(0, 0);
-      const pm = new T3.PointsMaterial({ size: size, map: ENG.glowTex, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: T3.AdditiveBlending, sizeAttenuation: true, fog: false });
+      const pm = new T3.PointsMaterial({ size: size, map: ENG.glowTex, vertexColors: true, transparent: true, opacity: alpha == null ? 0.95 : alpha, depthWrite: false, blending: T3.AdditiveBlending, sizeAttenuation: true, fog: false });
       const pts = new T3.Points(g, pm);
       pts.frustumCulled = false; pts.renderOrder = 7;
       worldGroup.add(pts);
       return pts;
     }
-    ENG.pSmall = mkPoints(900, 0.14);
-    ENG.pBig = mkPoints(600, 0.42);
+    // smaller, softer glow sprites — no oversized bokeh dots in the night sky
+    ENG.pSmall = mkPoints(900, 0.115, 0.88);
+    ENG.pBig = mkPoints(600, 0.21, 0.78);
+
+    // contact spark streaks: additive line segments racing along the batted-ball vector
+    const SKMAX = 64;
+    const skg = new T3.BufferGeometry();
+    const skpos = new Float32Array(SKMAX * 2 * 3), skcol = new Float32Array(SKMAX * 2 * 3);
+    skg.setAttribute("position", new T3.BufferAttribute(skpos, 3).setUsage(T3.DynamicDrawUsage));
+    skg.setAttribute("color", new T3.BufferAttribute(skcol, 3).setUsage(T3.DynamicDrawUsage));
+    skg.setDrawRange(0, 0);
+    const sparksMesh = new T3.LineSegments(skg, new T3.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 1.0, blending: T3.AdditiveBlending, depthWrite: false, fog: false }));
+    sparksMesh.frustumCulled = false; sparksMesh.renderOrder = 8; sparksMesh.visible = false;
+    worldGroup.add(sparksMesh);
+    ENG.sparks = sparksMesh; ENG.sparkGeo = skg; ENG.sparkPos = skpos; ENG.sparkCol = skcol;
 
     // bat-swing arc ribbon (golden/white additive trail following the barrel through the zone)
-    const SWING_MAX = 26;
+    const SWING_MAX = 80;
     const swg = new T3.BufferGeometry();
     const swpos = new Float32Array(SWING_MAX * 2 * 3), swcol = new Float32Array(SWING_MAX * 2 * 3);
     const swidx = [];
@@ -4826,8 +4951,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const b = S.ball, p = S.play;
     const inPlay = S.phase === "play" && p && p.kind === "hit";
     let cat = "";
-    if (inPlay && (p.willHR || p.hr) && p.batFlip && p.batFlipT < 1.55) {
-      // ── home-run bat-flip cut: low, tight, 1.55s ──
+    if (inPlay && (p.willHR || p.hr) && p.batFlip && p.batFlipT < 1.55 && p.t >= 0.22) {
+      // ── home-run bat-flip cut (after the 0.22s contact hold): low, tight, 1.55s ──
       cat = "hrflip";
       const bw = batterWalk(p.batFlipT) || { x: 0, z: 0 };
       const bx = BATTER_BOX.x + bw.x, bz = BATTER_BOX.z + bw.z;
@@ -4960,11 +5085,27 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!camera3) return;
     let sx = 0, sy = 0;
     if (S.shake > 0.01) { sx = (Math.random() - 0.5) * S.shake * 0.013; sy = (Math.random() - 0.5) * S.shake * 0.013; }
+    // contact camera punch: short decaying micro-shake (horizontal / vertical / small push-in) scaled by exit velo & grade
+    let sz = 0, rollOff = 0;
+    if (ENG.camPunch) {
+      const cp = ENG.camPunch;
+      if (cp.t >= cp.dur) ENG.camPunch = null;
+      else {
+        const k = 1 - cp.t / cp.dur;
+        const amp = cp.amp * Math.pow(k, 2.1);
+        const w = cp.seed || 0;
+        sx += Math.sin(cp.t * 86 + w) * 0.070 * amp;
+        sy += Math.cos(cp.t * 71 + w * 1.7) * 0.055 * amp;
+        sz += Math.sin(cp.t * 39 + w * 0.6) * 0.10 * amp * (cp.amp > 0.5 ? 1.0 : 0.45);
+        rollOff = Math.sin(cp.t * 58 + w * 2.3) * 0.013 * amp;
+      }
+    }
     // simulation X is mirrored into the right-handed Three.js world (scene geometry lives in worldGroup with scale.x = -1)
-    camera3.position.set(-cam.px + sx, cam.py + sy, cam.pz);
+    camera3.position.set(-cam.px + sx, cam.py + sy, cam.pz + sz);
     camera3.fov = clamp(cam.fov + (ENG.fovKick || 0), 4, 120);
     camera3.up.set(0, 1, 0);
     camera3.lookAt(-(cam.tx + sx * 0.6), cam.ty + sy * 0.6, cam.tz);
+    if (rollOff) camera3.rotateZ(rollOff);
     camera3.updateProjectionMatrix();
     camera3.updateMatrixWorld();
   }
@@ -5055,10 +5196,14 @@ window.addEventListener("unhandledrejection", function(ev) {
   let metricsState = { t0: -99, kmh: 0, launch: 0, show: false };
   function onBattedBallFx(params, kmh) {
     metricsState.t0 = S.t; metricsState.kmh = kmh; metricsState.launch = params.launch; metricsState.show = true;
+    // camera punch: FOV kick (zoom in) + short decaying micro-shake, scaled by exit velo & contact grade
+    const isBarrel = !!params.barrel;
+    const exitN = clamp(params.exit / 48, 0, 1.15);
+    ENG.fovKick = isBarrel ? -(4.6 + exitN * 1.6) : (params.exit >= 33 ? -(2.8 + exitN * 1.0) : -1.3);
+    ENG.camPunch = { t: 0, dur: isBarrel ? 0.42 : (params.exit >= 33 ? 0.30 : 0.20), amp: (isBarrel ? 1.0 : (params.exit >= 33 ? 0.55 : 0.28)) * (0.55 + 0.45 * exitN), seed: 1.3 + Math.random() * 8 };
     if (!ui.metrics) return;
     ui.metrics.innerHTML = '<span><b>' + kmh + '</b>km/h</span><span><b>' + Math.round(params.launch) + '°</b>발사각</span><span id="met-dist"><b>0</b>m</span>';
     ui.metrics.classList.add("show");
-    ENG.fovKick = params.barrel ? -3.6 : (params.exit >= 33 ? -2.2 : -1.0);
   }
   function hideMetrics() {
     if (!metricsState.show) return;
@@ -5072,6 +5217,26 @@ window.addEventListener("unhandledrejection", function(ev) {
     return out;
   }
   function setRigVisible(rig, vis) { rig.root.visible = vis; }
+
+  // after a catch, the receiver keeps his eyes on the play: ball/thrower in motion, else the nearest runner
+  function postCatchFocus(f, self) {
+    const play = S.play;
+    if (play && (play.stage === "throw" || play.stage === "windup" || play.stage === "after") && play.holder !== self && S.ball.visible) {
+      return { x: S.ball.x, z: S.ball.z };
+    }
+    let best = null, bd = 1e9;
+    for (let i = 0; i < S.runners.length; i++) {
+      const r = S.runners[i];
+      if (r.state === "score" || (r.scoreT || 0) > 1.2) continue;
+      if ((r.outT || 0) > 1.25) continue;
+      const d = Math.hypot(r.x - f.x, r.z - f.z);
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best) return { x: best.x, z: best.z };
+    if (f.postGazeSrc) return f.postGazeSrc;
+    if (S.ball.visible) return { x: S.ball.x, z: S.ball.z };
+    return null;
+  }
 
   function syncFielders(now, dt) {
     const fieldT = TEAMS[fieldingTeam()];
@@ -5115,10 +5280,26 @@ window.addEventListener("unhandledrejection", function(ev) {
         else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
         else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       }
+      // post-catch gaze: once receive_glove ends, keep watching the runner / ball / thrower smoothly
+      // instead of instantly snapping back toward home plate (never overrides throw/dive/catch poses)
+      if (f.postGazeT > 0 && f.receiveT <= 0 && pose !== "throw" && pose !== "dive" && pose !== "wait_catch") {
+        f.postGazeT = Math.max(0, f.postGazeT - (dt || 0.016));
+        const gp = postCatchFocus(f, i);
+        if (gp && Math.hypot(gp.x - f.x, gp.z - f.z) > 0.4) yaw = Math.atan2(gp.x - f.x, gp.z - f.z);
+        if (pose === "run" || pose === "idle") pose = "ready";
+      }
       rig.root.position.set(f.x, 0, f.z);
-      rig.root.rotation.set(0, yaw, 0);
+      // smoothly damped facing angle (never snaps frame-to-frame; the post-catch gaze glides back home)
+      if (f.drawYaw == null) f.drawYaw = yaw;
+      else {
+        const dyawS = Math.atan2(Math.sin(yaw - f.drawYaw), Math.cos(yaw - f.drawYaw));
+        const turnSpd = (pose === "receive_glove" || pose === "throw" || pose === "dive") ? 26 : (pose === "run" ? 10 : 5.5);
+        f.drawYaw += dyawS * (1 - Math.exp(-(dt || 0.016) * turnSpd));
+      }
+      rig.root.rotation.set(0, f.drawYaw, 0);
       rig.root.scale.setScalar(1);
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, now: now, seed: i * 1.7, dt: dt });
+      if (pose === "run") { f.runPh = (f.runPh || 0) + (dt || 0.016) * 14.2; runPhase = f.runPh + i * 1.3; }
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase });
     }
   }
 
@@ -5144,7 +5325,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (mode === "pitch") {
       posePitcher(rig, anim, { now: now });
     } else {
-      poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt });
+      if (pose === "run") p.runPh = (p.runPh || 0) + (dt || 0.016) * 14.2;
+      poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null });
       if (rig.glove) rig.glove.visible = true;
     }
     // remember where the ball is while it is still in the throwing hand
@@ -5203,9 +5385,13 @@ window.addEventListener("unhandledrejection", function(ev) {
         pose = "run";
         const wp = r.cur + 1; const tgt = wp === 4 ? HOME_POS : BASE_POS[wp];
         yaw = Math.atan2(tgt.x - r.x, tgt.z - r.z);
-        runPhase = (r.x + r.z) * 2.6 + i;
+        // time-accumulated stride phase (distance-based (x+z) froze on the 1B→2B diagonal)
+        r.runPh = (r.runPh || 0) + (dt || 0.016) * 14.2;
+        runPhase = r.runPh + i * 1.7;
       } else if (r.state === "retreat") {
-        pose = "run"; const bp = BASE_POS[r.cur]; yaw = Math.atan2(bp.x - r.x, bp.z - r.z); runPhase = (r.x + r.z) * 2.6;
+        pose = "run"; const bp = BASE_POS[r.cur]; yaw = Math.atan2(bp.x - r.x, bp.z - r.z);
+        r.runPh = (r.runPh || 0) + (dt || 0.016) * 14.2;
+        runPhase = r.runPh + i * 1.7;
       } else if (r.state === "lead") {
         const nb2 = r.cur === 3 ? HOME_POS : BASE_POS[r.cur + 1];
         yaw = Math.atan2(nb2.x - r.x, nb2.z - r.z);
@@ -5342,7 +5528,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       m.material.opacity = 0.42 + 0.52 * s;
       m.scale.setScalar(0.030 + s * 0.020);
     }
-    // ── bat swing arc trail: sample the barrel tip while the swing is live, fade over 0.2s ──
+    // ── bat swing arc trail: sample the barrel tip while the swing is live, Catmull-smooth it, fade over 0.22s ──
     const batRig0 = RIGS.batter;
     if (batRig0 && batRig0.root.visible && S.batSwing > 0.001 && !batRig0.batReleased && batRig0.batDir) {
       const tx0 = batRig0.batKnob[0] + batRig0.batDir[0] * 0.80;
@@ -5350,33 +5536,53 @@ window.addEventListener("unhandledrejection", function(ev) {
       const tz0 = batRig0.batKnob[2] + batRig0.batDir[2] * 0.80;
       rigWorld(batRig0, tx0, ty0, tz0, _V6);
       const sp = ENG.swingPts, last = sp.length ? sp[sp.length - 1] : null;
-      if (!last || Math.hypot(_V6.x - last.x, _V6.y - last.y, _V6.z - last.z) > 0.06) {
+      if (!last || Math.hypot(_V6.x - last.x, _V6.y - last.y, _V6.z - last.z) > 0.032) {
         sp.push({ x: _V6.x, y: _V6.y, z: _V6.z, t: S.t });
-        if (sp.length > 26) sp.shift();
+        if (sp.length > 24) sp.shift();
       }
     }
-    while (ENG.swingPts.length && S.t - ENG.swingPts[0].t > 0.20) ENG.swingPts.shift();
+    while (ENG.swingPts.length && S.t - ENG.swingPts[0].t > 0.22) ENG.swingPts.shift();
     if (ENG.swingPts.length >= 2 && ENG.swingTrail) {
       const sw = ENG.swingPts, swn = sw.length;
       const hotSwing = S.play && S.play.kind === "hit" && (S.play.barrel || S.play.exit >= 30);
       const sposA = ENG.swingPos, scolA = ENG.swingCol;
       const camS = { x: -camera3.position.x, y: camera3.position.y, z: camera3.position.z };
+      // Catmull-Rom resample → silky arc with no blocky polygon corners
+      const SUB = 3, out = [];
+      const at = (i) => sw[i < 0 ? 0 : (i > swn - 1 ? swn - 1 : i)];
+      for (let i = 0; i < swn - 1; i++) {
+        const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+        for (let k = 0; k < SUB; k++) {
+          const u = k / SUB, u2 = u * u, u3 = u2 * u;
+          out.push({
+            x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * u + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3),
+            y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * u + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3),
+            z: 0.5 * ((2 * p1.z) + (-p0.z + p2.z) * u + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * u2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * u3),
+            t: p1.t + (p2.t - p1.t) * u
+          });
+        }
+      }
+      out.push({ x: sw[swn - 1].x, y: sw[swn - 1].y, z: sw[swn - 1].z, t: sw[swn - 1].t });
+      const on = Math.min(out.length, 72);
       let stn = 0;
-      for (let i = 0; i < swn; i++) {
-        const p0 = sw[i];
-        const p1 = i < swn - 1 ? sw[i + 1] : p0;
-        _V1.set(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+      const hotMul = hotSwing ? 1.18 : 0.95;
+      for (let i = 0; i < on; i++) {
+        const p0 = out[i];
+        const pa = out[i > 0 ? i - 1 : 0], pb = out[i < on - 1 ? i + 1 : on - 1];
+        _V1.set(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
         if (_V1.lengthSq() < 1e-8) _V1.set(0, 1, 0);
         _V2.set(p0.x - camS.x, p0.y - camS.y, p0.z - camS.z);
         _V3.crossVectors(_V1, _V2);
         if (_V3.lengthSq() < 1e-8) _V3.set(0, 1, 0);
         _V3.normalize();
-        const age = clamp(1 - (S.t - p0.t) / 0.20, 0, 1);
-        const w = 0.030 + 0.070 * age;
+        const u = on > 1 ? i / (on - 1) : 0; // 0 = tail (oldest) → 1 = barrel-tip head
+        const age = clamp(1 - (S.t - p0.t) / 0.22, 0, 1);
+        // sleek taper: needle-thin & translucent at the tail, widest & brightest at the barrel tip
+        const w = (0.006 + 0.080 * Math.pow(u, 1.35)) * hotMul * (0.35 + 0.65 * age);
         sposA[stn * 3] = p0.x + _V3.x * w; sposA[stn * 3 + 1] = p0.y + _V3.y * w; sposA[stn * 3 + 2] = p0.z + _V3.z * w; stn++;
         sposA[stn * 3] = p0.x - _V3.x * w; sposA[stn * 3 + 1] = p0.y - _V3.y * w; sposA[stn * 3 + 2] = p0.z - _V3.z * w; stn++;
-        const a0 = Math.pow(age, 1.35);
-        const cr = 1.0, cg = hotSwing ? 0.86 : 0.90, cb = hotSwing ? 0.52 : 0.72;
+        const a0 = Math.pow(u, 1.55) * (0.25 + 0.75 * age) * (hotSwing ? 1.0 : 0.88);
+        const cr = 1.0, cg = 0.60 + 0.36 * u, cb = 0.16 + 0.62 * Math.pow(u, 1.6);
         for (let k = 0; k < 2; k++) {
           const vi = (stn - 2 + k) * 3;
           scolA[vi] = cr * a0; scolA[vi + 1] = cg * a0; scolA[vi + 2] = cb * a0;
@@ -5393,16 +5599,16 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (ENG.flash && ENG.flashState) {
       const fs = ENG.flashState;
       fs.t += dt;
-      const fu = fs.t / 0.22;
+      const fu = fs.t / 0.24;
       if (fu >= 1) { ENG.flashState = null; ENG.flash.visible = false; }
       else {
         ENG.flash.visible = true;
         ENG.flash.position.set(fs.x, fs.y, fs.z);
         ENG.flash.quaternion.copy(camera3.quaternion);
-        const fsc = fs.size * (0.7 + 2.8 * Math.pow(fu, 0.55));
+        const fsc = fs.size * (0.72 + 3.3 * Math.pow(fu, 0.55));
         ENG.flash.scale.set(fsc, fsc, fsc);
-        ENG.flash.material.opacity = Math.pow(1 - fu, 1.6) * (fs.barrel ? 1.0 : 0.72);
-        ENG.flash.material.color.setHex(fs.barrel ? 0xfff1c2 : 0xffffff);
+        ENG.flash.material.opacity = Math.pow(1 - fu, 1.30) * (fs.barrel ? 1.0 : 0.8);
+        ENG.flash.material.color.setHex(fs.barrel ? 0xfff3c8 : 0xffffff);
       }
     }
 
@@ -5472,6 +5678,28 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!ENG.ball.visible && !metricsState.show) { /* noop */ }
   }
 
+  function syncSparks() {
+    if (!ENG.sparks) return;
+    const list = ENG.sparkList;
+    const pos = ENG.sparkPos, col = ENG.sparkCol;
+    let n = 0;
+    for (let i = 0; i < list.length && n < 64; i++) {
+      const s = list[i];
+      const a = clamp(s.life / 0.20, 0, 1);
+      const len = 0.045 + 0.10 * a; // streak length in seconds of travel
+      pos[n * 6] = s.x; pos[n * 6 + 1] = s.y; pos[n * 6 + 2] = s.z;
+      pos[n * 6 + 3] = s.x - s.vx * len; pos[n * 6 + 4] = s.y - s.vy * len; pos[n * 6 + 5] = s.z - s.vz * len;
+      const r = 1.0, g = s.hot ? 0.96 : 0.80, bl = s.hot ? 0.82 : 0.38;
+      col[n * 6] = r * a; col[n * 6 + 1] = g * a; col[n * 6 + 2] = bl * a;
+      col[n * 6 + 3] = r * a * 0.22; col[n * 6 + 4] = g * a * 0.22; col[n * 6 + 5] = bl * a * 0.22;
+      n++;
+    }
+    ENG.sparkGeo.setDrawRange(0, n * 2);
+    ENG.sparkGeo.attributes.position.needsUpdate = true;
+    ENG.sparkGeo.attributes.color.needsUpdate = true;
+    ENG.sparks.visible = n > 0;
+  }
+
   function syncEngine(now) {
     if (!engineOK) return;
     const dt = Math.min(0.05, Math.max(0.0001, (now - engLastNow) / 1000));
@@ -5483,8 +5711,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     syncRunners(now, dt);
     syncBallAndTrail(now, dt);
     syncParticles();
+    updateHitSparks(dt);
+    syncSparks();
     syncOverlays(now, dt);
     ENG.fovKick = (ENG.fovKick || 0) * Math.exp(-dt * 13);
+    if (ENG.camPunch) { ENG.camPunch.t += dt; if (ENG.camPunch.t >= ENG.camPunch.dur) ENG.camPunch = null; }
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -5520,22 +5751,31 @@ window.addEventListener("unhandledrejection", function(ev) {
         const ballR = Math.max(5.2, 0.055 * pxPerRad / d);
         const ringR = ballR + Math.max(0, tRem) * 100;
         const a = Math.abs(tRem);
-        const sweet = a <= 0.05, gold = a <= 0.105;
+        // read the EXACT same timing windows the swing judgment uses (PERFECT green / GREAT gold / GOOD cyan)
+        const crNow = predictCross();
+        const winsNow = swingWindows(isGuessHit(crNow.px, crNow.py), inZone(crNow.px, crNow.py));
+        const perfect = a <= winsNow.wPerf, great = a <= winsNow.wGreat, good = a <= winsNow.wGood;
         fxCtx.save();
         // faint outer guide ring
         fxCtx.strokeStyle = "rgba(255,255,255,0.22)";
         fxCtx.lineWidth = 1.4;
         fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, ringR + 9, 0, Math.PI * 2); fxCtx.stroke();
         // main closing ring
-        fxCtx.strokeStyle = sweet ? "#4ade80" : (gold ? "#ffd166" : "rgba(255,255,255,0.94)");
-        fxCtx.lineWidth = sweet ? 4.2 : (gold ? 3.0 : 2.2);
-        if (sweet) { fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = 16; }
+        fxCtx.strokeStyle = perfect ? "#4ade80" : (great ? "#ffd166" : (good ? "#7dd3fc" : "rgba(255,255,255,0.94)"));
+        fxCtx.lineWidth = perfect ? 4.4 : (great ? 3.2 : (good ? 2.6 : 2.2));
+        if (perfect) { fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = 18; }
+        else if (great) { fxCtx.shadowColor = "#ffd166"; fxCtx.shadowBlur = 10; }
         fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, ringR, 0, Math.PI * 2); fxCtx.stroke();
         fxCtx.shadowBlur = 0;
         // contact sweet-spot ring hugging the ball
-        fxCtx.strokeStyle = sweet ? "#86efac" : (gold ? "rgba(255,209,102,0.9)" : "rgba(255,255,255,0.55)");
+        fxCtx.strokeStyle = perfect ? "#86efac" : (great ? "rgba(255,209,102,0.9)" : (good ? "rgba(125,211,252,0.85)" : "rgba(255,255,255,0.55)"));
         fxCtx.lineWidth = 1.6;
         fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, ballR + 3.5, 0, Math.PI * 2); fxCtx.stroke();
+        if (good) {
+          fxCtx.font = "800 13px Pretendard, sans-serif"; fxCtx.textAlign = "center";
+          fxCtx.fillStyle = perfect ? "#4ade80" : (great ? "#ffd166" : "#7dd3fc");
+          fxCtx.fillText(perfect ? "PERFECT!" : (great ? "GREAT!" : "GOOD"), sp.x, sp.y - ringR - 16);
+        }
         fxCtx.restore();
       }
     }
@@ -5624,7 +5864,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     // reset dynamic caches for a clean rebuild
     scoreboardCanvas = null; scoreboardTex = null; lastScoreKey = "";
     RIGS.fielders = []; RIGS.pitcher = null; RIGS.catcher = null; RIGS.ump = null; RIGS.batter = null; RIGS.runners = []; RIGS.numTex = {}; RIGS.backTex = {}; RIGS.frontTex = {};
-    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null;
+    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null; ENG.sparkList = []; ENG.camPunch = null;
 
     initSharedGeo();
     initSharedMats();
