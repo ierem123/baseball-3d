@@ -4518,10 +4518,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
     if (isFlip) {
-      // right hand swings the bat up from the follow-through and flicks it skyward
+      // right hand whips the bat cleanly up from the new behind-shoulder wrap finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
-      hc = [lerp(-0.18, 0.33, up), lerp(1.38, 1.90, up), lerp(0.04, 0.30, up)];
-      bd = norm3([lerp(-0.86, 0.12, up), lerp(0.30, 0.97, up), lerp(-0.42, 0.20, up)]);
+      hc = [lerp(-0.30, 0.34, up), lerp(1.38, 1.94, up), lerp(-0.08, 0.32, up)];
+      bd = norm3([lerp(-0.88, 0.14, up), lerp(0.22, 0.96, up), lerp(-0.42, 0.24, up)]);
     }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
