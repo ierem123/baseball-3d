@@ -2702,37 +2702,20 @@ window.addEventListener("unhandledrejection", function(ev) {
         if (!canCatchFoul) {
           // low/fast foul balls or early foul trajectory cannot be robot-caught
         } else if (isLiner) {
-          if (swCand >= 0) {
-            onCatch(swCand);
-          } else if (!isFoulBall && cand !== 7 && cand !== 5 && cd < 1.55 && b.y < 1.25 && b.vy <= 1.2 && b.y > 0.08 && play.t > 0.18 && !(play.linerTried && play.linerTried[cand])) {
-            if (!play.linerTried) play.linerTried = {};
-            play.linerTried[cand] = true;
-            const df = getDefender(cand);
-            df.diveDur = 0.72;
-            df.diveT = 0.72;
-            df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
-            const lunge = clamp(cd * 0.78, 0.85, 1.55) / 0.42;
-            df.diveVx = Math.sin(df.diveYaw) * lunge;
-            df.diveVz = Math.cos(df.diveYaw) * lunge;
-            spawnParticles(df.x, 0.12, df.z, "#c9a06a", 6);
-            if (Math.random() < 0.28) {
-              onCatch(cand);
-              showCallout("슈퍼 캐치!", "몸을 날려 직선타를 잡아냅니다!", "#38bdf8", 950);
-            }
-          }
+          if (swCand >= 0) onCatch(swCand);
         } else if (swCand >= 0) {
           onCatch(swCand);
         } else if (!isFoulBall && cand !== 7 && cd < 1.55 && b.y <= 0.55 && b.vy < 0 && b.y > 0.06 && play.t > (play.reaction || 0) * 0.65 && !(play.diveTried && play.diveTried[cand])) {
           if (!play.diveTried) play.diveTried = {};
           play.diveTried[cand] = true;
           const df = getDefender(cand);
-          df.diveDur = 0.70;
-          df.diveT = 0.70;
+          df.diveDur = 0.96;
+          df.diveT = 0.96;
           df.diveYaw = Math.atan2(b.x - df.x, b.z - df.z);
-          const lunge = clamp(cd * 0.72, 0.75, 1.45) / 0.40;
+          const lunge = clamp(cd * 0.78, 0.95, 1.85) / 0.50;
           df.diveVx = Math.sin(df.diveYaw) * lunge;
           df.diveVz = Math.cos(df.diveYaw) * lunge;
-          spawnParticles(df.x, 0.12, df.z, "#a3e635", 6);
+          spawnParticles(df.x, 0.12, df.z, "#a3e635", 8);
           if (Math.random() < 0.30) {
             onCatch(cand);
             showCallout("다이빙 캐치!", "끝까지 따라가 잡아냅니다!", "#38bdf8", 900);
@@ -4868,24 +4851,41 @@ window.addEventListener("unhandledrejection", function(ev) {
       gloveRot = [-0.08, 0.08, 0.12];
       headPitch = -0.12; headYaw = 0.08;
     } else if (pose === "dive") {
-      // Athletic horizontal Superman layout: launch arc → full-extension slide → smooth recovery
+      // Realistic 4-phase baseball diving catch: push-off → airborne layout → grass skid → push-up recovery
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
       const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-      const ext = dp < 0.28 ? sm(0, 0.28, dp) : (dp < 0.66 ? 1.0 : lerp(1.0, 0.18, sm(0.66, 1.0, dp)));
-      const lift = dp < 0.46 ? Math.sin((dp / 0.46) * Math.PI) * 0.26 : 0;
-      hipY = lerp(0.76, 0.30, ext) + lift;
-      hipZ = lerp(0.02, 0.36, ext);
-      lean = lerp(0.28, 1.38, ext);
-      roll = -0.22 * ext; // lead slightly with the glove shoulder
-      footL = [-0.14, lerp(0.085, 0.26, ext) + lift * 0.7, lerp(0.02, -0.78, ext)];
-      footR = [0.14, lerp(0.085, 0.22, ext) + lift * 0.7, lerp(0.02, -0.70, ext)];
-      handL = [-0.18, lerp(0.64, 0.18, ext) + lift * 0.85, hipZ + lerp(0.32, 1.04, ext)];
-      handR = [0.28, lerp(0.66, 0.28, ext) + lift * 0.6, hipZ + lerp(0.22, 0.62, ext)];
-      hintL = [-0.2, -0.2, 0.8]; hintR = [0.3, -0.2, 0.6];
-      eHintL = [-0.5, 0.35, 0.1]; eHintR = [0.85, 0.2, -0.35];
-      footPitchL = 1.05 * ext; footPitchR = 1.05 * ext;
-      headPitch = -0.58 * ext; headYaw = -0.10 * ext;
-      gloveRot = [-1.1, 0.1, 0.0];
+      const pLaunch = sm(0.0, 0.22, dp);
+      const pAir = sm(0.18, 0.52, dp);
+      const pSlide = sm(0.50, 0.74, dp);
+      const pRec = sm(0.74, 1.00, dp);
+      const airArc = (dp > 0.12 && dp < 0.56) ? Math.sin(((dp - 0.12) / 0.44) * Math.PI) * 0.22 : 0;
+      const ext = dp < 0.22 ? lerp(0.0, 0.65, pLaunch)
+        : dp < 0.52 ? lerp(0.65, 1.0, pAir)
+        : dp < 0.74 ? 1.0
+        : lerp(1.0, 0.25, pRec);
+      hipY = lerp(0.78, 0.26, ext) + airArc - pSlide * (1 - pRec) * 0.04;
+      hipZ = lerp(0.02, 0.28, ext) - pRec * 0.14;
+      lean = lerp(0.32, 1.42, ext);
+      roll = -0.18 * ext; // lead slightly with glove shoulder
+      torsoYaw = -0.16 * ext * (1 - pRec * 0.7);
+      // trailing athletic split legs during flight, tucking underneath on recovery
+      footL = [-0.14, lerp(0.085, 0.30, ext) + airArc * 0.65, lerp(0.18, -0.78, ext) + pRec * 0.48];
+      footR = [0.16, lerp(0.085, 0.22, ext) + airArc * 0.55, lerp(-0.18, -0.70, ext) + pRec * 0.44];
+      // left glove arm reaches STRAIGHT out ahead (raised slightly off turf); right arm trails for balance, then plants to push up
+      const gloveZ = hipZ + lerp(0.38, 0.96, ext) - pSlide * 0.06;
+      const gloveY = lerp(0.66, 0.32, ext) + airArc * 0.8 + pSlide * 0.05;
+      handL = [-0.16, gloveY, gloveZ];
+      const pushPlant = pRec;
+      handR = [
+        lerp(0.28, 0.36, ext) - pushPlant * 0.10,
+        lerp(0.72, 0.38, ext) + airArc * 0.5 - pushPlant * 0.18,
+        hipZ + lerp(0.18, 0.10, ext) + pushPlant * 0.28
+      ];
+      hintL = [-0.22, -0.15, 0.7]; hintR = [0.28, -0.15, 0.6];
+      eHintL = [-0.45, 0.25, 0.15]; eHintR = [0.85, 0.25, -0.25];
+      footPitchL = 1.0 * ext; footPitchR = 1.0 * ext;
+      headPitch = -0.62 * ext; headYaw = -0.08 * ext;
+      gloveRot = [-0.95, 0.12, 0.0];
     }
 
     hipsYaw = clamp(hipsYaw, torsoYaw - 0.20, torsoYaw + 0.20);
