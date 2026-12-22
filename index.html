@@ -1723,6 +1723,44 @@ window.addEventListener("unhandledrejection", function(ev) {
     return false;
   }
 
+  // Early hit read off the bat: simulate the same air physics as updatePlay (drag 0.75^dt, GRAV*1.65) to the
+  // landing point or the fence, then ask whether the defense can realistically get there before the ball
+  // comes down. Used to send runners right at contact on clear hits (line drives / gap shots / off the wall),
+  // while ambiguous fly balls stay in "lead" so routine fly-outs keep their tag-up / retouch rules.
+  function predictHitRead(b) {
+    let x = b.x, y = b.y, z = b.z, vx = b.vx, vy = b.vy, vz = b.vz;
+    const dt = 0.06, drag = Math.pow(0.75, dt);
+    let landT = 0, isWall = false, isHR = false;
+    for (let i = 0; i < 85; i++) {
+      vx *= drag; vz *= drag; vy += GRAV * 1.65 * dt;
+      x += vx * dt; y += vy * dt; z += vz * dt;
+      landT += dt;
+      const d = Math.hypot(x, z);
+      if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) {
+        if (y > FENCE_H) isHR = true; else isWall = true;
+        break;
+      }
+      if (y <= 0.14) { y = 0.14; break; }
+    }
+    const isFair = Math.abs(x) <= z + 0.05 && z > 0.25;
+    const landDist = Math.hypot(x, z);
+    // fielder arrival time matches the real chaser model: chase starts at play.t 0.52 (updateFieldersAI),
+    // then a 6.2 accel ramp / brake costs ~0.16s on top of the straight-line run over the 1.35m reach credit.
+    const playT = S.play ? S.play.t : 0;
+    const react = Math.max(0, 0.52 - playT);
+    let minEta = 1e9;
+    for (let i = 0; i < S.fielders.length && i <= 6; i++) {
+      const f = S.fielders[i];
+      const travel = Math.max(0, Math.hypot(f.x - x, f.z - z) - 1.35);
+      const eta = react + (travel > 0.01 ? 0.16 + travel / f.speed : 0);
+      if (eta < minEta) minEta = eta;
+    }
+    // an air ball is catchable in its last ~0.27s (descending through glove height within the 1.32m catch radius)
+    const reachT = landT - 0.27;
+    const clearHit = isFair && !isHR && (isWall || (landDist >= 24 && landT > 0.27 && minEta > reachT));
+    return { clearHit: clearHit, landX: x, landZ: z, landT: landT, landDist: landDist, isFair: isFair, isWall: isWall, isHR: isHR, minEta: minEta };
+  }
+
   function startBattedBall(params) {
     const b = S.ball;
     const play = S.play;
@@ -1742,6 +1780,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.phase = "play";
     const bt = battingTeam();
     const willHR = !params.foulContact && predictHR(b);
+    const hitRead = params.foulContact ? null : predictHitRead(b);
     S.play = {
       kind: "hit", t: 0, stage: "air", stageT: 0,
       foulContact: !!params.foulContact, foul: false, caught: false, hr: false, ended: false,
@@ -1759,7 +1798,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (params.foulContact) {
       // no runners move on a foul; just play out the ball and call it foul
     } else {
-      buildPlayRunners(params.launch >= 19.5 && params.exit < 41, willHR);
+      buildPlayRunners(params.launch >= 19.5 && params.exit < 41, willHR, hitRead);
     }
     if (S.st) { S.st.batted++; if (S.mode === "pitch") S.st.battedByAI++; if (params.foulContact) S.st.foulContact++; if (params.barrel) S.st.barrel++; }
     // shot feedback
@@ -1791,7 +1830,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     updateHUD();
   }
 
-  function buildPlayRunners(isFly, willHR) {
+  function buildPlayRunners(isFly, willHR, hitRead) {
     const off = battingTeam();
     const list = [];
     const on = [S.bases[0], S.bases[1], S.bases[2]];
@@ -1814,10 +1853,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       list.push(r);
     }
-    const br = { team: off, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.3, delay: willHR ? 1.65 : 0.16, outT: 0, scoreT: 0 };
+    const br = { team: off, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.3, delay: willHR ? 1.65 : 0.06, outT: 0, scoreT: 0 };
     list.push(br);
     S.runners = list;
     S.batterLeftBox = !willHR;
+    // clear hit read (line drive / gap / wall): everyone breaks off the bat — no waiting for the bounce.
+    // Ambiguous fly balls (clearHit false) stay in "lead" so routine fly-outs keep their tag-up rules.
+    if (hitRead && hitRead.clearHit && S.play) {
+      S.play.runnersCommitted = true;
+      goOnHit(hitRead.landX, hitRead.landZ);
+    }
   }
 
   // Assign destinations along the basepath chain (3B → 2B → 1B → batter), never colliding.
@@ -3006,6 +3051,14 @@ window.addEventListener("unhandledrejection", function(ev) {
             b.vy = -Math.abs(b.vy) * 0.42; b.vx *= 0.86; b.vz *= 0.86;
             goOnHit(b.x, b.z);
           }
+        } else if (!play.foulContact && !play.runnersCommitted && play.t >= 0.28) {
+          // early hit read in flight: ball dropping low in front of the fielders (bloop / liner) or a clear-hit
+          // prediction → send the runners before the ball lands. (Real bounce / wall goOnHit below stays.)
+          const read = predictHitRead(b);
+          if (read.isFair && ((b.y <= 3.6 && read.landT > 0.27 && read.minEta > read.landT - 0.27) || read.clearHit)) {
+            goOnHit(read.landX, read.landZ);
+            play.runnersCommitted = true;
+          }
         }
       } else {
         b.vy += GRAV * dt;
@@ -3109,30 +3162,42 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         if (pickCand >= 0) {
           beginThrow(pickCand);
-        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 10.5) {
+        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 9.0) {
           // infield diving knock-down stop → seated throw across the diamond!
-          // only for genuinely sharp balls in the hole, and only a fraction of those become dives
-          let diveCand = -1, diveD = 2.15;
+          // tried aggressively by distance (near balls nearly always, long reaches mostly), but long reaches usually get through
+          let diveCand = -1, diveD = 2.35, diveNear = false;
+          const spdG = Math.hypot(b.vx, b.vz) || 1;
           for (let i = 0; i <= 3; i++) {
             if (play.infieldDiveTried && play.infieldDiveTried[i]) continue;
             const fl = S.fielders[i];
             const u = clamp(((fl.x - _pbx) * dxS + (fl.z - _pbz) * dzS) / l2, 0, 1);
             const px2 = _pbx + dxS * u, pz2 = _pbz + dzS * u;
             const dd = Math.hypot(fl.x - px2, fl.z - pz2);
-            if (dd >= 1.25 && dd < diveD) { diveD = dd; diveCand = i; }
+            if (dd >= 1.25 && dd < diveD) {
+              diveD = dd; diveCand = i;
+              // "right beside him" = the ball's next ~0.25s path (with ground drag) passes within 1.75m of the fielder
+              const tca = clamp(((fl.x - b.x) * b.vx + (fl.z - b.z) * b.vz) / (spdG * spdG), 0, 0.25);
+              const calm = b.vx * tca * 0.90, calz = b.vz * tca * 0.90;
+              diveNear = Math.hypot(fl.x - (b.x + calm), fl.z - (b.z + calz)) <= 1.75;
+            }
           }
           if (diveCand >= 0) {
             if (!play.infieldDiveTried) play.infieldDiveTried = {};
             play.infieldDiveTried[diveCand] = true;
-            if (Math.random() < 0.35) {
+            const nearDive = diveNear;
+            if (!play.infieldDiveLog) play.infieldDiveLog = [];
+            const diveRec = { cand: diveCand, dd: +diveD.toFixed(2), near: nearDive, fired: false, stop: false };
+            play.infieldDiveLog.push(diveRec);
+            if (Math.random() < (nearDive ? 0.95 : 0.78)) {
               const df = S.fielders[diveCand];
               const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
-              const willStop = Math.random() < 0.62;
+              const willStop = Math.random() < (nearDive ? 0.62 : 0.36);
+              diveRec.fired = true; diveRec.stop = willStop;
               // dive-stop: the dive/skid lasts only the first 38% of the seated-throw windup (≈0.40s);
               // otherwise a full 4-phase dive (0.88s) that recovers to his feet.
               const diveDurIn = willStop ? DIVE_STOP_WINDUP * DIVE_STOP_DIVE_FRAC : 0.88;
               // lunge speed so the glove actually reaches the knocked-down ball by the end of the dive/skid
-              const lunge = willStop ? clamp(diveD - 0.95, 0.12, 1.40) / 0.163 : clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
+              const lunge = willStop ? clamp(diveD - 0.95, 0.12, 1.50) / 0.163 : clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
               df.diveDur = diveDurIn;
               df.diveT = diveDurIn;
               df.diveYaw = dyaw;
@@ -4902,8 +4967,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.28, 0.62],
       [0.40, 0.10],
       [0.52, -0.16],
-      [0.68, -0.48],
-      [1.00, -0.68]
+      [0.68, -0.62],
+      [1.00, -1.08]
     ];
     const TORSO_YAW_K = [
       [0.00, 1.48 + loadAmt * 0.10 + wag * 0.18],
@@ -4911,8 +4976,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.28, 0.98],
       [0.40, 0.28],
       [0.52, -0.06],
-      [0.68, -0.52],
-      [1.00, -0.82]
+      [0.68, -0.70],
+      [1.00, -1.36]
     ];
     const hipSw = smooth(0.12, 0.56, swProg);
     const torSw = smooth(0.16, 0.60, swProg);
@@ -4945,8 +5010,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const sw = Math.sin(stepPhase), cw = Math.cos(stepPhase);
       const wBlend = smooth(0.34, 0.70, bfT);
       flipStepPhase = stepPhase; flipWBlend = wBlend; flipSw = sw;
-      torsoYaw = lerp(-0.80, 0.12, open) + sw * 0.10 * wBlend + Math.sin(ft * 4.2) * 0.05 * (1 - wBlend) * open;
-      hipsYaw = lerp(-0.66, 0.0, open) + sw * 0.10 * wBlend;
+      torsoYaw = lerp(-1.36, 0.12, open) + sw * 0.10 * wBlend + Math.sin(ft * 4.2) * 0.05 * (1 - wBlend) * open;
+      hipsYaw = lerp(-1.22, 0.0, open) + sw * 0.10 * wBlend;  // hips clamp to torso+0.14 → posed finish is -1.22
       lean = lerp(-0.09, -0.03, open) - 0.07 * arch;
       roll = Math.sin(stepPhase) * 0.045 * wBlend;
       hipX = 0.02;
@@ -4999,6 +5064,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       footYawL, footYawR, footPitchL, footPitchR, 0.070);
 
     // ── bat path & hands (양팔 0.57m 도달 거리 안쪽 + 가슴 앞쪽 대칭 확장 검증 완료) ──
+    // deep full-swing finish (swProg 1.00): hands carry past the helmet toward the back shoulder, barrel wraps behind the back
+    const FIN_HC = [-0.22, 1.58, 0.13];
+    const FIN_BD = norm3([-0.48, 0.34, -0.81]);
     const Hkeys = [
       [0.00, [0.31 - loadAmt * 0.03, 1.33 - loadAmt * 0.02 + wag * 0.18, -0.02 - loadAmt * 0.10]], // relaxed spacing away from chest
       [0.14, [0.28, 1.31, -0.12]],  // loose rear-shoulder load (double previous shoulder clearance)
@@ -5006,8 +5074,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, [0.26, 0.99, 0.34]],   // square entry sweeping sweet spot across (+0.05, 0.97)!
       [0.52, [0.08, 1.10, 0.54]],   // symmetrical TWO-HAND extension toward pitcher
       [0.68, [-0.06, 1.38, 0.40]],  // sweeping cleanly across chest into rising follow-through
-      [0.82, [-0.10, 1.56, 0.20]],  // rising sharply toward sky-high finish
-      [1.00, [-0.10, 1.62, 0.14]]   // sky-high TWO-HAND finish above helmet (vid2_swing2 + overlay_side_04 exact!)
+      [0.82, [-0.14, 1.54, 0.22]],  // rising into the wrap past the lead shoulder
+      [1.00, FIN_HC]                // full finish: hands carried past the helmet toward the back shoulder
     ];
     const Dkeys = [
       [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.18])], // stance points UP-FORWARD (+Z), leg kick tips ~42° BACK (-Z)
@@ -5016,16 +5084,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
       [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
-      [0.82, norm3([-0.64, 0.66, 0.16])],   // rising wrap arc
-      [1.00, norm3([-0.74, 0.64, -0.18])]   // diagonal UP-LEFT finish above helmet (overlay_side_04 + vid2 match!)
+      [0.82, norm3([-0.66, 0.50, -0.56])],  // barrel whipping around behind the shoulder
+      [1.00, FIN_BD]                        // power-hitter finish: bat wrapped behind the back/shoulder
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
     if (isFlip) {
-      // right hand whips the bat cleanly up from the sky-high finish and flicks it skyward
+      // right hand whips the bat cleanly up from the full wrap finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
-      hc = [lerp(-0.10, 0.34, up), lerp(1.62, 1.94, up), lerp(0.14, 0.32, up)];
-      bd = norm3([lerp(-0.74, 0.14, up), lerp(0.64, 0.96, up), lerp(-0.18, 0.24, up)]);
+      hc = [lerp(FIN_HC[0], 0.34, up), lerp(FIN_HC[1], 1.94, up), lerp(FIN_HC[2], 0.32, up)];
+      bd = norm3([lerp(FIN_BD[0], 0.14, up), lerp(FIN_BD[1], 0.96, up), lerp(FIN_BD[2], 0.24, up)]);
     }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
@@ -6998,7 +7066,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     setSwingType: function (t) { S.swingType = t; markHUD(); },
     selectPitch: function (k) { S.selectedPitch = k; updatePitchGrid(); markHUD(); },
     beginAtBat: beginAtBat, finishHalf: finishHalf, finishGame: finishGame, updateHUD: updateHUD,
-    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
+    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
