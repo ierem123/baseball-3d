@@ -173,7 +173,7 @@
     font-size: 13px; font-weight: 700; color: var(--gold);
   }
   .callout {
-    position: absolute; top: var(--callout-top, 29%); left: 50%; transform: translate(-50%, -50%) scale(0.8);
+    position: absolute; top: var(--callout-top, 29%); left: var(--callout-left, 50%); transform: translate(-50%, -50%) scale(0.8);
     pointer-events: none; z-index: 16; text-align: center; opacity: 0;
     transition: opacity 0.12s ease, transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1);
   }
@@ -222,10 +222,10 @@
   .pitch-btn.active small { color: var(--gold); }
   .pitch-btn:disabled { opacity: 0.45; }
 
-  .gauge-wrap { display: none; flex-direction: column; gap: 3px; padding: 2px 0 1px; }
+  .gauge-wrap { display: none; flex-direction: column; gap: 2px; padding: 0; }
   .gauge-wrap.show { display: flex; }
   .gauge-track {
-    position: relative; height: 26px; border-radius: 13px; overflow: hidden;
+    position: relative; height: 20px; border-radius: 10px; overflow: hidden;
     background: #0a1a2b; border: 1px solid var(--line);
   }
   .gauge-zone { position: absolute; top: 0; bottom: 0; }
@@ -237,7 +237,7 @@
     position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; left: 0%;
     background: #fff; box-shadow: 0 0 8px #fff; border-radius: 2px;
   }
-  .gauge-labels { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: var(--muted); }
+  .gauge-labels { display: flex; justify-content: space-between; font-size: 9.5px; line-height: 1.15; font-weight: 700; color: var(--muted); }
   .gauge-labels .gl-mid { color: #86efac; }
 
   /* ── end modal ────────────────────────────────────── */
@@ -741,6 +741,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     aiPlan: null, aiExecuted: false, aiApproach: null,
     ball: makeBall(),
     play: null,
+    toss: null,               // strikeout catcher→pitcher return toss (pitch mode): { t, wind, relK, fly, released, flyT, done, p0, p1 }
     runners: [],
     fielders: FIELDER_HOMES.map((f) => ({ pos: f.pos, hx: f.hx, hz: f.hz, x: f.hx, z: f.hz, tx: f.hx, tz: f.hz, speed: f.speed, yaw: Math.atan2(-f.hx, -f.hz), diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 })),
     pitcher: { x: 0, z: MOUND_Z, tx: 0, tz: MOUND_Z, speed: 9.4, yaw: Math.PI, diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 },
@@ -972,13 +973,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     ui.gaugeWrap.classList.toggle("tired", S.mode === "pitch" && S.staminaByTeam.home <= 35);
     // hint text
     if (S.mode === "bat") {
-      ui.batHint.textContent = (S.phase === "pitch" && !S.userSwung)
+      // consistent with pitch mode: show the opponent pitcher's pitch number and a low-stamina cue
+      const batN = (S.phase === "pitch") ? Math.max(1, S.pitchCount.away) : S.pitchCount.away + 1;
+      const oppTired = S.staminaByTeam.away <= 35;
+      const staminaTag = oppTired ? " · 상대 투수 체력 저하!" : "";
+      ui.batHint.textContent = `${batN}구째 · ` + ((S.phase === "pitch" && !S.userSwung)
         ? "지금! 공 주위 초록 링이 겹칠 때 탭!"
-        : "투수 릴리스에 맞춰, 공이 존에 들어올 때 스윙!";
+        : "투수 릴리스에 맞춰, 공이 존에 들어올 때 스윙!") + staminaTag;
     } else {
       const tiredP = S.staminaByTeam.home <= 35;
+      const aimN = S.pitchCount.home + 1;
       ui.pitchHint.textContent = S.phase === "gauge" ? (tiredP ? "체력 저하! 게이지가 빨라지고 PERFECT 구간이 좁아요" : "게이지가 초록 PERFECT 구간에 있을 때 탭!")
-        : S.phase === "aim" ? `${S.pitchCount.home}구째 · 존을 탭해 코스를 지정 → [투구] 타이밍!`
+        : S.phase === "aim" ? `${aimN}구째 · 존을 탭해 코스를 지정 → [투구] 타이밍!`
         : "피치 클락: 구종·코스·타이밍이 구위를 만듭니다";
     }
     // pitch mode · aim: top-right badge shows the AI batter's scouting tendency for this at-bat
@@ -990,9 +996,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     updatePitchGrid();
     updateGuessPad();
     updateScoreboard3D();
-    const _call = (S.mode === "pitch" && S.phase !== "play") ? "17%" : "40%";
-    const _ban = (S.mode === "pitch" && S.phase !== "play") ? "21%" : "47%";
+    // pitch-mode callouts sit in the clear band between the top HUD (bottom 101px) and the batter's bat/helmet
+    // (top ~141px): 16% vertically and nudged left (42%) so the inning callout never touches the bat.
+    const _pitchUI = S.mode === "pitch" && S.phase !== "play";
+    const _call = _pitchUI ? "16%" : "40%";
+    const _ban = _pitchUI ? "21%" : "47%";
     document.documentElement.style.setProperty("--callout-top", _call);
+    document.documentElement.style.setProperty("--callout-left", _pitchUI ? "42%" : "50%");
     document.documentElement.style.setProperty("--banner-top", _ban);
     lastHUDPhase = S.phase;
   }
@@ -1011,7 +1021,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f.x = f.hx; f.z = f.hz; f.tx = f.hx; f.tz = f.hz; f.yaw = Math.atan2(-f.hx, -f.hz);
-      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0; f.seatedThrow = false;
+      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0; f.seatedThrow = false; f._diveRecover = 0;
     }
   }
   function resetPitcher() {
@@ -1155,7 +1165,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchCount = { home: 0, away: 0 };
     S.staminaByTeam = { home: 100, away: 100 };
     S.points = 0;
-    S.play = null; S.runners = [];
+    S.play = null; S.toss = null; S.runners = [];
     S.events = [];
     S.ball = makeBall();
     S.pitchInfo = null; S.pendingContact = null; S.userSwung = false; S.swingResult = null; S.whiffPending = false;
@@ -1229,6 +1239,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
     S.zoneMark = null;
     S.play = null;
+    if (S.toss) S.toss = null;
     resetFielders(); resetPitcher();
     syncRunnersFromBases();
     setCameraView(false);
@@ -1239,6 +1250,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const risp = S.bases[1] || S.bases[2];
         if (clutch && S.balls === 0 && S.strikes === 0) { ui.pitchBadge.textContent = "🔥 끝내기 찬스!"; ui.pitchBadge.style.color = "#ffd166"; }
         else if (risp && S.balls === 0 && S.strikes === 0) { ui.pitchBadge.textContent = "🔥 득점권 찬스!"; ui.pitchBadge.style.color = "#4ade80"; }
+        else if (S.staminaByTeam.away <= 35) { ui.pitchBadge.textContent = "상대 투수 체력↓"; ui.pitchBadge.style.color = "#fbbf24"; }
         else { ui.pitchBadge.textContent = "투수 와인드업"; ui.pitchBadge.style.color = ""; }
       }
     } else {
@@ -1322,7 +1334,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchCount.away++;
     S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - 5.5);
     S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0;
-    if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h`;
+    if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (S.staminaByTeam.away / 100 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
     playSound("whoosh");
     updateHUD();
   }
@@ -1855,6 +1867,31 @@ window.addEventListener("unhandledrejection", function(ev) {
     buzz(12);
   }
 
+  // ── strikeout return toss: the catcher takes the ball out of the mitt and flips it back to the mound ──
+  // Runs in the "dead" beat after a strikeout in pitch mode (the catcher is only on screen there):
+  //   0 → wind*relK: right hand reaches to the mitt, takes the ball, underhand swings forward (release at relK=0.70)
+  //   after release: the ball arcs to the pitcher's chest over `fly` seconds and the beat ends.
+  function startCatcherToss() {
+    if (S.mode !== "pitch") return;
+    if (!RIGS.catcher || !RIGS.catcher.root.visible || !RIGS.catcher._gloveW) return;
+    S.toss = { t: 0, wind: 0.62, relK: 0.70, fly: 0.42, released: false, flyT: 0, done: false, p0: null, p1: null };
+  }
+  function updateToss(dt) {
+    const ts = S.toss; if (!ts || ts.done) return;
+    ts.t += dt;
+    if (!ts.released && ts.t >= ts.wind * ts.relK) {
+      const hw = RIGS.catcher && RIGS.catcher._handW;
+      ts.p0 = hw ? { x: hw.x, y: hw.y + 0.02, z: hw.z + 0.05 } : { x: 0.2, y: 0.86, z: -0.86 };
+      ts.p1 = { x: S.pitcher.x + 0.04, y: 1.28, z: S.pitcher.z - 0.34 };
+      ts.released = true; ts.flyT = 0;
+      playSound("throw");
+    }
+    if (ts.released) {
+      ts.flyT += dt;
+      if (ts.flyT >= ts.fly) { ts.done = true; playSound("mitt"); }
+    }
+  }
+
   function updatePitchFlight(dt) {
     const b = S.ball, info = S.pitchInfo;
     if (!info) return;
@@ -1977,9 +2014,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       S.outs++; S.balls = 0; S.strikes = 0;
       if (S.mode === "pitch") S.points += 120;
       if (S.st) { if (S.mode === "bat") S.st.kBat++; else S.st.kPitch++; if (title.indexOf("헛스윙") >= 0) { if (S.mode === "bat") S.st.kBatSwing++; else S.st.kPitchSwing++; } else { if (S.mode === "bat") S.st.kBatLook++; else S.st.kPitchLook++; } }
-      showBanner(title + " 삼진 아웃!", (sub ? sub + " · " : "") + `${S.outs}아웃`, 1150);
+      const kToss = S.mode === "pitch";
+      showBanner(title + " 삼진 아웃!", (sub ? sub + " · " : "") + `${S.outs}아웃`, kToss ? 1250 : 1150);
       updateHUD();
-      after(1.15, () => { afterPlay(); });
+      if (kToss) {
+        // short beat: catcher flips the ball back to the mound, then the next batter steps in (no abrupt dead→bat cut)
+        after(0.24, () => { if (S.phase === "dead" && !(S.toss && !S.toss.done)) startCatcherToss(); });
+        after(1.46, () => { afterPlay(); });
+      } else {
+        after(1.15, () => { afterPlay(); });
+      }
     } else {
       showBanner(title, (sub ? sub + " · " : "") + `S ${S.strikes}`, 820);
       after(0.85, () => { if (S.phase === "dead") beginAtBat(); });
@@ -2320,6 +2364,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       windup = 0.54; throwFactor = 0.92;
     }
 
+    // quick low-stride throw for infielders (and the pitcher) when not recovering from a dive
+    play.quickThrow = (idx <= 3 || idx === 7) && !play.divingStop && !wasDiving;
     play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup; play.throwFactor = throwFactor; play.stageT = 0;
     f.catchYaw = play.divingStop ? f.diveYaw : f.yaw;
     S.ball.vx = 0; S.ball.vy = 0; S.ball.vz = 0; S.ball.trail = [];
@@ -2477,6 +2523,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.windupDur = 0.42;
       play.throwTimer = 0.42;
       play.stageT = 0;
+      play.throwFromInfield = true; play.quickThrow = true;
       S.throwAnim = 0;
       showCallout("중계 플레이!", "유격수 컷오프 → 홈 송구!", "#38bdf8", 560);
       playSound("mitt");
@@ -2537,6 +2584,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         play.windupDur = 0.62;
         play.throwTimer = 0.62;
         play.stageT = 0;
+        play.throwFromInfield = true; play.quickThrow = true;
         S.throwAnim = 0;
         showCallout("포스 아웃!", baseName(tb) + " 아웃 · 1루 중계!", "#ff6b6b", 520);
         playSound("out");
@@ -2562,8 +2610,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     const isFoul = Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25;
     play.foulFlyOut = !!(play.foulContact || isFoul);
     play.stage = "caught"; play.caught = true; play.caughtBy = idx; play.holder = idx;
+    // air-dive catch: remember it so the fielder can finish the slide & rise (dp 1.0→1.35) while the ball
+    // rides in his glove instead of snapping to wait_catch with the ball frozen at chest height
+    play.diveCatch = f.diveT > 0;
+    if (play.diveCatch) {
+      f._diveRecover = 0;
+      play.diveCatchYaw = f.diveYaw != null ? f.diveYaw : f.yaw;
+    }
     b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
-    b.x = f.x; b.y = 1.45; b.z = f.z;
+    b.x = f.x; b.y = play.diveCatch && f._gloveW ? f._gloveW.y : 1.45; b.z = f.z;
     play.catchDist = Math.hypot(b.x, b.z);
     playSound("mitt");
     const br = S.runners.find((r) => r.isBatter);
@@ -2601,9 +2656,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (tagDest > 0) {
       f.catchYaw = f.yaw;
       S.throwAnim = 0;
-      play.stage = "windup"; play.holder = idx; play.windupDur = 0.42; play.throwTimer = 0.42; play.stageT = 0;
-      play.throwTarget = tagDest; play.throwFromInfield = idx <= 3;
-      showCallout("플라이 아웃!", "태그업 · " + baseName(tagDest) + " 송구", "#ff8b93", 750);
+      if (play.diveCatch) {
+        // still on the turf: let the dive & rise finish first, then throw to the bag (started in updatePlay)
+        play.delayedTag = { dest: tagDest, idx: idx };
+        showCallout("플라이 아웃!", "태그업 · 다이빙 캐치!", "#ff8b93", 700);
+      } else {
+        play.stage = "windup"; play.holder = idx; play.windupDur = 0.42; play.throwTimer = 0.42; play.stageT = 0;
+        play.throwTarget = tagDest; play.throwFromInfield = idx <= 3; play.quickThrow = play.throwFromInfield;
+        showCallout("플라이 아웃!", "태그업 · " + baseName(tagDest) + " 송구", "#ff8b93", 750);
+      }
     } else {
       showCallout("플라이 아웃!", null, "#ff8b93", 550);
     }
@@ -2991,6 +3052,19 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
 
+    if (play.stage === "caught" && play.delayedTag) {
+      // dive-catch tag-up: wait until the fielder has finished the dive + rise, then fire to the bag
+      const tidx = play.delayedTag.idx, td = play.delayedTag.dest, df = getDefender(tidx);
+      if (df && df.diveT <= 0 && (df._diveRecover || 0) >= 1) {
+        play.delayedTag = null;
+        df.catchYaw = df.drawYaw != null ? df.drawYaw : df.yaw;
+        S.throwAnim = 0;
+        play.stage = "windup"; play.holder = tidx; play.windupDur = 0.44; play.throwTimer = 0.44; play.stageT = 0;
+        play.throwTarget = td; play.throwFromInfield = tidx <= 3; play.quickThrow = play.throwFromInfield;
+        showCallout("태그업!", baseName(td) + " 송구", "#ff8b93", 700);
+        playSound("mitt");
+      }
+    }
     if (play.stage === "windup") {
       play.throwTimer -= dt;
       const f = getDefender(play.holder);
@@ -3007,8 +3081,8 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     updateRunners(dt);
 
-    const minStageWait = play.stage === "caught" ? 1.15 : (play.stage === "after" ? 0.85 : 0.36);
-    if ((play.stage === "after" || play.stage === "caught" || play.stage === "hr") && play.stageT >= minStageWait && allRunnersSettled()) {
+    const minStageWait = play.stage === "caught" ? (play.diveCatch ? 1.56 : 1.15) : (play.stage === "after" ? 0.85 : 0.36);
+    if ((play.stage === "after" || play.stage === "caught" || play.stage === "hr") && !play.delayedTag && play.stageT >= minStageWait && allRunnersSettled()) {
       endPlay();
       return;
     }
@@ -3139,6 +3213,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.pitcher.throwFollowT > 0) S.pitcher.throwFollowT = Math.max(0, S.pitcher.throwFollowT - dt);
     if (S.zoneMark && S.t > S.zoneMark.until) S.zoneMark = null;
     if (S.mitt && S.mitt.state === "caught") { S.mitt.ct += dt; if (S.mitt.ct > 0.64) S.mitt.state = "done"; }
+    if (S.toss && !S.toss.done) updateToss(dt);
     // barrel/HR hitstop: freeze the whole play (ball on the bat, bat mid-swing, shake held at peak) for a crisp impact beat
     if (hitStop > 0) { hitStop -= dt; updateCamera(dt); updateLiveHUD(); return; }
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 26);
@@ -5019,8 +5094,24 @@ window.addEventListener("unhandledrejection", function(ev) {
     const step = clamp(gx * 0.20, -0.12, 0.12);
     const hiP = clamp((gy - 0.96) / 0.6, 0, 1);
     const loP = clamp((0.70 - gy) / 0.4, 0, 1);
-    const cHipY = 0.50 + hiP * 0.30 - loP * 0.05 - Math.min(0.045, Math.abs(sh) * 0.20);
-    const cLean = 0.58 - hiP * 0.36 + loP * 0.06 - recoil * 0.04;
+    let cHipY = 0.50 + hiP * 0.30 - loP * 0.05 - Math.min(0.045, Math.abs(sh) * 0.20);
+    let cLean = 0.58 - hiP * 0.36 + loP * 0.06 - recoil * 0.04;
+    // strikeout return toss: rise a little and take the ball out of the mitt with the right hand for an underhand flip
+    let tossArm = null;
+    if (opts.toss != null) {
+      const tk = clamp(opts.toss, 0, 1.15);
+      const rise = smooth(0, 0.55, tk) * (1 - smooth(0.88, 1.12, tk) * 0.75);
+      cHipY += 0.14 * rise; cLean -= 0.10 * rise;
+      tossArm = kf(tk, [
+        [0.00, [sh + 0.25, cHipY + 0.06, 0.02]],
+        [0.22, [gx + 0.07, gy - 0.03, gz - 0.07]],
+        [0.38, [sh + 0.27, cHipY + 0.02, 0.12]],
+        [0.55, [sh + 0.23, cHipY + 0.10, 0.34]],
+        [0.70, [sh + 0.20, cHipY + 0.24, 0.46]],
+        [0.82, [sh + 0.16, cHipY + 0.44, 0.42]],
+        [1.15, [sh + 0.25, cHipY + 0.06, 0.02]]
+      ]);
+    }
     const cHipZ = -0.12 + hiP * 0.02;
     const cRoll = clamp(-gx * 0.40, -0.30, 0.30);
     const cYaw = 0.06 + clamp(-gx * 0.20, -0.16, 0.16);
@@ -5039,9 +5130,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       -0.25 + fYaw, 0.25 + fYaw, 0, 0, 0.10);
     // glove hand reaches out to the ball; throwing hand tucks in at the side
     poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, gx, gy, gz, -0.95, -0.28 + hiP * 0.55 - loP * 0.2, -0.12);
-    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, sh + 0.25, cHipY + 0.06, 0.02, 0.9, -0.2, -0.6);
+    if (tossArm) {
+      poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, tossArm[0], tossArm[1], tossArm[2], 0.9, 0.15, -0.2);
+    } else {
+      poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, sh + 0.25, cHipY + 0.06, 0.02, 0.9, -0.2, -0.6);
+    }
     if (rig.glove) placeGlove(rig, gx, gy - 0.01, gz + 0.03, -0.25 + clamp(gx * 0.35, -0.25, 0.25), 0.25 - (gy - 0.85) * 0.45, -0.15 + gx * 0.4);
-    rig.handLocalL = [gx, gy, gz]; rig.handLocalR = [sh + 0.25, cHipY + 0.06, 0.02];
+    rig.handLocalL = [gx, gy, gz]; rig.handLocalR = tossArm || [sh + 0.25, cHipY + 0.06, 0.02];
   }
 
   // ── FIELDER / RUNNER: idle, ready, ready_field, wait_catch, run, throw, dive ──
@@ -5138,27 +5233,31 @@ window.addEventListener("unhandledrejection", function(ev) {
       headYaw = 0; headPitch = -0.10;
       gloveRot = [-0.3, 0.0, 0.2];
     } else if (pose === "throw") {
-      // Overhand crow-hop throw matched to KBO outfield laser-throw frames (ref-vid4 18.1–18.9s):
+      // Outfield (default): overhand crow-hop throw matched to KBO outfield laser-throw frames (ref-vid4 18.1–18.9s).
+      // Infield (opts.infield): compact low quick-step — front foot only lifts ~4cm and steps ~0.25m, torso coil
+      //   stays shallow (0.34 rad), arm cocks behind the ear and releases from a low 3/4 slot (~1.55m) instead of
+      //   the waist-high knee load / over-the-helmet release of the outfield crow-hop.
       //   0.00–0.14 gather — hands meet at the chest, knees flex
       //   0.14–0.44 high front-knee load — left thigh lifts to waist height, glove arm points at the target, throwing arm cocks behind the shoulder
       //   0.44–0.66 stride — left foot plants ahead, torso coils, throwing hand climbs above the helmet
       //   0.66–1.00 overhand whip — high 3/4 release out front, glove arm tucks to the ribs
       //   1.00–1.35 follow-through — torso pitches over the front leg, arm sweeps down across the body, back leg kicks up, then settles
+      const INF = !!opts.infield;   // quick low-stride infield throw (ground outs, DP feeds, relays, tag-ups)
       const prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
-      hipY = kf(prog, [[0.00, 0.90], [0.14, 0.86], [0.34, 0.90], [0.52, 0.92], [0.72, 0.93], [1.00, 0.88], [1.15, 0.84], [1.35, 0.85]]);
-      hipZ = kf(prog, [[0.00, 0.02], [0.14, 0.00], [0.34, -0.05], [0.52, 0.02], [0.72, 0.06], [1.00, 0.12], [1.15, 0.14], [1.35, 0.10]]);
-      lean = kf(prog, [[0.00, 0.10], [0.14, 0.16], [0.34, 0.00], [0.52, 0.08], [0.72, 0.18], [1.00, 0.36], [1.15, 0.56], [1.35, 0.44]]);
-      roll = kf(prog, [[0.00, 0.0], [0.34, 0.04], [0.72, 0.05], [1.00, -0.04], [1.15, -0.10], [1.35, -0.05]]);
-      torsoYaw = kf(prog, [[0.00, 0.02], [0.14, 0.08], [0.34, 0.42], [0.52, 0.56], [0.72, 0.30], [0.88, -0.08], [1.00, -0.34], [1.15, -0.42], [1.35, -0.28]]);
+      hipY = INF ? kf(prog, [[0.00, 0.89], [0.14, 0.86], [0.36, 0.875], [0.60, 0.87], [0.86, 0.85], [1.00, 0.84], [1.10, 0.82], [1.22, 0.84], [1.35, 0.87]]) : kf(prog, [[0.00, 0.90], [0.14, 0.86], [0.34, 0.90], [0.52, 0.92], [0.72, 0.93], [1.00, 0.88], [1.15, 0.84], [1.35, 0.85]]);
+      hipZ = INF ? kf(prog, [[0.00, 0.02], [0.14, 0.01], [0.36, 0.04], [0.60, 0.07], [1.00, 0.10], [1.10, 0.12], [1.35, 0.02]]) : kf(prog, [[0.00, 0.02], [0.14, 0.00], [0.34, -0.05], [0.52, 0.02], [0.72, 0.06], [1.00, 0.12], [1.15, 0.14], [1.35, 0.10]]);
+      lean = INF ? kf(prog, [[0.00, 0.18], [0.14, 0.20], [0.36, 0.16], [0.60, 0.20], [0.86, 0.26], [1.00, 0.30], [1.10, 0.36], [1.22, 0.32], [1.35, 0.24]]) : kf(prog, [[0.00, 0.10], [0.14, 0.16], [0.34, 0.00], [0.52, 0.08], [0.72, 0.18], [1.00, 0.36], [1.15, 0.56], [1.35, 0.44]]);
+      roll = INF ? kf(prog, [[0.00, 0.0], [0.34, 0.03], [0.60, 0.04], [1.00, -0.03], [1.10, -0.08], [1.35, 0.0]]) : kf(prog, [[0.00, 0.0], [0.34, 0.04], [0.72, 0.05], [1.00, -0.04], [1.15, -0.10], [1.35, -0.05]]);
+      torsoYaw = INF ? kf(prog, [[0.00, 0.04], [0.14, 0.10], [0.30, 0.30], [0.46, 0.34], [0.60, 0.16], [0.72, -0.02], [0.86, -0.18], [1.00, -0.28], [1.10, -0.36], [1.22, -0.32], [1.35, -0.10]]) : kf(prog, [[0.00, 0.02], [0.14, 0.08], [0.34, 0.42], [0.52, 0.56], [0.72, 0.30], [0.88, -0.08], [1.00, -0.34], [1.15, -0.42], [1.35, -0.28]]);
       hipsYaw = torsoYaw * 0.5;
       // stride: the left knee drives up to waist height and hangs, then the foot plants ahead;
       // the back-right foot pivots on its toes, drags, and kicks up behind during the follow-through
-      footL = kf(prog, [[0.00, [-0.125, 0.085, 0.04]], [0.14, [-0.13, 0.11, 0.10]], [0.26, [-0.14, 0.32, 0.14]], [0.34, [-0.145, 0.44, 0.18]], [0.44, [-0.15, 0.42, 0.22]], [0.54, [-0.15, 0.24, 0.36]], [0.62, [-0.15, 0.085, 0.44]], [0.78, [-0.15, 0.085, 0.46]], [1.00, [-0.15, 0.085, 0.48]], [1.35, [-0.15, 0.085, 0.48]]]);
-      footR = kf(prog, [[0.00, [0.125, 0.085, -0.06]], [0.14, [0.125, 0.085, -0.10]], [0.34, [0.125, 0.085, -0.14]], [0.54, [0.13, 0.095, -0.20]], [0.72, [0.13, 0.13, -0.24]], [0.88, [0.13, 0.20, -0.28]], [1.00, [0.13, 0.30, -0.30]], [1.15, [0.13, 0.36, -0.28]], [1.35, [0.125, 0.085, -0.22]]]);
-      footPitchL = kf(prog, [[0.00, 0.0], [0.14, 0.25], [0.34, 0.55], [0.44, 0.45], [0.54, 0.2], [0.62, 0.0], [1.35, 0.0]]);
-      footPitchR = kf(prog, [[0.00, 0.0], [0.14, 0.3], [0.34, 0.5], [0.54, 0.6], [0.72, 0.75], [1.00, 0.95], [1.15, 1.0], [1.35, 0.1]]);
-      hintL = kf(prog, [[0.00, [-0.2, 0.1, 1.0]], [0.14, [-0.2, 0.2, 0.9]], [0.34, [-0.2, 0.6, 0.65]], [0.46, [-0.18, 0.5, 0.75]], [0.62, [-0.15, 0.1, 1.0]], [1.35, [-0.15, 0.1, 1.0]]]);
-      hintR = kf(prog, [[0.00, [0.2, 0.1, 1.0]], [0.54, [0.25, 0.0, 1.0]], [0.72, [0.25, -0.2, 0.8]], [1.00, [0.25, -0.25, 0.6]], [1.15, [0.25, 0.0, 0.8]], [1.35, [0.2, 0.1, 1.0]]]);
+      footL = INF ? kf(prog, [[0.00, [-0.125, 0.085, 0.04]], [0.14, [-0.13, 0.09, 0.10]], [0.24, [-0.14, 0.125, 0.17]], [0.36, [-0.15, 0.105, 0.24]], [0.46, [-0.15, 0.085, 0.27]], [1.00, [-0.15, 0.085, 0.29]], [1.10, [-0.15, 0.085, 0.29]], [1.22, [-0.15, 0.13, 0.19]], [1.35, [-0.125, 0.085, 0.08]]]) : kf(prog, [[0.00, [-0.125, 0.085, 0.04]], [0.14, [-0.13, 0.11, 0.10]], [0.26, [-0.14, 0.32, 0.14]], [0.34, [-0.145, 0.44, 0.18]], [0.44, [-0.15, 0.42, 0.22]], [0.54, [-0.15, 0.24, 0.36]], [0.62, [-0.15, 0.085, 0.44]], [0.78, [-0.15, 0.085, 0.46]], [1.00, [-0.15, 0.085, 0.48]], [1.35, [-0.15, 0.085, 0.48]]]);
+      footR = INF ? kf(prog, [[0.00, [0.125, 0.085, -0.06]], [0.14, [0.125, 0.085, -0.08]], [0.34, [0.13, 0.085, -0.10]], [0.46, [0.13, 0.095, -0.10]], [0.60, [0.13, 0.13, -0.12]], [0.72, [0.13, 0.16, -0.10]], [0.86, [0.13, 0.15, -0.02]], [1.00, [0.13, 0.12, 0.04]], [1.10, [0.13, 0.10, 0.04]], [1.35, [0.125, 0.085, 0.0]]]) : kf(prog, [[0.00, [0.125, 0.085, -0.06]], [0.14, [0.125, 0.085, -0.10]], [0.34, [0.125, 0.085, -0.14]], [0.54, [0.13, 0.095, -0.20]], [0.72, [0.13, 0.13, -0.24]], [0.88, [0.13, 0.20, -0.28]], [1.00, [0.13, 0.30, -0.30]], [1.15, [0.13, 0.36, -0.28]], [1.35, [0.125, 0.085, -0.22]]]);
+      footPitchL = INF ? kf(prog, [[0.00, 0.0], [0.14, 0.15], [0.24, 0.30], [0.36, 0.05], [0.46, 0.0], [1.35, 0.0]]) : kf(prog, [[0.00, 0.0], [0.14, 0.25], [0.34, 0.55], [0.44, 0.45], [0.54, 0.2], [0.62, 0.0], [1.35, 0.0]]);
+      footPitchR = INF ? kf(prog, [[0.00, 0.0], [0.14, 0.15], [0.34, 0.35], [0.60, 0.60], [0.86, 0.55], [1.00, 0.35], [1.10, 0.15], [1.35, 0.0]]) : kf(prog, [[0.00, 0.0], [0.14, 0.3], [0.34, 0.5], [0.54, 0.6], [0.72, 0.75], [1.00, 0.95], [1.15, 1.0], [1.35, 0.1]]);
+      hintL = INF ? kf(prog, [[0.00, [-0.2, 0.1, 1.0]], [0.14, [-0.2, 0.2, 0.9]], [0.36, [-0.2, 0.25, 0.9]], [0.60, [-0.15, 0.1, 1.0]], [1.35, [-0.15, 0.1, 1.0]]]) : kf(prog, [[0.00, [-0.2, 0.1, 1.0]], [0.14, [-0.2, 0.2, 0.9]], [0.34, [-0.2, 0.6, 0.65]], [0.46, [-0.18, 0.5, 0.75]], [0.62, [-0.15, 0.1, 1.0]], [1.35, [-0.15, 0.1, 1.0]]]);
+      hintR = INF ? kf(prog, [[0.00, [0.2, 0.1, 1.0]], [0.46, [0.25, 0.0, 1.0]], [0.72, [0.25, -0.15, 0.85]], [1.00, [0.25, -0.2, 0.7]], [1.10, [0.25, 0.0, 0.85]], [1.35, [0.2, 0.1, 1.0]]]) : kf(prog, [[0.00, [0.2, 0.1, 1.0]], [0.54, [0.25, 0.0, 1.0]], [0.72, [0.25, -0.2, 0.8]], [1.00, [0.25, -0.25, 0.6]], [1.15, [0.25, 0.0, 0.8]], [1.35, [0.2, 0.1, 1.0]]]);
       if (opts.runPhase != null) {
         const shf = Math.sin(opts.runPhase), shc = Math.cos(opts.runPhase);
         footL[1] += Math.max(0, shc) * 0.08; footL[2] += shf * 0.09;
@@ -5168,16 +5267,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       const qT1 = _Q2.setFromEuler(new T3.Euler(lean, torsoYaw, 0, "YXZ"));
       const sR1 = _V5.set(0.170, 0.462, 0).applyQuaternion(qT1), sL1 = _V6.set(-0.170, 0.462, 0).applyQuaternion(qT1);
       // glove arm: chest gather → points at the target during the knee load → tucks into the left ribs through release
-      const relL = kf(prog, [[0.00, [0.228, -0.286, 0.250]], [0.14, [0.200, -0.300, 0.260]], [0.30, [0.063, -0.065, 0.459]], [0.44, [0.036, -0.099, 0.412]], [0.56, [0.090, -0.200, 0.300]], [0.70, [0.089, -0.271, 0.138]], [0.88, [0.047, -0.290, 0.069]], [1.00, [-0.003, -0.245, -0.123]], [1.15, [-0.019, -0.193, -0.250]], [1.35, [-0.010, -0.270, -0.200]]]);
+      const relL = INF ? kf(prog, [[0.00, [-0.060, -0.260, 0.240]], [0.14, [-0.050, -0.270, 0.230]], [0.34, [-0.020, -0.160, 0.300]], [0.46, [0.000, -0.120, 0.300]], [0.60, [0.030, -0.200, 0.220]], [0.72, [0.040, -0.260, 0.140]], [0.86, [0.020, -0.280, 0.080]], [1.00, [-0.020, -0.240, -0.060]], [1.10, [-0.040, -0.200, -0.160]], [1.35, [-0.050, -0.260, 0.200]]]) : kf(prog, [[0.00, [0.228, -0.286, 0.250]], [0.14, [0.200, -0.300, 0.260]], [0.30, [0.063, -0.065, 0.459]], [0.44, [0.036, -0.099, 0.412]], [0.56, [0.090, -0.200, 0.300]], [0.70, [0.089, -0.271, 0.138]], [0.88, [0.047, -0.290, 0.069]], [1.00, [-0.003, -0.245, -0.123]], [1.15, [-0.019, -0.193, -0.250]], [1.35, [-0.010, -0.270, -0.200]]]);
       // throwing arm: chest → behind the shoulder → above the helmet (cock) → high 3/4 release → sweeps down across the body
-      const relR = kf(prog, [[0.00, [-0.080, -0.260, 0.190]], [0.14, [-0.060, -0.290, 0.180]], [0.30, [0.160, -0.020, -0.160]], [0.42, [0.200, 0.060, -0.190]], [0.56, [0.180, 0.260, -0.200]], [0.70, [0.130, 0.460, -0.220]], [0.82, [0.100, 0.550, -0.140]], [0.92, [0.100, 0.540, 0.100]], [1.00, [0.080, 0.440, 0.330]], [1.10, [0.000, 0.220, 0.420]], [1.20, [-0.140, -0.120, 0.360]], [1.35, [-0.250, -0.320, 0.220]]]);
+      const relR = INF ? kf(prog, [[0.00, [0.020, -0.240, 0.200]], [0.14, [0.000, -0.260, 0.220]], [0.30, [0.200, 0.060, -0.140]], [0.46, [0.180, 0.240, -0.180]], [0.60, [0.140, 0.340, -0.100]], [0.72, [0.100, 0.360, 0.040]], [0.86, [0.070, 0.320, 0.260]], [1.00, [0.040, 0.240, 0.420]], [1.10, [-0.080, 0.020, 0.420]], [1.22, [-0.180, -0.180, 0.300]], [1.35, [-0.020, -0.280, 0.200]]]) : kf(prog, [[0.00, [-0.080, -0.260, 0.190]], [0.14, [-0.060, -0.290, 0.180]], [0.30, [0.160, -0.020, -0.160]], [0.42, [0.200, 0.060, -0.190]], [0.56, [0.180, 0.260, -0.200]], [0.70, [0.130, 0.460, -0.220]], [0.82, [0.100, 0.550, -0.140]], [0.92, [0.100, 0.540, 0.100]], [1.00, [0.080, 0.440, 0.330]], [1.10, [0.000, 0.220, 0.420]], [1.20, [-0.140, -0.120, 0.360]], [1.35, [-0.250, -0.320, 0.220]]]);
       handL = [sL1.x + relL[0], hipY + sL1.y + relL[1], hipZ + sL1.z + relL[2]];
       handR = [sR1.x + relR[0], hipY + sR1.y + relR[1], hipZ + sR1.z + relR[2]];
-      eHintL = kf(prog, [[0.00, [-0.8, -0.35, -0.1]], [0.30, [-0.8, -0.2, 0.15]], [0.56, [-0.8, -0.3, 0.0]], [0.88, [-0.7, -0.4, -0.2]], [1.35, [-0.7, -0.4, -0.2]]]);
-      eHintR = kf(prog, [[0.00, [0.8, -0.2, 0.1]], [0.30, [0.85, 0.35, -0.3]], [0.56, [0.85, 0.45, -0.35]], [0.82, [0.8, 0.4, -0.2]], [1.00, [0.75, 0.3, 0.0]], [1.15, [0.7, 0.05, 0.35]], [1.35, [0.65, -0.15, 0.4]]]);
-      gloveRot = kf(prog, [[0.00, [-0.35, 0.15, 0.1]], [0.30, [-0.35, 0.1, 0.1]], [0.72, [-0.3, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]);
+      eHintL = INF ? kf(prog, [[0.00, [-0.8, -0.35, -0.05]], [0.30, [-0.8, -0.2, 0.15]], [0.60, [-0.8, -0.3, 0.0]], [0.86, [-0.7, -0.4, -0.2]], [1.35, [-0.7, -0.4, -0.1]]]) : kf(prog, [[0.00, [-0.8, -0.35, -0.1]], [0.30, [-0.8, -0.2, 0.15]], [0.56, [-0.8, -0.3, 0.0]], [0.88, [-0.7, -0.4, -0.2]], [1.35, [-0.7, -0.4, -0.2]]]);
+      eHintR = INF ? kf(prog, [[0.00, [0.8, -0.2, 0.1]], [0.30, [0.85, 0.15, -0.3]], [0.50, [0.85, 0.25, -0.3]], [0.72, [0.8, 0.35, -0.2]], [0.86, [0.78, 0.3, 0.0]], [1.00, [0.75, 0.25, 0.05]], [1.10, [0.7, 0.05, 0.3]], [1.35, [0.65, -0.15, 0.3]]]) : kf(prog, [[0.00, [0.8, -0.2, 0.1]], [0.30, [0.85, 0.35, -0.3]], [0.56, [0.85, 0.45, -0.35]], [0.82, [0.8, 0.4, -0.2]], [1.00, [0.75, 0.3, 0.0]], [1.15, [0.7, 0.05, 0.35]], [1.35, [0.65, -0.15, 0.4]]]);
+      gloveRot = INF ? kf(prog, [[0.00, [-0.35, 0.15, 0.1]], [0.34, [-0.35, 0.1, 0.1]], [0.72, [-0.3, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]) : kf(prog, [[0.00, [-0.35, 0.15, 0.1]], [0.30, [-0.35, 0.1, 0.1]], [0.72, [-0.3, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]);
       headYaw = -torsoYaw * 0.75;
-      headPitch = kf(prog, [[0.00, -0.06], [0.34, -0.10], [0.72, -0.12], [1.00, -0.10], [1.15, -0.22], [1.35, -0.16]]);
+      headPitch = INF ? kf(prog, [[0.00, -0.08], [0.46, -0.10], [0.86, -0.10], [1.00, -0.10], [1.10, -0.18], [1.35, -0.10]]) : kf(prog, [[0.00, -0.06], [0.34, -0.10], [0.72, -0.12], [1.00, -0.10], [1.15, -0.22], [1.35, -0.16]]);
     } else if (pose === "receive_glove") {
       // clearly raise the LEFT glove UP at chest/face height to give a big target and catch incoming throws
       hipY = 0.90; hipZ = 0.04; lean = 0.14; torsoYaw = -0.18; hipsYaw = -0.08;
@@ -5241,31 +5340,33 @@ window.addEventListener("unhandledrejection", function(ev) {
       // Realistic 4-phase baseball diving stop matched to KBO full-layout dive frames (ref-vid5 7.4–10.8s):
       // push-off lunge → airborne Superman layout → belly slide with legs kicking up → right-hand push-up → kneel/set.
       // keyframes: 0.00 set → 0.12 push-off → 0.36 airborne → 0.50 touchdown → 0.62 belly slide → 0.64–0.70 legs kick up
-      //            → 0.74 skid end (seamless handoff to throw_seated sp 0.00) → 0.80 left knee swings through → 0.88 right-hand push-up → 1.00 kneel/set.
-      const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
-      hipY = kf(dp, [[0.00, 0.74], [0.12, 0.50], [0.36, 0.47], [0.50, 0.32], [0.62, 0.20], [0.74, 0.19], [0.88, 0.42], [1.00, 0.44]]);
-      hipZ = kf(dp, [[0.00, 0.04], [0.12, 0.10], [0.36, 0.22], [0.50, 0.25], [0.62, 0.26], [0.74, 0.25], [0.88, 0.08], [1.00, 0.05]]);
-      lean = kf(dp, [[0.00, 0.45], [0.12, 0.82], [0.36, 1.30], [0.50, 1.44], [0.62, 1.46], [0.74, 1.38], [0.88, 0.74], [1.00, 0.48]]);
-      roll = kf(dp, [[0.00, 0.0], [0.12, -0.06], [0.36, -0.15], [0.50, -0.17], [0.62, -0.17], [0.74, -0.13], [0.88, -0.06], [1.00, -0.02]]);
-      torsoYaw = kf(dp, [[0.00, 0.0], [0.12, -0.04], [0.36, -0.10], [0.50, -0.14], [0.62, -0.14], [0.74, -0.13], [0.88, -0.05], [1.00, 0.0]]);
+      //            → 0.74 skid end (seamless handoff to throw_seated sp 0.00) → 0.80 left knee swings through → 0.88 right-hand push-up → 1.00 kneel/set
+      //            → 1.10–1.35 (air-dive catch hold only) push up off the knee and stand into the wait_catch glove-up hold with the ball.
+      const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1.35);
+      hipY = kf(dp, [[0.00, 0.74], [0.12, 0.50], [0.36, 0.47], [0.50, 0.32], [0.62, 0.20], [0.74, 0.19], [0.88, 0.42], [1.00, 0.44], [1.10, 0.55], [1.22, 0.78], [1.35, 0.90]]);
+      hipZ = kf(dp, [[0.00, 0.04], [0.12, 0.10], [0.36, 0.22], [0.50, 0.25], [0.62, 0.26], [0.74, 0.25], [0.88, 0.08], [1.00, 0.05], [1.10, 0.06], [1.22, 0.04], [1.35, 0.02]]);
+      lean = kf(dp, [[0.00, 0.45], [0.12, 0.82], [0.36, 1.30], [0.50, 1.44], [0.62, 1.46], [0.74, 1.38], [0.88, 0.74], [1.00, 0.48], [1.10, 0.42], [1.22, 0.30], [1.35, 0.08]]);
+      roll = kf(dp, [[0.00, 0.0], [0.12, -0.06], [0.36, -0.15], [0.50, -0.17], [0.62, -0.17], [0.74, -0.13], [0.88, -0.06], [1.00, -0.02], [1.10, -0.03], [1.22, -0.01], [1.35, 0.0]]);
+      torsoYaw = kf(dp, [[0.00, 0.0], [0.12, -0.04], [0.36, -0.10], [0.50, -0.14], [0.62, -0.14], [0.74, -0.13], [0.88, -0.05], [1.00, 0.0], [1.10, 0.0], [1.22, 0.0], [1.35, 0.0]]);
       hipsYaw = torsoYaw * 0.35;
       // legs: right foot drives off the dirt while the left leg strides forward → both legs trail straight & slightly above the hip line in flight
       // (toes pointed) → shins on the grass in the slide → both feet kick up behind while the knees stay on the turf (0.64–0.70)
       // → legs drop, the left knee swings through high (0.80) and the left foot plants ahead, right knee tucked under (0.88–1.00)
-      footL = kf(dp, [[0.00, [-0.15, 0.085, 0.12]], [0.12, [-0.14, 0.15, 0.24]], [0.36, [-0.13, 0.54, -0.60]], [0.50, [-0.14, 0.19, -0.70]], [0.56, [-0.14, 0.22, -0.72]], [0.64, [-0.14, 0.44, -0.58]], [0.70, [-0.14, 0.34, -0.62]], [0.74, [-0.14, 0.14, -0.72]], [0.80, [-0.15, 0.17, -0.34]], [0.86, [-0.15, 0.085, 0.16]], [0.88, [-0.15, 0.085, 0.26]], [1.00, [-0.15, 0.085, 0.28]]]);
-      footR = kf(dp, [[0.00, [0.16, 0.085, -0.08]], [0.12, [0.16, 0.10, -0.40]], [0.36, [0.14, 0.50, -0.58]], [0.50, [0.16, 0.14, -0.64]], [0.56, [0.16, 0.16, -0.66]], [0.64, [0.16, 0.34, -0.56]], [0.70, [0.16, 0.27, -0.60]], [0.74, [0.16, 0.135, -0.65]], [0.88, [0.16, 0.115, -0.64]], [1.00, [0.16, 0.115, -0.64]]]);
-      footPitchL = kf(dp, [[0.00, 0.0], [0.12, 0.35], [0.36, 1.22], [0.50, 1.22], [0.56, 1.25], [0.64, 1.35], [0.70, 1.3], [0.74, 1.18], [0.80, 0.75], [0.86, 0.1], [0.88, 0.0], [1.00, 0.0]]);
-      footPitchR = kf(dp, [[0.00, 0.35], [0.12, 0.95], [0.36, 1.22], [0.50, 1.3], [0.56, 1.3], [0.64, 1.38], [0.70, 1.32], [0.74, 1.26], [0.88, 1.15], [1.00, 1.15]]);
-      hintL = kf(dp, [[0.00, [-0.15, 0.45, 0.85]], [0.12, [-0.15, 0.45, 0.85]], [0.36, [-0.12, -0.15, 0.35]], [0.50, [-0.12, -0.5, 0.2]], [0.62, [-0.12, -0.6, 0.1]], [0.70, [-0.12, -0.55, 0.12]], [0.74, [-0.10, -0.42, 0.25]], [0.80, [-0.14, 0.5, 0.55]], [0.88, [-0.14, 0.55, 0.80]], [1.00, [-0.14, 0.55, 0.80]]]);
-      hintR = kf(dp, [[0.00, [0.15, -0.2, 0.6]], [0.12, [0.25, -0.55, 0.55]], [0.36, [0.22, -0.25, 0.35]], [0.50, [0.25, -0.2, 0.2]], [0.56, [0.25, -0.5, 0.2]], [0.64, [0.25, -0.55, 0.15]], [0.70, [0.25, -0.55, 0.15]], [0.74, [0.25, -0.45, 0.35]], [0.88, [0.18, -0.32, 0.62]], [1.00, [0.18, -0.32, 0.62]]]);
+      footL = kf(dp, [[0.00, [-0.15, 0.085, 0.12]], [0.12, [-0.14, 0.15, 0.24]], [0.36, [-0.13, 0.54, -0.60]], [0.50, [-0.14, 0.19, -0.70]], [0.56, [-0.14, 0.22, -0.72]], [0.64, [-0.14, 0.44, -0.58]], [0.70, [-0.14, 0.34, -0.62]], [0.74, [-0.14, 0.14, -0.72]], [0.80, [-0.15, 0.17, -0.34]], [0.86, [-0.15, 0.085, 0.16]], [0.88, [-0.15, 0.085, 0.26]], [1.00, [-0.15, 0.085, 0.28]], [1.10, [-0.15, 0.085, 0.26]], [1.22, [-0.16, 0.085, 0.18]], [1.35, [-0.17, 0.085, 0.10]]]);
+      footR = kf(dp, [[0.00, [0.16, 0.085, -0.08]], [0.12, [0.16, 0.10, -0.40]], [0.36, [0.14, 0.50, -0.58]], [0.50, [0.16, 0.14, -0.64]], [0.56, [0.16, 0.16, -0.66]], [0.64, [0.16, 0.34, -0.56]], [0.70, [0.16, 0.27, -0.60]], [0.74, [0.16, 0.135, -0.65]], [0.88, [0.16, 0.115, -0.64]], [1.00, [0.16, 0.115, -0.64]], [1.10, [0.16, 0.115, -0.52]], [1.22, [0.16, 0.10, -0.28]], [1.35, [0.17, 0.085, -0.02]]]);
+      footPitchL = kf(dp, [[0.00, 0.0], [0.12, 0.35], [0.36, 1.22], [0.50, 1.22], [0.56, 1.25], [0.64, 1.35], [0.70, 1.3], [0.74, 1.18], [0.80, 0.75], [0.86, 0.1], [0.88, 0.0], [1.00, 0.0], [1.10, 0.0], [1.35, 0.0]]);
+      footPitchR = kf(dp, [[0.00, 0.35], [0.12, 0.95], [0.36, 1.22], [0.50, 1.3], [0.56, 1.3], [0.64, 1.38], [0.70, 1.32], [0.74, 1.26], [0.88, 1.15], [1.00, 1.15], [1.10, 1.0], [1.22, 0.5], [1.35, 0.0]]);
+      hintL = kf(dp, [[0.00, [-0.15, 0.45, 0.85]], [0.12, [-0.15, 0.45, 0.85]], [0.36, [-0.12, -0.15, 0.35]], [0.50, [-0.12, -0.5, 0.2]], [0.62, [-0.12, -0.6, 0.1]], [0.70, [-0.12, -0.55, 0.12]], [0.74, [-0.10, -0.42, 0.25]], [0.80, [-0.14, 0.5, 0.55]], [0.88, [-0.14, 0.55, 0.80]], [1.00, [-0.14, 0.55, 0.80]], [1.10, [-0.14, 0.5, 0.7]], [1.22, [-0.3, 0.3, 0.9]], [1.35, [-0.45, 0.1, 1.0]]]);
+      hintR = kf(dp, [[0.00, [0.15, -0.2, 0.6]], [0.12, [0.25, -0.55, 0.55]], [0.36, [0.22, -0.25, 0.35]], [0.50, [0.25, -0.2, 0.2]], [0.56, [0.25, -0.5, 0.2]], [0.64, [0.25, -0.55, 0.15]], [0.70, [0.25, -0.55, 0.15]], [0.74, [0.25, -0.45, 0.35]], [0.88, [0.18, -0.32, 0.62]], [1.00, [0.18, -0.32, 0.62]], [1.10, [0.18, -0.2, 0.7]], [1.22, [0.3, -0.1, 0.85]], [1.35, [0.45, 0.1, 1.0]]]);
       // arms: both arms reach forward low for the ball in flight (glove lead, throwing hand alongside); right arm braces on the grass, then plants under the shoulder to push up
-      handL = kf(dp, [[0.00, [-0.16, 0.42, 0.50]], [0.12, [-0.15, 0.33, 0.74]], [0.36, [-0.16, 0.40, 1.10]], [0.50, [-0.16, 0.20, 1.16]], [0.62, [-0.15, 0.135, 1.12]], [0.74, [-0.15, 0.165, 1.04]], [0.88, [-0.15, 0.40, 0.56]], [1.00, [-0.14, 0.40, 0.46]]]);
-      handR = kf(dp, [[0.00, [0.22, 0.46, 0.30]], [0.12, [0.32, 0.50, 0.22]], [0.36, [0.28, 0.36, 1.02]], [0.50, [0.34, 0.16, 0.44]], [0.62, [0.34, 0.12, 0.46]], [0.74, [0.33, 0.12, 0.44]], [0.88, [0.30, 0.085, 0.34]], [1.00, [0.22, 0.40, 0.30]]]);
-      eHintL = kf(dp, [[0.00, [-0.85, -0.25, -0.2]], [0.12, [-0.5, 0.2, 0.2]], [0.36, [-0.45, 0.25, 0.15]], [0.62, [-0.55, 0.05, 0.25]], [0.88, [-0.7, 0.0, -0.1]], [1.00, [-0.8, -0.1, -0.2]]]);
-      eHintR = kf(dp, [[0.00, [0.85, -0.25, -0.2]], [0.12, [0.85, 0.25, -0.3]], [0.36, [0.85, 0.25, -0.25]], [0.62, [0.9, 0.35, -0.15]], [0.88, [0.9, 0.4, -0.2]], [1.00, [0.9, 0.2, -0.3]]]);
-      headPitch = kf(dp, [[0.00, -0.35], [0.12, -0.50], [0.36, -0.72], [0.62, -0.50], [0.74, -0.47], [0.88, -0.30], [1.00, -0.22]]);
-      headYaw = kf(dp, [[0.00, 0.0], [0.36, -0.08], [0.74, -0.06], [0.88, -0.04], [1.00, 0.0]]);
-      gloveRot = [-0.95, 0.12, 0.0];
+      handL = kf(dp, [[0.00, [-0.16, 0.42, 0.50]], [0.12, [-0.15, 0.33, 0.74]], [0.36, [-0.16, 0.40, 1.10]], [0.50, [-0.16, 0.20, 1.16]], [0.62, [-0.15, 0.135, 1.12]], [0.74, [-0.15, 0.165, 1.04]], [0.88, [-0.15, 0.40, 0.56]], [1.00, [-0.14, 0.40, 0.46]], [1.10, [-0.16, 0.62, 0.42]], [1.22, [-0.19, 1.08, 0.34]], [1.35, [-0.20, 1.80, 0.24]]]);
+      handR = kf(dp, [[0.00, [0.22, 0.46, 0.30]], [0.12, [0.32, 0.50, 0.22]], [0.36, [0.28, 0.36, 1.02]], [0.50, [0.34, 0.16, 0.44]], [0.62, [0.34, 0.12, 0.46]], [0.74, [0.33, 0.12, 0.44]], [0.88, [0.30, 0.085, 0.34]], [1.00, [0.22, 0.40, 0.30]], [1.10, [0.23, 0.34, 0.28]], [1.22, [0.26, 0.66, 0.20]], [1.35, [0.27, 1.00, 0.14]]]);
+      eHintL = kf(dp, [[0.00, [-0.85, -0.25, -0.2]], [0.12, [-0.5, 0.2, 0.2]], [0.36, [-0.45, 0.25, 0.15]], [0.62, [-0.55, 0.05, 0.25]], [0.88, [-0.7, 0.0, -0.1]], [1.00, [-0.8, -0.1, -0.2]], [1.10, [-0.8, -0.1, -0.2]], [1.22, [-0.9, -0.1, 0.0]], [1.35, [-1.0, -0.1, 0.25]]]);
+      eHintR = kf(dp, [[0.00, [0.85, -0.25, -0.2]], [0.12, [0.85, 0.25, -0.3]], [0.36, [0.85, 0.25, -0.25]], [0.62, [0.9, 0.35, -0.15]], [0.88, [0.9, 0.4, -0.2]], [1.00, [0.9, 0.2, -0.3]], [1.10, [0.9, 0.2, -0.3]], [1.22, [0.9, -0.1, -0.35]], [1.35, [0.9, -0.4, -0.4]]]);
+      headPitch = kf(dp, [[0.00, -0.35], [0.12, -0.50], [0.36, -0.72], [0.62, -0.50], [0.74, -0.47], [0.88, -0.30], [1.00, -0.22], [1.10, -0.18], [1.22, -0.18], [1.35, -0.55]]);
+      headYaw = kf(dp, [[0.00, 0.0], [0.36, -0.08], [0.74, -0.06], [0.88, -0.04], [1.00, 0.0], [1.35, 0.0]]);
+      // holding a caught ball: the glove rolls upright as the fielder rises to the wait_catch hold (dp 1.0→1.35)
+      gloveRot = kf(dp, [[0.00, [-0.95, 0.12, 0.0]], [1.00, [-0.95, 0.12, 0.0]], [1.22, [-0.5, 0.08, 0.05]], [1.35, [-0.15, 0.05, 0.1]]]);
     }
 
     hipsYaw = clamp(hipsYaw, torsoYaw - 0.20, torsoYaw + 0.20);
@@ -5751,7 +5852,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       f._px = f.x; f._pz = f.z;
       let pose = (S.phase === "play") ? "idle" : "ready";
       let yaw = Math.atan2(-f.x, -f.z);
-      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0;
+      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false;
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
         (p.throwTarget === 200 && i === 2) ||
@@ -5768,6 +5869,14 @@ window.addEventListener("unhandledrejection", function(ev) {
           const prog0 = clamp(1 - p.throwTimer / p.windupDur, 0, 1);
           diveT = clamp(prog0 / DIVE_STOP_DIVE_FRAC, 0, 1) * DIVE_STOP_DP_END;
         }
+      }
+      else if (p && p.kind === "hit" && p.caughtBy === i && p.diveCatch && (f._diveRecover || 0) < 1 &&
+               (p.stage === "caught" || (p.stage === "windup" && p.holder === i))) {
+        // air-dive catch: after the dive ends, continue dp 1.0→1.35 — push up off the knee and stand into the
+        // glove-up hold (its last keyframe equals the wait_catch pose, so the hand-off to wait_catch is seamless)
+        f._diveRecover = Math.min(1, (f._diveRecover || 0) + dtm / 0.42);
+        pose = "dive"; yaw = p.diveCatchYaw != null ? p.diveCatchYaw : (f.diveYaw != null ? f.diveYaw : yaw);
+        diveT = 1.0 + f._diveRecover * 0.35;
       }
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isRecvThrow && Math.hypot(f.tx - f.x, f.tz - f.z) <= 2.6) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
@@ -5791,11 +5900,13 @@ window.addEventListener("unhandledrejection", function(ev) {
             runPhase = f.runPh + i * 1.3;
           }
           pose = "throw";
+          infieldThrow = !!p.quickThrow;
         }
       } else if (f.throwFollowT > 0) {
         pose = f.seatedThrow ? "throw_seated" : "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw;
         const ftArm = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
         armVal = f.seatedThrow ? diveStopSeatedSp(ftArm) : ftArm;
+        infieldThrow = !f.seatedThrow && !!(p && p.quickThrow);
       } else {
         if (f.seatedThrow && !isHolder) f.seatedThrow = false;
         if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
@@ -5847,7 +5958,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         f.runPh = (f.runPh || 0) + dtm * freq;
         runPhase = f.runPh + i * 1.3;
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride });
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow });
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -5895,7 +6006,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       posePitcher(rig, anim, { now: now });
     } else {
       if (pose === "run") p.runPh = (p.runPh || 0) + (dt || 0.016) * 9.6;
-      poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null });
+      poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null, infield: pose === "throw" && !!(S.play && S.play.quickThrow) });
       if (rig.glove) rig.glove.visible = true;
       // cache the pitcher's posed glove / throwing-hand world positions too (holdBallAtFielder glues the ball to them while he is the throw holder)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); p._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -5933,8 +6044,10 @@ window.addEventListener("unhandledrejection", function(ev) {
         RIGS.catcher.root.position.set(0, 0, CATCHER_Z);
         RIGS.catcher.root.rotation.set(0, 0, 0);
         const aimTgt = (S.mode === "pitch" && (S.phase === "aim" || S.phase === "gauge" || S.phase === "windup")) ? S.aim : null;
-        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt });
+        const tossP = (S.mode === "pitch" && S.toss) ? clamp(S.toss.t / S.toss.wind, 0, 1.15) : null;
+        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP });
         if (RIGS.catcher.handLocalL) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalL[0], RIGS.catcher.handLocalL[1], RIGS.catcher.handLocalL[2], _V7); RIGS.catcher._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+        if (RIGS.catcher.handLocalR) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalR[0], RIGS.catcher.handLocalR[1], RIGS.catcher.handLocalR[2], _V7); RIGS.catcher._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       }
     }
     if (!showUmp) return;
@@ -6018,8 +6131,42 @@ window.addEventListener("unhandledrejection", function(ev) {
     // ball visible: real flight or held in the pitcher's throwing hand during the windup
     let bx = b.x, by = b.y, bz = b.z, show = b.visible;
     let inHand = false;
-    // pitch caught in the catcher's mitt: the ball stays in the leather (glove recoil + framing carry it)
-    if (S.mitt && (S.mitt.state === "caught" || S.mitt.state === "done") && S.mitt.hold && (S.phase === "pitch" || S.phase === "dead") && RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) {
+    // strikeout return toss (catcher → pitcher): in the right hand during the wind-up, then a short arc to the mound
+    const ts0 = S.toss, tossOn = !!(ts0 && !ts0.done);
+    // caught fly ball: keep the ball glued in the fielder's glove (dive catch recovery / wait_catch hold)
+    const _pl0 = S.play;
+    const _cf0 = (_pl0 && _pl0.kind === "hit" && _pl0.stage === "caught" && _pl0.caught && _pl0.caughtBy != null && (S.phase === "play" || S.phase === "dead")) ? getDefender(_pl0.caughtBy) : null;
+    if (tossOn) {
+      if (ts0.released) {
+        const u = clamp(ts0.flyT / ts0.fly, 0, 1);
+        bx = lerp(ts0.p0.x, ts0.p1.x, u); bz = lerp(ts0.p0.z, ts0.p1.z, u);
+        by = lerp(ts0.p0.y, ts0.p1.y, u) + 4 * 0.55 * u * (1 - u);
+      } else if (RIGS.catcher && RIGS.catcher._handW && RIGS.catcher._gloveW) {
+        const kk = clamp(ts0.t / (ts0.wind * ts0.relK), 0, 1);
+        const hr = RIGS.catcher._handW, gl = RIGS.catcher._gloveW, e = smooth(0, 0.45, kk);
+        bx = lerp(gl.x, hr.x, e); by = lerp(gl.y, hr.y, e) + 0.02; bz = lerp(gl.z, hr.z, e) + 0.04;
+      }
+      b.x = bx; b.y = by; b.z = bz; show = true;
+    } else if (_cf0 && _cf0._gloveW) {
+      // sit the ball in the glove pocket: glove centre + the glove's pocket normal (local +z rotated to world)
+      const ci = _pl0.caughtBy;
+      const rigC = (ci === 7) ? RIGS.pitcher : RIGS.fielders[ci];
+      if (rigC && rigC.glove) {
+        const gp = rigC.glove.position, gq = rigC.glove.quaternion;
+        const yw = rigC.root.rotation.y, cw = Math.cos(yw), sw = Math.sin(yw);
+        const gxw = rigC.root.position.x + gp.x * cw + gp.z * sw;
+        const gyw = rigC.root.position.y + gp.y;
+        const gzw = rigC.root.position.z - gp.x * sw + gp.z * cw;
+        const qx = gq.x, qy = gq.y, qz = gq.z, qw = gq.w;
+        const nlx = 2 * (qx * qz + qw * qy), nly = 2 * (qy * qz - qw * qx), nlz = 1 - 2 * (qx * qx + qy * qy);
+        const nxw = nlx * cw + nlz * sw, nyw = nly, nzw = -nlx * sw + nlz * cw;
+        bx = gxw + nxw * 0.050; by = gyw + nyw * 0.050; bz = gzw + nzw * 0.050;
+      } else {
+        const cg0 = _cf0._gloveW, cyaw0 = _cf0.drawYaw != null ? _cf0.drawYaw : _cf0.yaw;
+        bx = cg0.x + Math.sin(cyaw0) * 0.06; by = cg0.y + 0.02; bz = cg0.z + Math.cos(cyaw0) * 0.06;
+      }
+      b.x = bx; b.y = by; b.z = bz; show = true;
+    } else if (S.mitt && (S.mitt.state === "caught" || S.mitt.state === "done") && S.mitt.hold && (S.phase === "pitch" || S.phase === "dead") && RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) {
       const cg = RIGS.catcher._gloveW;
       bx = cg.x; by = cg.y; bz = cg.z + 0.065; show = true;
     } else if (!show && S.phase === "windup") {
