@@ -5113,7 +5113,18 @@ window.addEventListener("unhandledrejection", function(ev) {
         camGoal.fov = 9.8;
       }
     }
-    if (cat !== camCat) { camCat = cat; camSnapNext = true; }
+    if (cat !== camCat) {
+      const prevCat = camCat;
+      camCat = cat;
+      // Smooth continuous blend on live play transitions (especially CF catch / pickup -> throw)
+      const smoothLive =
+        (prevCat === "track" && (cat === "caught" || cat === "throw")) ||
+        (prevCat === "caught" && cat === "throw") ||
+        (prevCat === "throw" && cat === "caught") ||
+        (prevCat === "mode" && cat === "track") ||
+        (prevCat === "pitchmode" && cat === "track");
+      if (!smoothLive) camSnapNext = true;
+    }
   }
   let debugCamOn = false;
   function debugCam(px, py, pz, tx, ty, tz, fov) {
@@ -5125,7 +5136,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   function updateCamera(dt) {
     if (!debugCamOn) computeCameraGoal();
     const dampSpd = (S.phase === "play" && S.play)
-      ? ((S.play.stage === "throw" || S.play.stage === "windup") ? 10.5 : 8.5)
+      ? (camCat === "caught" ? 5.0
+        : (S.play.stage === "throw" || S.play.stage === "windup") ? 7.5
+        : 8.0)
       : 5.5;
     const k = camSnapNext ? 1 : (1 - Math.exp(-Math.max(0, dt) * dampSpd));
     camSnapNext = false;
