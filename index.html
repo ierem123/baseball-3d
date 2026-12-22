@@ -4533,9 +4533,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left, top (power) hand = right
     let hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
     let hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
-    // dynamic elbow hints: keep front elbow tucked in FRONT of the ribs/armpit during rotation (positive Z away from back!)
+    // dynamic elbow hints: keep BOTH elbows naturally BELOW hand height in an athletic V (never bent upward above shoulders!)
     const EH_L = [
-      [0.00, [0.55, -0.75, 0.28]],
+      [0.00, [0.38, -0.88, 0.25]],
       [0.28, [0.32, -0.68, 0.58]],
       [0.42, [0.05, -0.46, 0.88]],
       [0.56, [0.22, -0.38, 0.88]],
@@ -4544,8 +4544,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, [-0.35, -0.60, 0.65]]
     ];
     const EH_R = [
-      [0.00, [0.78, lerp(-0.58, -0.18, loadAmt), -0.26]], // back elbow lifts OUT to the side (not straight back into camera!)
-      [0.28, [0.68, -0.68, -0.12]], // slots back elbow tight inside ribs
+      [0.00, [0.45, -0.88, -0.25]], // natural relaxed V below hand height (no inverted-V snapped elbow!)
+      [0.28, [0.58, -0.78, -0.12]], // slots back elbow tight inside ribs
       [0.42, [0.72, -0.52, 0.12]],
       [0.56, [0.70, -0.42, 0.36]],
       [0.70, [0.60, -0.36, 0.50]],
