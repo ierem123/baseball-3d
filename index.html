@@ -1133,7 +1133,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.guess = -1; S.aim = { x: 0, y: 0.90 };
     S.gaugeT = 0; S.gaugeGrade = null;
     S.zoneMark = null; S.shake = 0; S.hitStop = 0; hitStop = 0;
-    S.batSwing = 0; S.pitchAnim = 0; S.throwAnim = 0; S.batterLeftBox = false;
+    S.batSwing = 0; S.batRecover = 0; S.pitchAnim = 0; S.throwAnim = 0; S.batterLeftBox = false;
     S.swingToContact = 0; S.swingRate = 0;
     S.hitStreak = 0; S.kStreak = 0;
     S.gameOver = false;
@@ -1186,7 +1186,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.phase = S.mode === "pitch" ? "aim" : "pre";
     S.userSwung = false; S.swingResult = null; S.pendingContact = null; S.whiffPending = false;
     S.aiPlan = null; S.aiExecuted = false;
-    S.batSwing = 0; S.pitchAnim = 0; S.throwAnim = 0; S.swingToContact = 0; S.swingRate = 0;
+    S.batSwing = 0; S.batRecover = 0; S.pitchAnim = 0; S.throwAnim = 0; S.swingToContact = 0; S.swingRate = 0;
     S.batterLeftBox = false;
     S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
     S.zoneMark = null;
@@ -1459,6 +1459,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (tRem < -0.22) return; // way past the mitt — the pitch is already resolved
     S.userSwung = true;
     S.batSwing = 1;
+    S.batRecover = 0;
     // swing clock: reach the flush-contact keyframe (raw 0.458 → swProg 0.42) exactly when the bat meets the ball
     const contactDelay = Math.max(0, tRem - 0.012);
     S.swingToContact = contactDelay > 0.012 ? contactDelay : 0;
@@ -1661,7 +1662,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (tier !== "foul") spawnHitSparks(b, params, tier);
     if (tier === "barrel" || tier === "great") ENG.flashState = { t: 0, x: b.x, y: Math.max(0.45, b.y), z: b.z, size: tier === "barrel" ? 1.28 : 0.72, barrel: tier === "barrel", tier: tier };
     // bat at the flush-contact keyframe (swProg 0.42) on impact, then follow through
-    S.batSwing = 0.542; S.swingToContact = 0; S.swingRate = 0;
+    S.batSwing = 0.542; S.batRecover = 0; S.swingToContact = 0; S.swingRate = 0;
     onBattedBallFx(params, kmh);
     // in pitching mode the play is seen from the batting broadcast angle (cut)
     if (S.mode === "pitch") {
@@ -1965,16 +1966,26 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
   }
 
-  // Find the earliest point on the rolling ball's path that a fielder can reach (intercept) 
+  // Find the earliest point on the rolling/bouncing ball's path that a fielder can ACTUALLY reach in front of it
   function computeGroundChaser() {
     const b = S.ball;
     const pts = [];
-    let x = b.x, z = b.z, vx = b.vx, vz = b.vz;
+    let x = b.x, z = b.z, vx = b.vx, vz = b.vz, y = b.y, vy = b.vy;
     const step = 0.07;
-    for (let i = 0; i <= 56; i++) {
+    for (let i = 0; i <= 62; i++) {
       pts.push({ x: x, z: z, t: i * step });
-      const fr = Math.pow(0.55, step);
+      const airborne = y > 0.20 || Math.abs(vy) > 1.2;
+      const fr = airborne ? Math.pow(0.84, step) : Math.pow(0.55, step);
       vx *= fr; vz *= fr;
+      if (airborne) {
+        vy += GRAV * step;
+        y += vy * step;
+        if (y <= 0.14) {
+          y = 0.14;
+          if (Math.abs(vy) > 1.8) { vy = -vy * 0.46; vx *= 0.85; vz *= 0.85; }
+          else vy = 0;
+        }
+      }
       x += vx * step; z += vz * step;
       if (Math.hypot(x, z) > FENCE_DIST - 0.8) { pts.push({ x: x, z: z, t: (i + 1) * step }); break; }
     }
@@ -1987,7 +1998,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         const p = pts[k];
         if (i < 4 && p.z > 46) break;
         const d = Math.hypot(p.x - f.x, p.z - f.z);
-        if (d <= f.speed * p.t + 2.2) { chosen = p; chosenK = k; break; }
+        // realistic reach accounting for accel ramp & modest glove reach (prevents overrunning/getting passed)
+        const reach = Math.max(0, p.t - 0.18) * f.speed + 0.55;
+        if (d <= reach) { chosen = p; chosenK = k; break; }
       }
       let late = false;
       if (!chosen) { chosen = pts[pts.length - 1]; chosenK = pts.length; late = true; }
@@ -2712,7 +2725,6 @@ window.addEventListener("unhandledrejection", function(ev) {
             play.wallHit = true;
             playSound("bounce");
             spawnParticles(b.x, Math.max(0.25, b.y), b.z, "#ffd166", 14);
-            showCallout("담장 강타!", "원바운드 2루타 코스!", "#ffd166", 850);
             goOnHit(b.x, b.z);
           }
         }
@@ -2993,6 +3005,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 2.45;
       if (S.swingToContact > 0) S.swingToContact = Math.max(0, S.swingToContact - dt);
       S.batSwing = Math.max(0, S.batSwing - dt * rate);
+      if (S.batSwing === 0) S.batRecover = 1.0;
+    } else if (S.batRecover > 0) {
+      // brief finish hold, then smooth return to ready stance (no snap back)
+      S.batRecover = Math.max(0, S.batRecover - dt * 1.45);
     }
 
     if (S.phase === "pre") {
@@ -4519,6 +4535,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (isFlip) raw = 1;
     else if (S.batSwing > 0) raw = 1 - S.batSwing;
     else if (holdFinish) raw = 1;
+    else if (S.batRecover > 0) {
+      // hold follow-through briefly (~0.19s), then smoothstep back to stance (~0.50s)
+      const rr = S.batRecover;
+      const u = clamp(rr / 0.72, 0, 1);
+      raw = rr >= 0.72 ? 1 : (u * u * (3 - 2 * u));
+    }
     // continuous smooth S-curve easing (no discontinuity at 0.5): slight load → explosive whip → smooth finish
     const swProg = raw <= 0 ? 0 : (raw < 0.5
       ? 2.0 * raw * raw
