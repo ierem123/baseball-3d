@@ -5348,15 +5348,34 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   function syncCatcherAndUmp(now, dt) {
-    const show = S.mode === "pitch";
-    setRigVisible(RIGS.catcher, show); setRigVisible(RIGS.ump, show);
-    if (!show) return;
-    const fieldT = TEAMS[fieldingTeam()];
-    const cnum = fieldT.lineup[8].num;
-    const cname = fieldT.lineup[8].name;
-    if (RIGS.catcher.teamKey !== fieldT.key + ":" + cnum + ":" + cname) dressRig(RIGS.catcher, fieldT, cnum, cname);
-    RIGS.catcher.root.position.set(0, 0, -1.4); RIGS.catcher.root.rotation.set(0, 0, 0);
-    poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt });
+    const pl = S.play;
+    const homePlay = !!(pl && pl.kind === "hit" && !pl.ended && (pl.throwTarget === 4 || pl.cutoffToHome || (pl.stage === "hold" && pl.throwTarget === 4)));
+    const showCatcher = S.mode === "pitch" || homePlay;
+    const showUmp = S.mode === "pitch";
+    setRigVisible(RIGS.catcher, showCatcher);
+    setRigVisible(RIGS.ump, showUmp);
+    if (showCatcher) {
+      const fieldT = TEAMS[fieldingTeam()];
+      const cnum = fieldT.lineup[8].num;
+      const cname = fieldT.lineup[8].name;
+      if (RIGS.catcher.teamKey !== fieldT.key + ":" + cnum + ":" + cname) dressRig(RIGS.catcher, fieldT, cnum, cname);
+      if (homePlay && S.mode !== "pitch") {
+        // stand just in front of home plate facing the incoming throw with glove out
+        const cx = 0, cz = 0.42;
+        const fromF = (pl.holder != null && pl.stage !== "throw") ? getDefender(pl.holder) : null;
+        const fx = fromF ? fromF.x : S.ball.x;
+        const fz = fromF ? fromF.z : S.ball.z;
+        const yaw = Math.atan2(fx - cx, fz - cz);
+        RIGS.catcher.root.position.set(cx, 0, cz);
+        RIGS.catcher.root.rotation.set(0, yaw, 0);
+        poseFielder(RIGS.catcher, "receive_glove", { now: now, dt: dt });
+      } else {
+        RIGS.catcher.root.position.set(0, 0, -1.4);
+        RIGS.catcher.root.rotation.set(0, 0, 0);
+        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt });
+      }
+    }
+    if (!showUmp) return;
     // umpire sets up in the inside slot (batter's side, between catcher and batter) so his mask
     // never stacks dead-centre on top of the catcher's mask from the centre-field camera
     RIGS.ump.root.position.set(-0.44, 0, -2.12); RIGS.ump.root.rotation.set(0, 0.17, 0);
