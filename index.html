@@ -2051,10 +2051,17 @@ window.addEventListener("unhandledrejection", function(ev) {
     let best = null;
     for (let i = 0; i < S.runners.length; i++) {
       const r = S.runners[i];
-      if (r.state === "out" || r.state === "score") continue;
+      // Ignore runners standing still on a base (hold/lead/out/score) so fielders don't throw needlessly to 3B!
+      if (r.state !== "run" || r.cur >= r.dest) continue;
       if (!best) { best = r; continue; }
       if (r.dest > best.dest) best = r;
       else if (r.dest === best.dest && !r.isBatter && best.isBatter) best = r;
+    }
+    if (best) return best;
+    for (let i = 0; i < S.runners.length; i++) {
+      const r = S.runners[i];
+      if (r.state !== "retreat") continue;
+      if (!best || r.dest > best.dest) best = r;
     }
     return best;
   }
