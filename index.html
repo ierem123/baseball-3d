@@ -604,7 +604,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   const ZONE = { xL: -0.25, xR: 0.25, yB: 0.50, yT: 1.30 };
   const BASE_POS = [null, { x: 19.4, z: 19.4 }, { x: 0, z: 38.8 }, { x: -19.4, z: 19.4 }];
   const HOME_POS = { x: 0, z: 0.08 };
-  const BATTER_BOX = { x: -0.88, z: 0.26 };
+  const BATTER_BOX = { x: -0.74, z: 0.26 };
   const MAX_INNINGS = 3;
   const MAX_EXTRA_INNINGS = 6;
   const TAU = Math.PI * 2;
@@ -4302,7 +4302,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const pelvisYaw = hipsYaw == null ? (torsoYaw || 0) : (hipsYaw || 0);
     rig.hipMesh.position.set(hipX, hipY - 0.020, hipZ);
     rig.hipMesh.rotation.set(0, pelvisYaw, 0);
-    rig.hipMesh.scale.set(0.146, 0.078, 0.088);
+    rig.hipMesh.scale.set(0.128, 0.072, 0.076);
     rig.beltGroup.position.set(hipX, hipY + 0.026, hipZ);
     rig.beltGroup.rotation.y = pelvisYaw;
     // shoulder points in root-local space
@@ -4515,10 +4515,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     const Hkeys = [
       [0.00, [0.20 - loadAmt * 0.04, 1.32 - loadAmt * 0.02 + wag * 0.18, -0.04 - loadAmt * 0.10]], // ear/shoulder height stance -> slightly back on leg kick
       [0.14, [0.16, 1.28, -0.14]],  // compact rear-shoulder load
-      [0.28, [0.20, 1.18, 0.08]],   // tight slot beside chest
-      [0.40, [0.16, 1.12, 0.32]],   // square entry directly in front of chest
-      [0.52, [0.04, 1.16, 0.56]],   // symmetrical TWO-HAND extension toward pitcher (both arms clearly visible!)
-      [0.68, [-0.08, 1.32, 0.38]],  // sweeping cleanly across chest into follow-through
+      [0.28, [0.20, 1.14, 0.08]],   // tight slot beside chest
+      [0.40, [0.18, 0.98, 0.30]],   // square entry directly through middle of strike zone!
+      [0.52, [0.06, 1.10, 0.52]],   // symmetrical TWO-HAND extension toward pitcher (both arms clearly visible!)
+      [0.68, [-0.08, 1.30, 0.38]],  // sweeping cleanly across chest into follow-through
       [0.82, [-0.16, 1.44, 0.20]],  // rising into high wrap
       [1.00, [-0.18, 1.48, 0.08]]   // high finish above left shoulder (within exact 0.57m reach)
     ];
@@ -4526,8 +4526,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.18])], // stance points UP-FORWARD (+Z), leg kick tips ~42° BACK (-Z)
       [0.14, norm3([-0.10, 0.68, -0.72])],  // ~45° back barrel tip on load
       [0.28, norm3([0.10, 0.44, -0.89])],   // smooth lag entering slot
-      [0.40, norm3([0.92, 0.08, -0.36])],   // square barrel crossing zone
-      [0.52, norm3([0.52, 0.14, 0.84])],    // level extension out toward pitcher/left-center
+      [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
+      [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
       [0.82, norm3([-0.62, 0.64, 0.24])],   // rising wrap arc
       [1.00, norm3([-0.78, 0.58, -0.10])]   // high UP-LEFT finish above left shoulder
