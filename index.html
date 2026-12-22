@@ -5366,7 +5366,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         else if (distToTgt > 0.18 || moveSpd > 0.35) {
           pose = "run";
-          yaw = moveSpd > 0.35 ? Math.atan2(f.x - (f._px0 != null ? f._px0 : f.x - dx), f.z - (f._pz0 != null ? f._pz0 : f.z - dz)) : Math.atan2(dx, dz);
+          yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
           stride = clamp(moveSpd / 5.5, 0.38, 1.0);
         }
         else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
