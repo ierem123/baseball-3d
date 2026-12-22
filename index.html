@@ -4848,9 +4848,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       worldGroup.add(pts);
       return pts;
     }
-    // smaller, softer glow sprites — no oversized bokeh dots in the night sky
-    ENG.pSmall = mkPoints(900, 0.115, 0.88);
-    ENG.pBig = mkPoints(600, 0.21, 0.78);
+    // smaller, softer glow sprites — contact sparkles were rendering as huge 30px bokeh blobs at the near batting camera
+    ENG.pSmall = mkPoints(900, 0.030, 0.85);
+    ENG.pBig = mkPoints(600, 0.30, 0.78);
 
     // contact spark streaks: additive line segments racing along the batted-ball vector
     const SKMAX = 64;
@@ -5692,7 +5692,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < list.length && n < 64; i++) {
       const s = list[i];
       const a = clamp(s.life / 0.20, 0, 1);
-      const len = 0.045 + 0.10 * a; // streak length in seconds of travel
+      const len = 0.018 + 0.030 * a; // streak length in seconds of travel (short, crisp sparks)
       pos[n * 6] = s.x; pos[n * 6 + 1] = s.y; pos[n * 6 + 2] = s.z;
       pos[n * 6 + 3] = s.x - s.vx * len; pos[n * 6 + 4] = s.y - s.vy * len; pos[n * 6 + 5] = s.z - s.vz * len;
       const r = 1.0, g = s.hot ? 0.96 : 0.80, bl = s.hot ? 0.82 : 0.38;
