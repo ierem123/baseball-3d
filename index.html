@@ -2117,8 +2117,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (chaseDist > 9.5) {
       windup = 0.52; throwFactor = 0.92;
     } else if (play.throwFromInfield) {
-      // quick infield turn — crisp ground-ball outs and double-play feeds
-      windup = 0.28; throwFactor = 1.08;
+      // realistic infield gather, set feet, and throw (ground outs / double-play feeds)
+      windup = 0.44; throwFactor = 0.96;
     } else if (turnAng > 1.35) {
       windup = 0.54; throwFactor = 0.92;
     }
@@ -2230,10 +2230,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.isRelay = true;
       play.holder = 2;
       play.throwTarget = 4;
-      play.throwFactor = 1.10;
+      play.throwFactor = 0.98;
       play.stage = "windup";
-      play.windupDur = 0.24;
-      play.throwTimer = 0.24;
+      play.windupDur = 0.42;
+      play.throwTimer = 0.42;
       play.stageT = 0;
       S.throwAnim = 0;
       showCallout("중계 플레이!", "유격수 컷오프 → 홈 송구!", "#38bdf8", 560);
@@ -2277,10 +2277,10 @@ window.addEventListener("unhandledrejection", function(ev) {
         play.isRelay = true;
         play.holder = coverIdx;
         play.throwTarget = 1;
-        play.throwFactor = 1.22;
+        play.throwFactor = 0.94;
         play.stage = "windup";
-        play.windupDur = 0.12;
-        play.throwTimer = 0.12;
+        play.windupDur = 0.62;
+        play.throwTimer = 0.62;
         play.stageT = 0;
         S.throwAnim = 0;
         showCallout("포스 아웃!", baseName(tb) + " 아웃 · 1루 중계!", "#ff6b6b", 520);
