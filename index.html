@@ -4269,8 +4269,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const L = side > 0 ? rig.legR : rig.legL;
     const kn = ik2(hx, hy, hz, fx, fy, fz, 0.45, 0.44, hintX, hintY, hintZ, _IK2);
     placeLimb(L.thigh, hx, hy, hz, kn.x, kn.y, kn.z, 0, 1, 0.072);
-    // hip joint tucked flush inside the pelvis/belt silhouette so no white rim crescent pops out under the belt
-    placeBall(L.hipJoint, hx, hy - 0.020, hz, 0.044, 0.044, 0.044);
+    // hip joint matches thigh top radius (0.072) so the thigh-to-pelvis transition is a seamless rounded cap
+    placeBall(L.hipJoint, hx, hy, hz, 0.072, 0.064, 0.072);
     placeBall(L.kneeJoint, kn.x, kn.y, kn.z, 0.061);
     // pants down to just below the knee, high sock from there to the ankle
     placeLimb(L.shin, kn.x, kn.y, kn.z, fx, fy, fz, 0, 0.56, 0.064);
@@ -4300,9 +4300,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     // pelvis block follows the PELVIS yaw (hipsYaw), NOT the chest twist, so it stays tucked inside the jersey
     // belt / pants seam when the hips lead the shoulders; tightened so no white bump ever peeks out
     const pelvisYaw = hipsYaw == null ? (torsoYaw || 0) : (hipsYaw || 0);
-    rig.hipMesh.position.set(hipX, hipY - 0.020, hipZ);
+    rig.hipMesh.position.set(hipX, hipY - 0.012, hipZ);
     rig.hipMesh.rotation.set(0, pelvisYaw, 0);
-    rig.hipMesh.scale.set(0.128, 0.072, 0.076);
+    rig.hipMesh.scale.set(0.116, 0.062, 0.064);
     rig.beltGroup.position.set(hipX, hipY + 0.026, hipZ);
     rig.beltGroup.rotation.y = pelvisYaw;
     // shoulder points in root-local space
@@ -4432,7 +4432,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const fin = smooth(0.62, 1.0, swProg);
     let hipsYaw = kf(swProg, HIPS_YAW_K);
     let torsoYaw = kf(swProg, TORSO_YAW_K);
-    let lean = 0.08 + 0.05 * loadAmt + 0.07 * Math.sin(Math.min(1, swProg / 0.72) * Math.PI) - 0.14 * fin;
+    let lean = 0.08 + 0.05 * loadAmt + 0.12 * Math.sin(Math.min(1, swProg / 0.72) * Math.PI) - 0.16 * fin;
     let roll = -0.18 * smooth(0.28, 0.58, swProg) * (1 - 0.55 * fin);
     // athletic stance & weight shift: centered over back leg during leg kick, drive forward into braced front leg
     let hipX = 0.01 + 0.02 * torSw;
@@ -4518,27 +4518,27 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.28, [0.20, 1.14, 0.08]],   // tight slot beside chest
       [0.40, [0.18, 0.98, 0.30]],   // square entry directly through middle of strike zone!
       [0.52, [0.06, 1.10, 0.52]],   // symmetrical TWO-HAND extension toward pitcher (both arms clearly visible!)
-      [0.68, [-0.08, 1.30, 0.38]],  // sweeping cleanly across chest into follow-through
-      [0.82, [-0.15, 1.48, 0.18]],  // rising into high wrap (swing3 frame 13)
-      [1.00, [-0.16, 1.54, 0.06]]   // high two-hand finish above left shoulder (swing3 frames 14-15!)
+      [0.68, [-0.06, 1.38, 0.38]],  // sweeping cleanly across chest into rising follow-through
+      [0.82, [-0.10, 1.56, 0.20]],  // rising sharply toward sky-high finish
+      [1.00, [-0.10, 1.62, 0.14]]   // sky-high TWO-HAND finish above helmet (vid2_swing2 + overlay_side_04 exact!)
     ];
     const Dkeys = [
       [0.00, norm3([-0.06 - loadAmt * 0.04 + sway * 0.02, 0.85 - loadAmt * 0.18, 0.52 - loadAmt * 1.18])], // stance points UP-FORWARD (+Z), leg kick tips ~42° BACK (-Z)
-      [0.14, norm3([-0.10, 0.68, -0.72])],  // ~45° back barrel tip on load
+      [0.14, norm3([-0.14, 0.58, -0.80])],  // deeper ~45° back barrel tip on load (overlay_side_01 match!)
       [0.28, norm3([0.10, 0.44, -0.89])],   // smooth lag entering slot
       [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
       [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
-      [0.82, norm3([-0.62, 0.68, 0.20])],   // rising wrap arc
-      [1.00, norm3([-0.72, 0.66, -0.10])]   // high UP-LEFT finish above left shoulder (swing3!)
+      [0.82, norm3([-0.64, 0.66, 0.16])],   // rising wrap arc
+      [1.00, norm3([-0.74, 0.64, -0.18])]   // diagonal UP-LEFT finish above helmet (overlay_side_04 + vid2 match!)
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
     if (isFlip) {
-      // right hand whips the bat cleanly up from the high left-shoulder finish and flicks it skyward
+      // right hand whips the bat cleanly up from the sky-high finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
-      hc = [lerp(-0.16, 0.34, up), lerp(1.54, 1.94, up), lerp(0.06, 0.32, up)];
-      bd = norm3([lerp(-0.72, 0.14, up), lerp(0.66, 0.96, up), lerp(-0.10, 0.24, up)]);
+      hc = [lerp(-0.10, 0.34, up), lerp(1.62, 1.94, up), lerp(0.14, 0.32, up)];
+      bd = norm3([lerp(-0.74, 0.14, up), lerp(0.64, 0.96, up), lerp(-0.18, 0.24, up)]);
     }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
