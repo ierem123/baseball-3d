@@ -1018,7 +1018,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         const prev = 1 - f.diveT / (f.diveDur || 0.62);
         f.diveT = Math.max(0, f.diveT - dt);
         const cur = 1 - f.diveT / (f.diveDur || 0.62);
-        if (cur < 0.62) {
+        const slideFrac = (S.play && S.play.divingStop && S.play.holder === i) ? 1.0 : 0.62;
+        if (cur < slideFrac) {
           const damp = Math.max(0.15, 1 - prev * 1.4);
           f.x += f.diveVx * damp * dt;
           f.z += f.diveVz * damp * dt;
@@ -2149,8 +2150,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     let windup = 0.44;
     let throwFactor = 1.02;
     if (play.divingStop) {
-      // seated/kneeling off-balance infield throw: slower arc for bang-bang close plays at 1B
-      windup = 0.68; throwFactor = 0.72;
+      // dive-slide knock-down (0.00–0.38) → gather on the knee & slower seated throw (0.38–1.00)
+      windup = DIVE_STOP_WINDUP; throwFactor = 0.72;
     } else if (wasDiving) {
       windup = 0.78; throwFactor = 0.82;
     } else if (play.wallHit) {
@@ -2166,7 +2167,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
 
     play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup; play.throwFactor = throwFactor; play.stageT = 0;
-    f.catchYaw = f.yaw;
+    f.catchYaw = play.divingStop ? f.diveYaw : f.yaw;
     S.ball.vx = 0; S.ball.vy = 0; S.ball.vz = 0; S.ball.trail = [];
     S.throwAnim = 0;
     playSound("mitt");
@@ -2179,6 +2180,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (prog <= 1.0) return lerp(-0.25, 1.35, sm(0.68, 1.0, prog));
     return lerp(1.35, 1.85, sm(1.0, 1.35, prog));
   }
+  // ── Dive-stop seated throw timing ──
+  // An infield diving knock-down keeps the fielder in the dive/skid for the first 38% of the windup
+  // (≈0.40s of the 1.05s windup), then he gathers on his right knee and throws seated across the diamond.
+  const DIVE_STOP_WINDUP = 1.05;
+  const DIVE_STOP_DIVE_FRAC = 0.38;
+  const DIVE_STOP_DP_END = 0.74; // the dive/slide ends on the grass-skid keyframe, right before the seated gather
+  function diveStopSeatedSp(v) { return clamp((v - DIVE_STOP_DIVE_FRAC) / (1 - DIVE_STOP_DIVE_FRAC), 0, 1.4); }
   function throwDestPos(play) {
     if (play && play.throwTarget === 200) {
       const ss = S.fielders[2];
@@ -2191,6 +2199,41 @@ window.addEventListener("unhandledrejection", function(ev) {
     const tp = throwDestPos(play);
     const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
     const prog = clamp(1 - play.throwTimer / play.windupDur, 0, 1);
+    if (play.divingStop) {
+      // ── dive-stop → seated throw ball path (matches the dive & throw_seated poses) ──
+      // 0.00–0.38 dive/slide: the knocked-down ball sits on the infield and is smothered into the outstretched glove
+      // 0.38–0.57 gather: rides in the LEFT glove as he comes up on his knee
+      // 0.57–0.64 transfer: glove → RIGHT hand at the belly
+      // 0.64–1.00 coil/whip: tracks the actual RIGHT throwing hand of the throw_seated pose
+      const sy0 = f.catchYaw != null ? f.catchYaw : destYaw;
+      const dy0 = Math.atan2(Math.sin(destYaw - sy0), Math.cos(destYaw - sy0));
+      const tu0 = clamp((prog - 0.34) / 0.32, 0, 1);
+      f.yaw = sy0 + dy0 * (tu0 * tu0 * (3 - 2 * tu0));
+      S.throwAnim = prog;
+      const s0 = play.pickupStart || { x: b.x, y: Math.max(0.14, b.y), z: b.z };
+      const glw = f._gloveW, hdw = f._handW;
+      const gx0 = glw ? glw.x : f.x - Math.cos(f.yaw) * 0.24 + Math.sin(f.yaw) * 0.30;
+      const gy0 = glw ? Math.max(0.115, glw.y) : 0.18;
+      const gz0 = glw ? glw.z : f.z + Math.cos(f.yaw) * 0.30;
+      const hx0 = hdw ? hdw.x : f.x + Math.cos(f.yaw) * 0.28 + Math.sin(f.yaw) * 0.20;
+      const hy0 = hdw ? Math.max(0.10, hdw.y) : 0.85;
+      const hz0 = hdw ? hdw.z : f.z + Math.cos(f.yaw) * 0.20;
+      const sp = (prog - DIVE_STOP_DIVE_FRAC) / (1 - DIVE_STOP_DIVE_FRAC);
+      if (prog < DIVE_STOP_DIVE_FRAC) {
+        const u = clamp((prog - 0.14) / 0.20, 0, 1);
+        const e = u * u * (3 - 2 * u);
+        b.x = lerp(s0.x, gx0, e); b.y = lerp(s0.y, gy0, e); b.z = lerp(s0.z, gz0, e);
+      } else if (sp < 0.30) {
+        b.x = gx0; b.y = gy0; b.z = gz0;
+      } else if (sp < 0.42) {
+        const u = clamp((sp - 0.30) / 0.12, 0, 1);
+        const e = u * u * (3 - 2 * u);
+        b.x = lerp(gx0, hx0, e); b.y = lerp(gy0, hy0, e); b.z = lerp(gz0, hz0, e);
+      } else {
+        b.x = hx0; b.y = hy0; b.z = hz0;
+      }
+      return;
+    }
     const turnEase = prog * prog * (3 - 2 * prog);
     const startYaw = f.catchYaw != null ? f.catchYaw : destYaw;
     const dYaw = Math.atan2(Math.sin(destYaw - startYaw), Math.cos(destYaw - startYaw));
@@ -2738,7 +2781,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         if (pickCand >= 0) {
           beginThrow(pickCand);
-        } else if (!isFoulBall && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 4.5) {
+        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 4.5) {
           // infield diving knock-down stop → seated throw across the diamond!
           let diveCand = -1, diveD = 2.35;
           for (let i = 0; i <= 3; i++) {
@@ -2754,17 +2797,21 @@ window.addEventListener("unhandledrejection", function(ev) {
             play.infieldDiveTried[diveCand] = true;
             const df = S.fielders[diveCand];
             const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
-            const lunge = clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
-            df.diveDur = 0.88;
-            df.diveT = 0.88;
+            const willStop = Math.random() < 0.62;
+            // dive-stop: the dive/skid lasts only the first 38% of the seated-throw windup (≈0.40s);
+            // otherwise a full 4-phase dive (0.88s) that recovers to his feet.
+            const diveDurIn = willStop ? DIVE_STOP_WINDUP * DIVE_STOP_DIVE_FRAC : 0.88;
+            // lunge speed so the glove actually reaches the knocked-down ball by the end of the dive/skid
+            const lunge = willStop ? clamp(diveD - 0.95, 0.12, 1.40) / 0.163 : clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
+            df.diveDur = diveDurIn;
+            df.diveT = diveDurIn;
             df.diveYaw = dyaw;
             df.diveVx = Math.sin(dyaw) * lunge;
             df.diveVz = Math.cos(dyaw) * lunge;
             spawnParticles(df.x, 0.10, df.z, "#c9a06a", 10);
-            if (Math.random() < 0.62) {
+            if (willStop) {
               play.divingStop = true;
               df.seatedThrow = true;
-              df.diveT = 0; // immediately transition to seated gather & throw!
               showCallout("호수비!", "다이빙으로 막고 앉은 채 송구!", "#38bdf8", 850);
               beginThrow(diveCand);
             }
@@ -3025,7 +3072,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   let engineOK = false;
   const _V1 = T3 ? new T3.Vector3() : null, _V2 = T3 ? new T3.Vector3() : null;
   const _V3 = T3 ? new T3.Vector3() : null, _V4 = T3 ? new T3.Vector3() : null;
-  const _V5 = T3 ? new T3.Vector3() : null, _V6 = T3 ? new T3.Vector3() : null;
+  const _V5 = T3 ? new T3.Vector3() : null, _V6 = T3 ? new T3.Vector3() : null, _V7 = T3 ? new T3.Vector3() : null;
   const _Q1 = T3 ? new T3.Quaternion() : null, _Q2 = T3 ? new T3.Quaternion() : null;
   const UPV = T3 ? new T3.Vector3(0, 1, 0) : null;
   let worldGroup = null; // mirrored X group: real right-handed ballpark (1B on the right from home view)
@@ -4887,71 +4934,81 @@ window.addEventListener("unhandledrejection", function(ev) {
       gloveRot = [-0.08, 0.08, 0.12];
       headPitch = -0.12; headYaw = 0.08;
     } else if (pose === "throw_seated") {
-      // Iconic infield kneeling/seated throw after a diving knock-down stop!
-      const prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
-      const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-      const coil = sm(0.0, 0.52, prog) * (1 - sm(0.55, 0.95, prog));
-      const whip = sm(0.55, 1.0, prog);
-      const armAng = throwArmAngle(prog) * 0.85;
-      hipY = 0.44 - whip * 0.03;
-      hipZ = 0.04;
-      lean = 0.18 + whip * 0.24;
-      torsoYaw = coil * 0.58 - whip * 0.34;
-      hipsYaw = torsoYaw * 0.45;
-      roll = -0.14 * coil + 0.12 * whip; // three-quarter side lean
-      // kneeling/seated base on the dirt
-      footL = [-0.22, 0.085, 0.36];
-      footR = [0.16, 0.14, -0.44];
-      footPitchR = 0.95;
-      hintL = [-0.3, 0.35, 0.8]; hintR = [0.35, 0.10, 0.5];
-      const c = Math.cos(torsoYaw), s = Math.sin(torsoYaw);
-      const qT0 = _Q2.setFromEuler(new T3.Euler(lean, torsoYaw, roll, "YXZ"));
-      const sR0 = _V5.set(0.198, 0.468, 0).applyQuaternion(qT0);
-      const sL0 = _V6.set(-0.198, 0.468, 0).applyQuaternion(qT0);
-      const shR = { x: sR0.x, y: hipY + sR0.y, z: hipZ + sR0.z };
-      const shL = { x: sL0.x, y: hipY + sL0.y, z: hipZ + sL0.z };
-      const rx = c, rz = -s, fx = s, fz = c;
-      // brace glove hand low for balance, whip throwing arm from a crisp 3/4 slot
-      handL = [shL.x - rx * 0.14 + fx * 0.22, Math.max(0.24, shL.y - 0.38), shL.z - rz * 0.14 + fz * 0.22];
-      handR = [shR.x + rx * (0.18 + 0.08 * coil) + fx * Math.sin(armAng) * 0.46, shR.y + Math.cos(armAng) * 0.34, shR.z + rz * (0.18 + 0.08 * coil) + fz * Math.sin(armAng) * 0.46];
-      eHintL = [-0.7, -0.2, 0.2]; eHintR = [0.85, 0.25, -0.45];
-      gloveRot = [-0.35, 0.15, 0.1];
-      headYaw = -torsoYaw * 0.7; headPitch = -0.14;
+      // Iconic infield seated/kneeling throw after a diving knock-down stop (right-handed).
+      // sp: 0.00 = end of grass skid → 0.15 gather on knee/hip → 0.45 coil/load → 0.78 arm over the top
+      //     → 1.00 3/4-slot release → 1.35 follow-through settle.
+      const sp = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
+      // body: pushes up off the dirt onto the right knee with the left foot planted ahead, stands tall to
+      // coil, then drives forward over the front leg through the throw
+      hipY = kf(sp, [[0.00, 0.19], [0.15, 0.38], [0.45, 0.43], [0.78, 0.42], [1.00, 0.40], [1.35, 0.39]]);
+      hipZ = kf(sp, [[0.00, 0.25], [0.15, 0.10], [0.45, 0.05], [0.78, 0.08], [1.00, 0.10], [1.35, 0.11]]);
+      lean = kf(sp, [[0.00, 1.38], [0.15, 0.62], [0.30, 0.38], [0.45, 0.22], [0.78, 0.36], [1.00, 0.58], [1.35, 0.62]]);
+      roll = kf(sp, [[0.00, -0.13], [0.15, -0.05], [0.45, -0.12], [0.78, 0.04], [1.00, 0.12], [1.35, 0.14]]);
+      torsoYaw = kf(sp, [[0.00, -0.13], [0.15, -0.05], [0.45, 0.56], [0.78, 0.10], [1.00, -0.40], [1.35, -0.44]]);
+      hipsYaw = kf(sp, [[0.00, -0.05], [0.15, -0.02], [0.45, 0.22], [0.78, 0.04], [1.00, -0.18], [1.35, -0.20]]);
+      // legs: right knee down on the dirt (shin back, toes tucked under), left foot swings through and plants flat ahead
+      footL = kf(sp, [[0.00, [-0.14, 0.14, -0.72]], [0.07, [-0.15, 0.20, -0.34]], [0.14, [-0.15, 0.18, 0.06]], [0.20, [-0.15, 0.12, 0.22]], [0.26, [-0.15, 0.085, 0.26]], [0.45, [-0.15, 0.085, 0.28]], [0.78, [-0.15, 0.085, 0.30]], [1.00, [-0.15, 0.085, 0.32]], [1.35, [-0.15, 0.085, 0.32]]]);
+      footR = kf(sp, [[0.00, [0.16, 0.12, -0.65]], [0.15, [0.17, 0.115, -0.64]], [0.45, [0.17, 0.115, -0.64]], [0.78, [0.17, 0.12, -0.62]], [1.00, [0.17, 0.13, -0.60]], [1.35, [0.17, 0.13, -0.59]]]);
+      footPitchL = kf(sp, [[0.00, 1.18], [0.14, 0.30], [0.24, 0.0], [1.35, 0.0]]);
+      footPitchR = kf(sp, [[0.00, 1.26], [0.15, 1.15], [0.78, 1.2], [1.00, 1.35], [1.35, 1.38]]);
+      hintL = kf(sp, [[0.00, [-0.10, -0.42, 0.25]], [0.15, [-0.14, 0.55, 0.80]], [1.35, [-0.14, 0.55, 0.80]]]);
+      hintR = kf(sp, [[0.00, [0.25, -0.45, 0.35]], [0.15, [0.18, -0.32, 0.62]], [1.35, [0.18, -0.32, 0.62]]]);
+      // glove arm: smothers the ball on the dirt → brings it to the belly → points at the target for balance → tucks into the ribs
+      handL = kf(sp, [
+        [0.00, [-0.15, 0.165, 1.04]],
+        [0.10, [-0.15, 0.20, 0.72]],
+        [0.22, [-0.06, 0.40, 0.46]],
+        [0.32, [0.00, 0.48, 0.46]],
+        [0.45, [-0.24, 0.68, 0.48]],
+        [0.78, [-0.28, 0.56, 0.10]],
+        [1.00, [-0.34, 0.50, -0.06]],
+        [1.35, [-0.36, 0.50, -0.10]]
+      ]);
+      // throwing arm: pushes off the dirt → takes the ball at the belly → cocks behind the right shoulder
+      // → over the top → 3/4-slot release → follow-through across the body
+      handR = kf(sp, [
+        [0.00, [0.33, 0.12, 0.44]],
+        [0.08, [0.30, 0.10, 0.36]],
+        [0.16, [0.24, 0.18, 0.38]],
+        [0.26, [0.10, 0.40, 0.44]],
+        [0.34, [0.01, 0.47, 0.46]],
+        [0.45, [0.44, 0.90, -0.28]],
+        [0.66, [0.40, 1.14, 0.02]],
+        [0.90, [0.24, 0.84, 0.72]],
+        [1.00, [0.14, 0.72, 0.70]],
+        [1.35, [-0.02, 0.54, 0.56]]
+      ]);
+      eHintL = kf(sp, [[0.00, [-0.4, 0.3, 0.2]], [0.15, [-0.55, 0.15, -0.05]], [0.45, [-0.8, -0.05, 0.15]], [0.78, [-0.75, -0.2, -0.3]], [1.00, [-0.6, -0.3, -0.5]], [1.35, [-0.6, -0.3, -0.5]]]);
+      eHintR = kf(sp, [[0.00, [0.9, 0.35, -0.15]], [0.15, [0.9, 0.35, -0.2]], [0.45, [0.95, 0.1, -0.45]], [0.78, [0.95, 0.3, -0.25]], [1.00, [0.9, 0.25, -0.25]], [1.35, [0.9, 0.2, -0.3]]]);
+      gloveRot = kf(sp, [[0.00, [-0.95, 0.12, 0.0]], [0.15, [-0.9, 0.15, 0.05]], [0.45, [-0.5, 0.15, 0.1]], [1.00, [-0.35, 0.15, 0.1]], [1.35, [-0.35, 0.15, 0.1]]]);
+      headYaw = kf(sp, [[0.00, -0.06], [0.15, 0.0], [0.45, -0.30], [0.78, 0.0], [1.00, 0.10], [1.35, 0.12]]);
+      headPitch = kf(sp, [[0.00, -0.47], [0.15, -0.30], [0.45, -0.12], [0.78, -0.14], [1.00, -0.18], [1.35, -0.20]]);
+      footYawL = 0.10; footYawR = -0.05;
     } else if (pose === "dive") {
-      // Realistic 4-phase baseball diving catch: push-off → airborne layout → grass skid → push-up recovery
+      // Realistic 4-phase baseball diving stop: push-off lunge → airborne Superman layout → grass skid → right-hand push-up recovery.
+      // keyframes: 0.00 set → 0.12 push-off → 0.36 airborne → 0.50 touchdown → 0.62 grass skid → 0.74 skid end → 0.88 right-hand push-up → 1.00 kneel/set.
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
-      const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-      const pLaunch = sm(0.0, 0.22, dp);
-      const pAir = sm(0.18, 0.52, dp);
-      const pSlide = sm(0.50, 0.74, dp);
-      const pRec = sm(0.74, 1.00, dp);
-      const airArc = (dp > 0.12 && dp < 0.56) ? Math.sin(((dp - 0.12) / 0.44) * Math.PI) * 0.22 : 0;
-      const ext = dp < 0.22 ? lerp(0.0, 0.65, pLaunch)
-        : dp < 0.52 ? lerp(0.65, 1.0, pAir)
-        : dp < 0.74 ? 1.0
-        : lerp(1.0, 0.25, pRec);
-      hipY = lerp(0.78, 0.26, ext) + airArc - pSlide * (1 - pRec) * 0.04;
-      hipZ = lerp(0.02, 0.28, ext) - pRec * 0.14;
-      lean = lerp(0.32, 1.42, ext);
-      roll = -0.18 * ext; // lead slightly with glove shoulder
-      torsoYaw = -0.16 * ext * (1 - pRec * 0.7);
-      // trailing athletic split legs during flight, tucking underneath on recovery
-      footL = [-0.14, lerp(0.085, 0.30, ext) + airArc * 0.65, lerp(0.18, -0.78, ext) + pRec * 0.48];
-      footR = [0.16, lerp(0.085, 0.22, ext) + airArc * 0.55, lerp(-0.18, -0.70, ext) + pRec * 0.44];
-      // left glove arm reaches STRAIGHT out ahead (raised slightly off turf); right arm trails for balance, then plants to push up
-      const gloveZ = hipZ + lerp(0.38, 0.96, ext) - pSlide * 0.06;
-      const gloveY = lerp(0.66, 0.32, ext) + airArc * 0.8 + pSlide * 0.05;
-      handL = [-0.16, gloveY, gloveZ];
-      const pushPlant = pRec;
-      handR = [
-        lerp(0.28, 0.36, ext) - pushPlant * 0.10,
-        lerp(0.72, 0.38, ext) + airArc * 0.5 - pushPlant * 0.18,
-        hipZ + lerp(0.18, 0.10, ext) + pushPlant * 0.28
-      ];
-      hintL = [-0.22, -0.15, 0.7]; hintR = [0.28, -0.15, 0.6];
-      eHintL = [-0.45, 0.25, 0.15]; eHintR = [0.85, 0.25, -0.25];
-      footPitchL = 1.0 * ext; footPitchR = 1.0 * ext;
-      headPitch = -0.62 * ext; headYaw = -0.08 * ext;
+      hipY = kf(dp, [[0.00, 0.74], [0.12, 0.50], [0.36, 0.47], [0.50, 0.32], [0.62, 0.20], [0.74, 0.19], [0.88, 0.42], [1.00, 0.44]]);
+      hipZ = kf(dp, [[0.00, 0.04], [0.12, 0.10], [0.36, 0.22], [0.50, 0.25], [0.62, 0.26], [0.74, 0.25], [0.88, 0.08], [1.00, 0.05]]);
+      lean = kf(dp, [[0.00, 0.45], [0.12, 0.82], [0.36, 1.30], [0.50, 1.44], [0.62, 1.46], [0.74, 1.38], [0.88, 0.74], [1.00, 0.48]]);
+      roll = kf(dp, [[0.00, 0.0], [0.12, -0.06], [0.36, -0.15], [0.50, -0.17], [0.62, -0.17], [0.74, -0.13], [0.88, -0.06], [1.00, -0.02]]);
+      torsoYaw = kf(dp, [[0.00, 0.0], [0.12, -0.04], [0.36, -0.10], [0.50, -0.14], [0.62, -0.14], [0.74, -0.13], [0.88, -0.05], [1.00, 0.0]]);
+      hipsYaw = torsoYaw * 0.35;
+      // legs: right foot drives off the dirt while the left leg strides forward → both legs trail straight in flight
+      // → shins & feet on the grass in the skid → right knee tucks under, left foot plants ahead on recovery
+      footL = kf(dp, [[0.00, [-0.15, 0.085, 0.12]], [0.12, [-0.14, 0.15, 0.24]], [0.36, [-0.13, 0.40, -0.56]], [0.50, [-0.14, 0.19, -0.70]], [0.62, [-0.14, 0.145, -0.74]], [0.74, [-0.14, 0.14, -0.72]], [0.88, [-0.15, 0.085, 0.26]], [1.00, [-0.15, 0.085, 0.28]]]);
+      footR = kf(dp, [[0.00, [0.16, 0.085, -0.08]], [0.12, [0.16, 0.10, -0.40]], [0.36, [0.14, 0.32, -0.52]], [0.50, [0.16, 0.14, -0.64]], [0.62, [0.16, 0.12, -0.68]], [0.74, [0.16, 0.12, -0.65]], [0.88, [0.16, 0.115, -0.64]], [1.00, [0.16, 0.115, -0.64]]]);
+      footPitchL = kf(dp, [[0.00, 0.0], [0.12, 0.35], [0.36, 1.05], [0.50, 1.22], [0.62, 1.25], [0.74, 1.18], [0.88, 0.0], [1.00, 0.0]]);
+      footPitchR = kf(dp, [[0.00, 0.35], [0.12, 0.95], [0.36, 1.15], [0.50, 1.3], [0.62, 1.3], [0.74, 1.26], [0.88, 1.15], [1.00, 1.15]]);
+      hintL = kf(dp, [[0.00, [-0.15, 0.45, 0.85]], [0.12, [-0.15, 0.45, 0.85]], [0.36, [-0.12, -0.25, 0.35]], [0.50, [-0.12, -0.5, 0.2]], [0.62, [-0.12, -0.55, 0.15]], [0.74, [-0.10, -0.42, 0.25]], [0.88, [-0.14, 0.55, 0.80]], [1.00, [-0.14, 0.55, 0.80]]]);
+      hintR = kf(dp, [[0.00, [0.15, -0.2, 0.6]], [0.12, [0.25, -0.55, 0.55]], [0.36, [0.22, -0.12, 0.3]], [0.50, [0.25, -0.2, 0.2]], [0.62, [0.25, -0.2, 0.2]], [0.74, [0.25, -0.45, 0.35]], [0.88, [0.18, -0.32, 0.62]], [1.00, [0.18, -0.32, 0.62]]]);
+      // arms: left glove arm reaches forward low for the ball; right arm trails for balance, braces the skid on the grass, then plants to push up
+      handL = kf(dp, [[0.00, [-0.16, 0.42, 0.50]], [0.12, [-0.15, 0.33, 0.74]], [0.36, [-0.16, 0.40, 1.10]], [0.50, [-0.16, 0.20, 1.16]], [0.62, [-0.15, 0.135, 1.12]], [0.74, [-0.15, 0.165, 1.04]], [0.88, [-0.15, 0.40, 0.56]], [1.00, [-0.14, 0.40, 0.46]]]);
+      handR = kf(dp, [[0.00, [0.22, 0.46, 0.30]], [0.12, [0.32, 0.52, 0.08]], [0.36, [0.34, 0.48, 0.30]], [0.50, [0.34, 0.16, 0.44]], [0.62, [0.34, 0.12, 0.46]], [0.74, [0.33, 0.12, 0.44]], [0.88, [0.30, 0.085, 0.34]], [1.00, [0.22, 0.40, 0.30]]]);
+      eHintL = kf(dp, [[0.00, [-0.85, -0.25, -0.2]], [0.12, [-0.5, 0.2, 0.2]], [0.36, [-0.45, 0.25, 0.15]], [0.62, [-0.55, 0.05, 0.25]], [0.88, [-0.7, 0.0, -0.1]], [1.00, [-0.8, -0.1, -0.2]]]);
+      eHintR = kf(dp, [[0.00, [0.85, -0.25, -0.2]], [0.12, [0.85, 0.25, -0.3]], [0.36, [0.85, 0.25, -0.25]], [0.62, [0.9, 0.35, -0.15]], [0.88, [0.9, 0.4, -0.2]], [1.00, [0.9, 0.2, -0.3]]]);
+      headPitch = kf(dp, [[0.00, -0.35], [0.12, -0.50], [0.36, -0.72], [0.62, -0.50], [0.74, -0.47], [0.88, -0.30], [1.00, -0.22]]);
+      headYaw = kf(dp, [[0.00, 0.0], [0.36, -0.08], [0.74, -0.06], [0.88, -0.04], [1.00, 0.0]]);
       gloveRot = [-0.95, 0.12, 0.0];
     }
 
@@ -5445,7 +5502,15 @@ window.addEventListener("unhandledrejection", function(ev) {
         (p.throwTarget === 3 && i === 3)
       );
       if (f.receiveT > 0) f.receiveT = Math.max(0, f.receiveT - (dt || 0.016));
-      if (f.diveT > 0) { pose = "dive"; yaw = f.diveYaw; diveT = 1 - f.diveT / (f.diveDur || 0.62); }
+      if (f.diveT > 0) {
+        pose = "dive"; yaw = f.diveYaw; diveT = 1 - f.diveT / (f.diveDur || 0.62);
+        if (p && p.kind === "hit" && p.divingStop && p.stage === "windup" && p.holder === i) {
+          // dive-stop windup: the dive/slide sweeps dp 0 → 0.74 over the first 38% (push-off → airborne → grass skid),
+          // then hands off seamlessly to the throw_seated gather pose
+          const prog0 = clamp(1 - p.throwTimer / p.windupDur, 0, 1);
+          diveT = clamp(prog0 / DIVE_STOP_DIVE_FRAC, 0, 1) * DIVE_STOP_DP_END;
+        }
+      }
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isRecvThrow && Math.hypot(f.tx - f.x, f.tz - f.z) <= 2.6) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isHolder && p.throwTarget) {
@@ -5454,11 +5519,13 @@ window.addEventListener("unhandledrejection", function(ev) {
         const sy = f.catchYaw != null ? f.catchYaw : destYaw;
         const dyaw = Math.atan2(Math.sin(destYaw - sy), Math.cos(destYaw - sy));
         // Real athletic pivot-turn (smooth S-curve transfer → hip turn → plant → throw)
-        const tu = clamp((S.throwAnim - 0.14) / 0.56, 0, 1);
+        // (seated dive-stop throw turns from the dive heading to the target during the gather/coil, prog 0.34–0.66)
+        const tu = clamp(f.seatedThrow ? (S.throwAnim - 0.34) / 0.32 : (S.throwAnim - 0.14) / 0.56, 0, 1);
         const te = tu * tu * (3 - 2 * tu);
         yaw = sy + dyaw * te;
         if (f.seatedThrow) {
           pose = "throw_seated";
+          armVal = diveStopSeatedSp(S.throwAnim);
         } else {
           // Brief footwork shuffle/step while pivoting more than ~20°
           if (Math.abs(dyaw) > 0.35 && tu > 0.04 && tu < 0.90) {
@@ -5468,7 +5535,9 @@ window.addEventListener("unhandledrejection", function(ev) {
           pose = "throw";
         }
       } else if (f.throwFollowT > 0) {
-        pose = f.seatedThrow ? "throw_seated" : "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw; armVal = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
+        pose = f.seatedThrow ? "throw_seated" : "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw;
+        const ftArm = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
+        armVal = f.seatedThrow ? diveStopSeatedSp(ftArm) : ftArm;
       } else {
         if (f.seatedThrow && !isHolder) f.seatedThrow = false;
         if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
@@ -5507,6 +5576,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const dyawS = Math.atan2(Math.sin(yaw - f.drawYaw), Math.cos(yaw - f.drawYaw));
         const turnSpd = (pose === "dive") ? 18
           : (pose === "receive_glove") ? 10.0
+          : (pose === "throw_seated") ? 10.0
           : (pose === "throw") ? 6.5
           : (pose === "run") ? 8.0
           : 3.5;
@@ -5520,6 +5590,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         runPhase = f.runPh + i * 1.3;
       }
       poseFielder(rig, pose, { arm: armVal, dive: diveT, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride });
+      // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
+      if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+      if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
     }
   }
 
