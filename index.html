@@ -981,7 +981,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f.x = f.hx; f.z = f.hz; f.tx = f.hx; f.tz = f.hz; f.yaw = Math.atan2(-f.hx, -f.hz);
-      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0;
+      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0;
     }
   }
   function resetPitcher() {
@@ -1026,10 +1026,29 @@ window.addEventListener("unhandledrejection", function(ev) {
         clampToStadium(f);
         continue;
       }
-      if (reacting) continue;
-      if (S.play && S.play.kind === "hit" && S.play.stage === "windup" && S.play.holder === i) continue;
+      if (reacting || (S.play && S.play.kind === "hit" && S.play.stage === "windup" && S.play.holder === i)) {
+        f.vx = (f.vx || 0) * Math.exp(-dt * 12);
+        f.vz = (f.vz || 0) * Math.exp(-dt * 12);
+        continue;
+      }
       const dx = f.tx - f.x, dz = f.tz - f.z; const d = Math.hypot(dx, dz);
-      if (d > 0.12) { const step = Math.min(d, f.speed * dt); f.x += dx / d * step; f.z += dz / d * step; }
+      const maxSpd = (S.phase === "play") ? f.speed : Math.min(f.speed, 3.2);
+      // smooth acceleration ramp + braking curve as fielder approaches target
+      const arrive = clamp(d / 2.2, 0, 1);
+      const tgtVx = d > 0.08 ? (dx / d) * maxSpd * arrive : 0;
+      const tgtVz = d > 0.08 ? (dz / d) * maxSpd * arrive : 0;
+      const accel = d > 0.08 ? 6.2 : 9.0;
+      const k = 1 - Math.exp(-dt * accel);
+      f.vx = (f.vx || 0) + (tgtVx - (f.vx || 0)) * k;
+      f.vz = (f.vz || 0) + (tgtVz - (f.vz || 0)) * k;
+      const curSpd = Math.hypot(f.vx, f.vz);
+      if (d <= 0.12 && curSpd < 0.25) { f.vx = 0; f.vz = 0; }
+      else {
+        f.x += f.vx * dt; f.z += f.vz * dt;
+        // prevent overshooting past target if almost there
+        const ndx = f.tx - f.x, ndz = f.tz - f.z;
+        if (dx * ndx + dz * ndz < 0 && d < 0.6) { f.x = f.tx; f.z = f.tz; f.vx = 0; f.vz = 0; }
+      }
       clampToStadium(f);
     }
   }
@@ -1047,10 +1066,23 @@ window.addEventListener("unhandledrejection", function(ev) {
       clampToStadium(p);
       return;
     }
-    if (S.play && S.play.kind === "hit" && S.play.t < (S.play.reaction || 0)) return;
-    if (S.play && S.play.kind === "hit" && S.play.stage === "windup" && S.play.holder === 7) return;
+    if ((S.play && S.play.kind === "hit" && S.play.t < (S.play.reaction || 0)) ||
+        (S.play && S.play.kind === "hit" && S.play.stage === "windup" && S.play.holder === 7)) {
+      p.vx = (p.vx || 0) * Math.exp(-dt * 12);
+      p.vz = (p.vz || 0) * Math.exp(-dt * 12);
+      return;
+    }
     const dx = p.tx - p.x, dz = p.tz - p.z; const d = Math.hypot(dx, dz);
-    if (d > 0.15) { const step = Math.min(d, p.speed * dt); p.x += dx / d * step; p.z += dz / d * step; }
+    const maxSpd = (S.phase === "play") ? p.speed : Math.min(p.speed, 2.8);
+    const arrive = clamp(d / 2.0, 0, 1);
+    const tgtVx = d > 0.10 ? (dx / d) * maxSpd * arrive : 0;
+    const tgtVz = d > 0.10 ? (dz / d) * maxSpd * arrive : 0;
+    const accel = d > 0.10 ? 6.0 : 8.5;
+    const k = 1 - Math.exp(-dt * accel);
+    p.vx = (p.vx || 0) + (tgtVx - (p.vx || 0)) * k;
+    p.vz = (p.vz || 0) + (tgtVz - (p.vz || 0)) * k;
+    if (d <= 0.15 && Math.hypot(p.vx, p.vz) < 0.25) { p.vx = 0; p.vz = 0; }
+    else { p.x += p.vx * dt; p.z += p.vz * dt; }
     clampToStadium(p);
   }
   function updateFieldersIdle(dt) {
@@ -5347,7 +5379,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         yaw = sy + dyaw * te;
         // Brief footwork shuffle/step while pivoting more than ~20°
         if (Math.abs(dyaw) > 0.35 && tu > 0.04 && tu < 0.90) {
-          f.runPh = (f.runPh || 0) + (dt || 0.016) * 9.5;
+          f.runPh = (f.runPh || 0) + (dt || 0.016) * 6.2;
           runPhase = f.runPh + i * 1.3;
         }
         pose = "throw";
@@ -5362,7 +5394,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         else if (distToTgt > 2.15) f._waitCatch = false;
         if (f._waitCatch) {
           pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
-          if (moveSpd > 0.25) { f.runPh = (f.runPh || 0) + dtm * clamp(moveSpd * 2.2, 6.0, 12.0); runPhase = f.runPh + i * 1.3; }
+          if (moveSpd > 0.25) { f.runPh = (f.runPh || 0) + dtm * clamp(moveSpd * 1.5, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
         }
         else if (distToTgt > 0.18 || moveSpd > 0.35) {
           pose = "run";
@@ -5386,17 +5418,17 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (f.drawYaw == null) f.drawYaw = yaw;
       else {
         const dyawS = Math.atan2(Math.sin(yaw - f.drawYaw), Math.cos(yaw - f.drawYaw));
-        const turnSpd = (pose === "dive") ? 20
-          : (pose === "receive_glove") ? 13
-          : (pose === "throw") ? 8.2
-          : (pose === "run") ? 10
-          : 4.0;
+        const turnSpd = (pose === "dive") ? 18
+          : (pose === "receive_glove") ? 10.0
+          : (pose === "throw") ? 6.5
+          : (pose === "run") ? 8.0
+          : 3.5;
         f.drawYaw += dyawS * (1 - Math.exp(-(dt || 0.016) * turnSpd));
       }
       rig.root.rotation.set(0, f.drawYaw, 0);
       rig.root.scale.setScalar(1);
       if (pose === "run") {
-        const freq = clamp(4.8 + moveSpd * 1.9, 6.5, 14.8);
+        const freq = clamp(3.6 + moveSpd * 1.15, 4.4, 10.2);
         f.runPh = (f.runPh || 0) + dtm * freq;
         runPhase = f.runPh + i * 1.3;
       }
@@ -5426,7 +5458,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (mode === "pitch") {
       posePitcher(rig, anim, { now: now });
     } else {
-      if (pose === "run") p.runPh = (p.runPh || 0) + (dt || 0.016) * 14.2;
+      if (pose === "run") p.runPh = (p.runPh || 0) + (dt || 0.016) * 9.6;
       poseFielder(rig, pose, { arm: (pose === "throw") ? S.throwAnim : 0, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null });
       if (rig.glove) rig.glove.visible = true;
     }
@@ -5512,11 +5544,11 @@ window.addEventListener("unhandledrejection", function(ev) {
         const wp = r.cur + 1; const tgt = wp === 4 ? HOME_POS : BASE_POS[wp];
         yaw = Math.atan2(tgt.x - r.x, tgt.z - r.z);
         // time-accumulated stride phase (distance-based (x+z) froze on the 1B→2B diagonal)
-        r.runPh = (r.runPh || 0) + (dt || 0.016) * 14.2;
+        r.runPh = (r.runPh || 0) + (dt || 0.016) * 10.4;
         runPhase = r.runPh + i * 1.7;
       } else if (r.state === "retreat") {
         pose = "run"; const bp = BASE_POS[r.cur]; yaw = Math.atan2(bp.x - r.x, bp.z - r.z);
-        r.runPh = (r.runPh || 0) + (dt || 0.016) * 14.2;
+        r.runPh = (r.runPh || 0) + (dt || 0.016) * 9.8;
         runPhase = r.runPh + i * 1.7;
       } else if (r.state === "lead") {
         const nb2 = r.cur === 3 ? HOME_POS : BASE_POS[r.cur + 1];
