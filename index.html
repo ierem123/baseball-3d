@@ -2703,11 +2703,18 @@ window.addEventListener("unhandledrejection", function(ev) {
           if (Math.abs(b.vy) > 1.8) { b.vy = -b.vy * 0.46; b.vx *= 0.85; b.vz *= 0.85; playSound("bounce"); spawnParticles(b.x, 0.15, b.z, "#a3e635", 5); }
           else { b.vy = 0; const fr = Math.pow(0.55, dt); b.vx *= fr; b.vz *= fr; }
         }
-        // outfield wall rebound
+        // outfield wall rebound (ground / one-hop into the wall = automatic double!)
         if (b.y < FENCE_H && dNow > FENCE_DIST - 0.6 && Math.abs(b.x) < b.z) {
           const nx = b.x / dNow, nz = b.z / dNow;
           const dot = b.vx * nx + b.vz * nz;
           if (dot > 0) { b.vx -= 1.6 * dot * nx; b.vz -= 1.6 * dot * nz; b.vx *= 0.8; b.vz *= 0.8; }
+          if (!play.foul && !play.wallHit) {
+            play.wallHit = true;
+            playSound("bounce");
+            spawnParticles(b.x, Math.max(0.25, b.y), b.z, "#ffd166", 14);
+            showCallout("담장 강타!", "원바운드 2루타 코스!", "#ffd166", 850);
+            goOnHit(b.x, b.z);
+          }
         }
         if (play.foul) {
           play.foulTimer -= dt;
