@@ -2441,8 +2441,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       r.cur = r.orig;
       if (!play.foulFlyOut && outsBefore < 2 && r.orig === 3 && play.catchDist >= 66) {
+        const bp = BASE_POS[3]; r.x = bp.x; r.z = bp.z;
         r.state = "run"; r.dest = 4; if (tagDest < 4) tagDest = 4;
       } else if (!play.foulFlyOut && outsBefore < 2 && r.orig === 2 && play.catchDist >= 76) {
+        const bp = BASE_POS[2]; r.x = bp.x; r.z = bp.z;
         r.state = "run"; r.dest = 3; if (tagDest < 3) tagDest = 3;
       } else {
         r.state = "retreat"; r.dest = r.orig;
@@ -2461,7 +2463,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       S.throwAnim = 0;
       play.stage = "windup"; play.holder = idx; play.windupDur = 0.42; play.throwTimer = 0.42; play.stageT = 0;
       play.throwTarget = tagDest; play.throwFromInfield = idx <= 3;
-      showCallout("태그업!", baseName(tagDest) + "로 송구", "#fbbf24", 650);
+      showCallout("플라이 아웃!", "태그업 · " + baseName(tagDest) + " 송구", "#ff8b93", 750);
     } else {
       showCallout("플라이 아웃!", null, "#ff8b93", 550);
     }
