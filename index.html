@@ -4172,9 +4172,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     // waist piping
     rig.piping.position.set(0, 0.014, 0);
     rig.piping.scale.set(0.142, 0.028, 0.142 * 0.62);
-    // hip block + belt follow hip rotation (pelvis yaw = torsoYaw * 0.6 handled by caller via hipX/hipZ)
+    // hip block + belt follow hip rotation
     rig.hipMesh.position.set(hipX, hipY - 0.016, hipZ);
-    rig.hipMesh.scale.set(0.138, 0.086, 0.094);
+    rig.hipMesh.rotation.set(0, torsoYaw || 0, 0);
+    rig.hipMesh.scale.set(0.122, 0.082, 0.086);
     rig.beltGroup.position.set(hipX, hipY + 0.026, hipZ);
     rig.beltGroup.rotation.y = torsoYaw || 0;
     // shoulder points in root-local space
@@ -4282,8 +4283,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const torSw = smooth(0.07, 0.55, swProg);
     const fin = smooth(0.52, 1.0, swProg);
     const coil = smooth(0.0, 0.14, swProg) * (1 - smooth(0.14, 0.36, swProg));
-    let hipsYaw = lerp(1.24 + loadAmt * 0.08 + coil * 0.12, -0.62, hipSw);
-    let torsoYaw = lerp(1.34 + loadAmt * 0.10 + coil * 0.12 + wag * 0.35, -0.78, torSw);
+    let hipsYaw = lerp(1.18 + loadAmt * 0.08 + coil * 0.12, -0.62, hipSw);
+    let torsoYaw = lerp(1.22 + loadAmt * 0.10 + coil * 0.12 + wag * 0.35, -0.78, torSw);
     let lean = 0.13 + 0.04 * loadAmt + 0.09 * Math.sin(Math.min(1, swProg / 0.7) * Math.PI) - 0.22 * fin;
     let roll = 0;
     // athletic knee bend: sit into the legs with a wide balanced KBO stance
@@ -4358,15 +4359,15 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // ── bat path & hands (natural right-handed chest-high ready stance) ──
     const Hkeys = [
-      [0.00, [0.16 + loadAmt * -0.03, 1.24 - loadAmt * 0.02 + wag * 0.32, -0.17 - loadAmt * 0.04]],
-      [0.20, [0.19, 1.18, -0.02]],
+      [0.00, [0.22 + loadAmt * -0.02, 1.28 - loadAmt * 0.02 + wag * 0.28, -0.09 - loadAmt * 0.04]],
+      [0.20, [0.24, 1.20, -0.01]],
       [0.50, [0.47, 1.05, 0.31]],
       [0.72, [0.43, 1.30, 0.43]],
       [1.00, [-0.03, 1.47, 0.27]]
     ];
     const Dkeys = [
-      [0.00, norm3([-0.08 + sway * 0.04, 0.84, -0.52])],
-      [0.20, norm3([-0.26, 0.80, -0.44])],
+      [0.00, norm3([-0.10 + sway * 0.03, 0.88, -0.46])],
+      [0.20, norm3([-0.24, 0.82, -0.42])],
       [0.36, norm3([0.10, 0.14, -0.98])],
       [0.50, norm3([0.90, 0.10, -0.42])],
       [0.70, norm3([0.08, 0.86, 0.50])],
@@ -4390,7 +4391,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left, top (power) hand = right
     let hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
     let hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
-    let eHintL = [-0.40, -0.78, 0.35], eHintR = [0.55, -0.75, -0.45];
+    let eHintL = [0.65, -0.65, 0.35], eHintR = [0.45, -0.80, -0.45];
     if (isFlip) {
       const walkSwing = Math.sin((batterWalk(bfT) ? batterWalk(bfT).dist : 0) * (Math.PI / 0.62));
       // left hand lets go right away and swings loose at the side while walking
