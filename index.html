@@ -981,7 +981,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f.x = f.hx; f.z = f.hz; f.tx = f.hx; f.tz = f.hz; f.yaw = Math.atan2(-f.hx, -f.hz);
-      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0;
+      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0; f.seatedThrow = false;
     }
   }
   function resetPitcher() {
@@ -2145,10 +2145,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
     const turnAng = Math.abs(Math.atan2(Math.sin(destYaw - f.yaw), Math.cos(destYaw - f.yaw)));
     const chaseDist = Math.hypot(f.x - f.hx, f.z - f.hz);
-    const wasDiving = f.diveT > 0 || f.pose === "dive";
+    const wasDiving = f.diveT > 0 || f.pose === "dive" || !!play.divingStop;
     let windup = 0.44;
     let throwFactor = 1.02;
-    if (wasDiving) {
+    if (play.divingStop) {
+      // seated/kneeling off-balance infield throw: slower arc for bang-bang close plays at 1B
+      windup = 0.68; throwFactor = 0.72;
+    } else if (wasDiving) {
       windup = 0.78; throwFactor = 0.82;
     } else if (play.wallHit) {
       // carom off the wall: quick crow-hop relay from deep outfield
@@ -2733,7 +2736,40 @@ window.addEventListener("unhandledrejection", function(ev) {
           const dd = Math.hypot(fl.x - px2, fl.z - pz2);
           if (dd < pickD) { pickD = dd; pickCand = i; }
         }
-        if (pickCand >= 0) beginThrow(pickCand);
+        if (pickCand >= 0) {
+          beginThrow(pickCand);
+        } else if (!isFoulBall && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 4.5) {
+          // infield diving knock-down stop → seated throw across the diamond!
+          let diveCand = -1, diveD = 2.35;
+          for (let i = 0; i <= 3; i++) {
+            if (play.infieldDiveTried && play.infieldDiveTried[i]) continue;
+            const fl = S.fielders[i];
+            const u = clamp(((fl.x - _pbx) * dxS + (fl.z - _pbz) * dzS) / l2, 0, 1);
+            const px2 = _pbx + dxS * u, pz2 = _pbz + dzS * u;
+            const dd = Math.hypot(fl.x - px2, fl.z - pz2);
+            if (dd >= 1.05 && dd < diveD) { diveD = dd; diveCand = i; }
+          }
+          if (diveCand >= 0) {
+            if (!play.infieldDiveTried) play.infieldDiveTried = {};
+            play.infieldDiveTried[diveCand] = true;
+            const df = S.fielders[diveCand];
+            const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
+            const lunge = clamp(diveD * 0.72, 0.85, 1.75) / 0.42;
+            df.diveDur = 0.88;
+            df.diveT = 0.88;
+            df.diveYaw = dyaw;
+            df.diveVx = Math.sin(dyaw) * lunge;
+            df.diveVz = Math.cos(dyaw) * lunge;
+            spawnParticles(df.x, 0.10, df.z, "#c9a06a", 10);
+            if (Math.random() < 0.62) {
+              play.divingStop = true;
+              df.seatedThrow = true;
+              df.diveT = 0; // immediately transition to seated gather & throw!
+              showCallout("호수비!", "다이빙으로 막고 앉은 채 송구!", "#38bdf8", 850);
+              beginThrow(diveCand);
+            }
+          }
+        }
       }
     }
 
@@ -4850,6 +4886,37 @@ window.addEventListener("unhandledrejection", function(ev) {
       eHintL = [-0.72, -0.18, 0.30]; eHintR = [0.70, -0.25, -0.10];
       gloveRot = [-0.08, 0.08, 0.12];
       headPitch = -0.12; headYaw = 0.08;
+    } else if (pose === "throw_seated") {
+      // Iconic infield kneeling/seated throw after a diving knock-down stop!
+      const prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
+      const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const coil = sm(0.0, 0.52, prog) * (1 - sm(0.55, 0.95, prog));
+      const whip = sm(0.55, 1.0, prog);
+      const armAng = throwArmAngle(prog) * 0.85;
+      hipY = 0.44 - whip * 0.03;
+      hipZ = 0.04;
+      lean = 0.18 + whip * 0.24;
+      torsoYaw = coil * 0.58 - whip * 0.34;
+      hipsYaw = torsoYaw * 0.45;
+      roll = -0.14 * coil + 0.12 * whip; // three-quarter side lean
+      // kneeling/seated base on the dirt
+      footL = [-0.22, 0.085, 0.36];
+      footR = [0.16, 0.14, -0.44];
+      footPitchR = 0.95;
+      hintL = [-0.3, 0.35, 0.8]; hintR = [0.35, 0.10, 0.5];
+      const c = Math.cos(torsoYaw), s = Math.sin(torsoYaw);
+      const qT0 = _Q2.setFromEuler(new T3.Euler(lean, torsoYaw, roll, "YXZ"));
+      const sR0 = _V5.set(0.198, 0.468, 0).applyQuaternion(qT0);
+      const sL0 = _V6.set(-0.198, 0.468, 0).applyQuaternion(qT0);
+      const shR = { x: sR0.x, y: hipY + sR0.y, z: hipZ + sR0.z };
+      const shL = { x: sL0.x, y: hipY + sL0.y, z: hipZ + sL0.z };
+      const rx = c, rz = -s, fx = s, fz = c;
+      // brace glove hand low for balance, whip throwing arm from a crisp 3/4 slot
+      handL = [shL.x - rx * 0.14 + fx * 0.22, Math.max(0.24, shL.y - 0.38), shL.z - rz * 0.14 + fz * 0.22];
+      handR = [shR.x + rx * (0.18 + 0.08 * coil) + fx * Math.sin(armAng) * 0.46, shR.y + Math.cos(armAng) * 0.34, shR.z + rz * (0.18 + 0.08 * coil) + fz * Math.sin(armAng) * 0.46];
+      eHintL = [-0.7, -0.2, 0.2]; eHintR = [0.85, 0.25, -0.45];
+      gloveRot = [-0.35, 0.15, 0.1];
+      headYaw = -torsoYaw * 0.7; headPitch = -0.14;
     } else if (pose === "dive") {
       // Realistic 4-phase baseball diving catch: push-off → airborne layout → grass skid → push-up recovery
       const dp = clamp(opts.dive != null ? opts.dive : 0.4, 0, 1);
@@ -5390,32 +5457,39 @@ window.addEventListener("unhandledrejection", function(ev) {
         const tu = clamp((S.throwAnim - 0.14) / 0.56, 0, 1);
         const te = tu * tu * (3 - 2 * tu);
         yaw = sy + dyaw * te;
-        // Brief footwork shuffle/step while pivoting more than ~20°
-        if (Math.abs(dyaw) > 0.35 && tu > 0.04 && tu < 0.90) {
-          f.runPh = (f.runPh || 0) + (dt || 0.016) * 6.2;
-          runPhase = f.runPh + i * 1.3;
+        if (f.seatedThrow) {
+          pose = "throw_seated";
+        } else {
+          // Brief footwork shuffle/step while pivoting more than ~20°
+          if (Math.abs(dyaw) > 0.35 && tu > 0.04 && tu < 0.90) {
+            f.runPh = (f.runPh || 0) + (dt || 0.016) * 6.2;
+            runPhase = f.runPh + i * 1.3;
+          }
+          pose = "throw";
         }
-        pose = "throw";
       } else if (f.throwFollowT > 0) {
-        pose = "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw; armVal = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
-      } else if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
-      else {
-        const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
-        const isAirChaser = p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i;
-        if (!isAirChaser) f._waitCatch = false;
-        else if (distToTgt <= 1.25 && S.ball.y > 0.9) f._waitCatch = true;
-        else if (distToTgt > 2.15) f._waitCatch = false;
-        if (f._waitCatch) {
-          pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
-          if (moveSpd > 0.25) { f.runPh = (f.runPh || 0) + dtm * clamp(moveSpd * 1.5, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
+        pose = f.seatedThrow ? "throw_seated" : "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw; armVal = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
+      } else {
+        if (f.seatedThrow && !isHolder) f.seatedThrow = false;
+        if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
+        else {
+          const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
+          const isAirChaser = p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i;
+          if (!isAirChaser) f._waitCatch = false;
+          else if (distToTgt <= 1.25 && S.ball.y > 0.9) f._waitCatch = true;
+          else if (distToTgt > 2.15) f._waitCatch = false;
+          if (f._waitCatch) {
+            pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
+            if (moveSpd > 0.25) { f.runPh = (f.runPh || 0) + dtm * clamp(moveSpd * 1.5, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
+          }
+          else if (distToTgt > 0.18 || moveSpd > 0.35) {
+            pose = "run";
+            yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
+            stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+          }
+          else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+          else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
         }
-        else if (distToTgt > 0.18 || moveSpd > 0.35) {
-          pose = "run";
-          yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
-          stride = clamp(moveSpd / 5.5, 0.38, 1.0);
-        }
-        else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
-        else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       }
       f._px0 = f.x; f._pz0 = f.z;
       // post-catch gaze: once receive_glove ends, keep watching the runner / ball / thrower smoothly
