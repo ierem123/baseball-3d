@@ -4401,19 +4401,19 @@ window.addEventListener("unhandledrejection", function(ev) {
     const wag = (raw === 0 && !isFlip) ? (Math.sin(T * 3.9) * 0.055 + Math.sin(T * 2.1 + 0.8) * 0.032) : 0;
     const sway = (raw === 0 && !isFlip) ? (Math.sin(T * 1.85) * 0.5 + Math.sin(T * 3.7 + 0.4) * 0.5) : 0;
 
-    // ── rotational chain (이대호·김도영): square to plate (feet & legs facing right ~90°), hip-first weight shift ──
+    // ── rotational chain (이대호·김도영): square stance → clear pre-pitch coil/load as ball arrives → hip-first fire ──
     const hipSw = smooth(0.06, 0.36, swProg);
     const torSw = smooth(0.12, 0.48, swProg);
     const fin = smooth(0.58, 1.0, swProg);
     const coil = smooth(0.0, 0.14, swProg) * (1 - smooth(0.14, 0.30, swProg));
-    let hipsYaw = lerp(1.50 + loadAmt * 0.04 + coil * 0.08, -0.78, hipSw);
-    let torsoYaw = lerp(1.50 + loadAmt * 0.06 + coil * 0.12 + wag * 0.28, -1.18, torSw);
-    let lean = 0.13 + 0.04 * loadAmt + 0.07 * Math.sin(Math.min(1, swProg / 0.68) * Math.PI) - 0.17 * fin;
+    let hipsYaw = lerp(1.50 + loadAmt * 0.22 + coil * 0.08, -0.78, hipSw);
+    let torsoYaw = lerp(1.50 + loadAmt * 0.34 + coil * 0.12 + wag * 0.28, -1.18, torSw);
+    let lean = 0.13 + 0.05 * loadAmt + 0.07 * Math.sin(Math.min(1, swProg / 0.68) * Math.PI) - 0.17 * fin;
     let roll = -0.07 * smooth(0.28, 0.60, swProg) * (1 - 0.45 * fin);
-    // athletic knee bend: load back leg, forward weight transfer into a braced front leg, tall finish
+    // athletic knee bend: gather slightly onto back leg during load, then drive forward into braced front leg
     let hipX = 0.01 + 0.04 * torSw;
-    let hipZ = -0.01 + 0.12 * smooth(0.05, 0.46, swProg) + sway * 0.008;
-    let hipY = 0.83 - 0.025 * loadAmt - 0.030 * smooth(0.08, 0.44, swProg) + 0.052 * fin + sway * 0.005;
+    let hipZ = -0.01 - 0.03 * loadAmt + 0.14 * smooth(0.05, 0.46, swProg) + sway * 0.008;
+    let hipY = 0.83 - 0.030 * loadAmt - 0.030 * smooth(0.08, 0.44, swProg) + 0.052 * fin + sway * 0.005;
     // feet: BOTH feet squarely aligned facing right (~90°, home plate side) at stance; Kim Do-yeong leg kick on load
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI)) * (swProg <= 0.02 ? 1 : 0);
     const stride = smooth(0.0, 0.18, swProg);
@@ -4487,7 +4487,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // ── bat path & hands (이대호·김도영): rotate-and-align with chest FIRST, hands stay in front of sternum (no torso clip!) ──
     const Hkeys = [
-      [0.00, [0.21 + loadAmt * -0.01, 1.18 - loadAmt * 0.05 + wag * 0.22, -0.07 - loadAmt * 0.05]], // lowered compact hands
+      [0.00, [0.21 - loadAmt * 0.05, 1.18 - loadAmt * 0.05 + wag * 0.22, -0.07 - loadAmt * 0.13]], // coils back cleanly as pitch comes in
       [0.14, [0.18, 1.15, -0.14]],  // tight compact load (no wide casting back)
       [0.28, [0.24, 1.12, 0.10]],   // tucked close in front of chest as hips start rotating
       [0.40, [0.28, 1.09, 0.34]],   // torso opens & aligns barrel plane in FRONT of sternum (prevents left arm clipping!)
@@ -4497,7 +4497,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, [-0.22, 1.48, 0.02]]   // smooth behind-shoulder wrap finish
     ];
     const Dkeys = [
-      [0.00, norm3([-0.08 + sway * 0.02, 0.94 - loadAmt * 0.10, -0.32 - loadAmt * 0.14])], // upright standing barrel
+      [0.00, norm3([-0.08 - loadAmt * 0.08 + sway * 0.02, 0.94 - loadAmt * 0.20, -0.32 - loadAmt * 0.34])], // upright stance -> loaded barrel as pitch arrives
       [0.14, norm3([-0.14, 0.84, -0.52])],  // coiled barrel tipped cleanly behind head
       [0.28, norm3([0.08, 0.42, -0.90])],   // compact vertical lag entering slot
       [0.40, norm3([0.96, 0.08, -0.24])],   // flush square barrel entering long zone
