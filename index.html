@@ -4711,18 +4711,24 @@ window.addEventListener("unhandledrejection", function(ev) {
       footPitchL = Lg[2]; footPitchR = Rg[2];
       footYawL = 0.08; footYawR = -0.08;
       hintL = [-0.22, 0.15, 1.0]; hintR = [0.22, 0.15, 1.0];
-      // bent-elbow pumping arms (≈90° elbow): hands swing cheek ↔ hip, opposite to the same-side leg
-      const armHand = (side, f) => {
-        const u = (f + 1) * 0.5;                      // 0 = hand at hip (back) ↔ 1 = hand at cheek (front)
-        return [side * (0.245 - 0.080 * u), hipY + lerp(0.13, 0.40, u), hipZ + lerp(-0.20, 0.46, u)];
+      // bent-elbow pumping arms (~95° elbow): hands swing cheek ↔ hip, opposite to the same-side leg
+      const armPose = (side, u) => {
+        const phi = lerp(-0.95, 0.95, u);             // upper-arm swing: back → forward
+        const shx = side * 0.175, shy = hipY + 0.44, shz = hipZ + 0.14;
+        const ex = side * 0.215, ey = shy - 0.30 * Math.cos(phi), ez = shz + 0.30 * Math.sin(phi);
+        const fa = phi + 1.65;                        // elbow flexion ≈ 95°
+        const hx = ex - side * 0.02, hy = ey - 0.27 * Math.cos(fa), hz = ez + 0.27 * Math.sin(fa);
+        // elbow pole: perpendicular push from the shoulder–hand line toward the true elbow point
+        return {
+          hand: [hx, hy, hz],
+          hint: [ex - (shx + hx) * 0.5, ey - (shy + hy) * 0.5, ez - (shz + hz) * 0.5]
+        };
       };
-      const fL = -sinP, fR = sinP;                    // left arm forward when the right leg leads
-      handL = armHand(-1, fL);
-      handR = armHand(1, fR);
+      const fL = -sinP, fR = sinP;                   // left arm forward when the right leg leads
       const uL = (fL + 1) * 0.5, uR = (fR + 1) * 0.5;
-      // clean elbow hints: elbow below/behind the shoulder-hand line so arms never clip the torso
-      eHintL = [-0.55, -0.60 - 0.30 * (1 - uL), -0.30 - 0.55 * (1 - uL)];
-      eHintR = [0.55, -0.60 - 0.30 * (1 - uR), -0.30 - 0.55 * (1 - uR)];
+      const AL = armPose(-1, uL), AR = armPose(1, uR);
+      handL = AL.hand; handR = AR.hand;
+      eHintL = AL.hint; eHintR = AR.hint;
       headYaw = 0; headPitch = -0.10;
       gloveRot = [-0.3, 0.0, 0.2];
     } else if (pose === "throw") {
