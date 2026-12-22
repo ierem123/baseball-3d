@@ -4401,21 +4401,23 @@ window.addEventListener("unhandledrejection", function(ev) {
     const wag = (raw === 0 && !isFlip) ? (Math.sin(T * 3.9) * 0.055 + Math.sin(T * 2.1 + 0.8) * 0.032) : 0;
     const sway = (raw === 0 && !isFlip) ? (Math.sin(T * 1.85) * 0.5 + Math.sin(T * 3.7 + 0.4) * 0.5) : 0;
 
-    // ── rotational chain: hips lead, chest whips through, proud high finish ──
-    const hipSw = smooth(0.10, 0.44, swProg);
-    const torSw = smooth(0.14, 0.58, swProg);
-    const fin = smooth(0.56, 1.0, swProg);
-    const coil = smooth(0.0, 0.16, swProg) * (1 - smooth(0.16, 0.34, swProg));
-    let hipsYaw = lerp(1.18 + loadAmt * 0.08 + coil * 0.14, -0.72, hipSw);
-    let torsoYaw = lerp(1.26 + loadAmt * 0.12 + coil * 0.16 + wag * 0.35, -1.16, torSw);
-    let lean = 0.13 + 0.04 * loadAmt + 0.08 * Math.sin(Math.min(1, swProg / 0.65) * Math.PI) - 0.18 * fin;
-    let roll = -0.06 * smooth(0.28, 0.58, swProg) * (1 - 0.45 * fin);
-    // athletic knee bend: load back leg, brace front leg through contact, tall finish
+    // ── rotational chain (이대호·김도영): quick hip-first weight shift, closed front shoulder, long full follow-through ──
+    const hipSw = smooth(0.06, 0.40, swProg);
+    const torSw = smooth(0.15, 0.56, swProg);
+    const fin = smooth(0.58, 1.0, swProg);
+    const coil = smooth(0.0, 0.14, swProg) * (1 - smooth(0.14, 0.32, swProg));
+    let hipsYaw = lerp(1.16 + loadAmt * 0.10 + coil * 0.14, -0.78, hipSw);
+    let torsoYaw = lerp(1.24 + loadAmt * 0.14 + coil * 0.18 + wag * 0.32, -1.18, torSw);
+    let lean = 0.14 + 0.04 * loadAmt + 0.07 * Math.sin(Math.min(1, swProg / 0.68) * Math.PI) - 0.17 * fin;
+    let roll = -0.07 * smooth(0.28, 0.60, swProg) * (1 - 0.45 * fin);
+    // athletic knee bend: load back leg, forward weight transfer into a braced front leg, tall finish
     let hipX = 0.01 + 0.04 * torSw;
-    let hipZ = -0.01 + 0.095 * smooth(0.08, 0.48, swProg) + sway * 0.008;
-    let hipY = 0.835 - 0.025 * loadAmt - 0.028 * smooth(0.08, 0.44, swProg) + 0.048 * fin + sway * 0.005;
-    // feet: wide athletic base parallel to the plate; lead foot strides on load
-    let footL = [-0.06, 0.085, 0.33 + 0.12 * loadAmt + 0.02 * smooth(0.3, 0.5, swProg) - 0.04 * fin];
+    let hipZ = -0.01 + 0.12 * smooth(0.05, 0.46, swProg) + sway * 0.008;
+    let hipY = 0.83 - 0.025 * loadAmt - 0.030 * smooth(0.08, 0.44, swProg) + 0.052 * fin + sway * 0.005;
+    // feet: Kim Do-yeong inspired leg kick during load, then firm stride plant on swing start
+    const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI)) * (swProg <= 0.02 ? 1 : 0);
+    const stride = smooth(0.0, 0.18, swProg);
+    let footL = [-0.06, 0.085 + 0.15 * kickLift, 0.31 + 0.11 * loadAmt + 0.06 * stride - 0.03 * fin];
     let footR = [0.04, 0.085, -0.31];
     let footYawL = lerp(1.15, 0.18, torSw);
     let footYawR = hipsYaw;
@@ -4481,26 +4483,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       -0.55, 0.15, 1.0, 0.55, 0.15, 1.0,
       footYawL, footYawR, footPitchL, footPitchR, 0.082);
 
-    // ── bat path & hands: big full-power coil → lag → flush contact → wide extension → high wrap finish ──
+    // ── bat path & hands (이대호·김도영): lowered hands + upright barrel → tight in-to-out slot → long driven extension → high wrap ──
     const Hkeys = [
-      [0.00, [0.22 + loadAmt * -0.02, 1.28 - loadAmt * 0.08 + wag * 0.28, -0.09 - loadAmt * 0.06]],
-      [0.14, [0.13, 1.24, -0.22]],  // deep powerful coil back
-      [0.28, [0.24, 1.13, 0.05]],   // hands slot inside the ball
-      [0.42, [0.47, 1.09, 0.30]],   // contact point out front
-      [0.56, [0.56, 1.22, 0.56]],   // huge full two-hand extension through the ball
-      [0.72, [0.26, 1.48, 0.48]],   // soaring high wrap past lead shoulder
-      [0.86, [-0.14, 1.52, 0.14]],  // wide sweep behind shoulder
-      [1.00, [-0.24, 1.44, -0.04]]  // big proud full-cut finish
+      [0.00, [0.21 + loadAmt * -0.01, 1.18 - loadAmt * 0.05 + wag * 0.22, -0.07 - loadAmt * 0.05]], // lowered compact hands
+      [0.14, [0.18, 1.15, -0.14]],  // tight compact load (no wide casting back)
+      [0.28, [0.25, 1.10, 0.06]],   // hands stay close inside body/armpit
+      [0.40, [0.44, 1.07, 0.26]],   // quick shortest-path entry into zone
+      [0.52, [0.54, 1.13, 0.44]],   // long driven hitting zone (push forward through ball)
+      [0.64, [0.58, 1.25, 0.62]],   // full two-hand extension + wrist snap (이대호/김도영 signature)
+      [0.78, [0.24, 1.50, 0.44]],   // long soaring high follow-through
+      [1.00, [-0.22, 1.48, 0.02]]   // smooth behind-shoulder wrap finish
     ];
     const Dkeys = [
-      [0.00, norm3([-0.10 + sway * 0.03, 0.88 - loadAmt * 0.16, -0.46 - loadAmt * 0.20])],
-      [0.14, norm3([-0.20, 0.68, -0.70])],  // deeper barrel load before firing
-      [0.28, norm3([0.05, 0.28, -0.96])],   // lag behind the shoulders
-      [0.42, norm3([0.98, 0.06, -0.16])],   // flush square barrel across plate
-      [0.56, norm3([0.52, 0.42, 0.74])],    // explosive wide whip out front
-      [0.72, norm3([-0.24, 0.84, 0.48])],   // high launch arc
-      [0.86, norm3([-0.82, 0.48, -0.32])],  // wide wrap behind back
-      [1.00, norm3([-0.90, 0.34, -0.26])]   // big over-the-shoulder finish
+      [0.00, norm3([-0.08 + sway * 0.02, 0.94 - loadAmt * 0.10, -0.32 - loadAmt * 0.14])], // upright standing barrel
+      [0.14, norm3([-0.14, 0.84, -0.52])],  // coiled barrel tipped cleanly behind head
+      [0.28, norm3([0.08, 0.42, -0.90])],   // compact vertical lag entering slot
+      [0.40, norm3([0.96, 0.08, -0.24])],   // flush square barrel entering long zone
+      [0.52, norm3([0.84, 0.18, 0.50])],    // long forward-driving impact plane
+      [0.64, norm3([0.46, 0.34, 0.82])],    // explosive extended whip through the ball
+      [0.78, norm3([-0.22, 0.82, 0.50])],   // tall high release arc
+      [1.00, norm3([-0.86, 0.40, -0.28])]   // smooth over-the-shoulder wrap
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
@@ -4520,18 +4522,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left, top (power) hand = right
     let hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
     let hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
-    // dynamic elbow hints that follow the swing arc cleanly (no chest clipping or twisting)
+    // dynamic elbow hints: keep front elbow tucked close to ribs/armpit during coil & slot, then drive forward
     const EH_L = [
-      [0.00, [0.65, -0.65, 0.35]],
-      [0.36, [0.75, -0.50, 0.35]],
-      [0.58, [0.72, -0.35, 0.45]],
+      [0.00, [0.55, -0.75, 0.28]],
+      [0.28, [0.48, -0.68, 0.30]],
+      [0.48, [0.74, -0.42, 0.42]],
+      [0.64, [0.68, -0.32, 0.52]],
       [0.82, [-0.25, -0.55, 0.72]],
       [1.00, [-0.35, -0.60, 0.65]]
     ];
     const EH_R = [
-      [0.00, [0.45, -0.80, -0.45]],
-      [0.36, [0.75, -0.55, -0.15]],
-      [0.58, [0.70, -0.40, 0.25]],
+      [0.00, [0.42, -0.82, -0.42]],
+      [0.28, [0.58, -0.68, -0.24]],
+      [0.48, [0.74, -0.46, 0.08]],
+      [0.64, [0.66, -0.36, 0.34]],
       [0.82, [0.35, -0.45, 0.75]],
       [1.00, [0.25, -0.45, 0.80]]
     ];
