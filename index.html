@@ -802,7 +802,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     gaugeT: 0, gaugeDur: 0.8, gaugeGrade: null, gaugeWf: 1,
     preTimer: 0, windupT: 0, windupDur: 0.5, pitchFollow: 0,
     mitt: null,
-    pitchInfo: null, pendingContact: null, userSwung: false, swingResult: null, whiffPending: false,
+    pitchInfo: null, pendingContact: null, userSwung: false, swingResult: null, whiffPending: false, swingAim: null,
     aiPlan: null, aiExecuted: false, aiApproach: null,
     ball: makeBall(),
     play: null,
@@ -1242,7 +1242,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.play = null; S.toss = null; S.runners = [];
     S.events = [];
     S.ball = makeBall();
-    S.pitchInfo = null; S.pendingContact = null; S.userSwung = false; S.swingResult = null; S.whiffPending = false;
+    S.pitchInfo = null; S.pendingContact = null; S.userSwung = false; S.swingResult = null; S.whiffPending = false; S.swingAim = null;
     S.aiPlan = null; S.aiExecuted = false;
     S.mitt = null; S.pitchFollow = 0;
     S.guess = -1; S.aim = { x: 0, y: 0.90 };
@@ -1418,7 +1418,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     mittBegin(b, S.pitchInfo, -0.04, 0.84);
     S.pitchCount.away++;
     S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - 5.5);
-    S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0;
+    S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0; S.swingAim = null;
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (S.staminaByTeam.away / 100 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
     playSound("whoosh");
     updateHUD();
@@ -1490,7 +1490,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     mittBegin(b, S.pitchInfo, clamp(S.aim.x, -0.52, 0.52), clamp(S.aim.y, 0.34, 1.58));
     S.pitchCount.home++;
     S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? 4.8 : 6.2));
-    S.aiExecuted = false;
+    S.aiExecuted = false; S.swingAim = null;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (stam01 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
     playSound("whoosh");
@@ -1654,6 +1654,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     const contactDelay = Math.max(0, tRem - 0.012);
     S.swingToContact = contactDelay > 0.012 ? contactDelay : 0;
     S.swingRate = S.swingToContact > 0 ? (0.458 / S.swingToContact) : 2.45;
+    // remember where this pitch will be when the barrel reaches the contact keyframe, so the swing is aimed at that ball
+    S.swingAim = {
+      x: b.x + b.vx * contactDelay + 0.5 * b.ax * contactDelay * contactDelay,
+      y: b.y + b.vy * contactDelay + 0.5 * b.ay * contactDelay * contactDelay,
+      z: b.z + b.vz * contactDelay
+    };
     playSound("whoosh");
     buzz(10);
     const cr = predictCross();
@@ -1846,6 +1852,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     // late swing: snap the contact point back to where the pitch crossed the plate (not 2m behind it in the mitt)
     if (params.cx != null && b.z < PLATE_Z) { b.x = params.cx; b.y = params.cy; b.z = PLATE_Z; }
     else if (b.z < 0.1) b.z = PLATE_Z;
+    // the bat meets the ball exactly where the frozen contact frame shows it (aim was predicted at swing start)
+    if (S.swingAim) S.swingAim = { x: b.x, y: b.y, z: b.z };
     const rad = Math.PI / 180;
     const lr = params.launch * rad, sr = params.spray * rad;
     const v = params.exit;
@@ -2079,10 +2087,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       const plan = S.aiPlan;
       if (plan && !S.aiExecuted && plan.swing && !info.crossed) {
         if (!plan.contact) {
-          if (tRem <= 0.06) { S.aiExecuted = true; S.batSwing = 1; playSound("whoosh"); }
+          if (tRem <= 0.06) { S.aiExecuted = true; S.batSwing = 1; S.swingAim = { x: b.x + b.vx * 0.16, y: b.y + b.vy * 0.16, z: b.z + b.vz * 0.16 }; playSound("whoosh"); }
         } else if (plan.foul) {
           if (tRem <= 0.05) {
-            S.aiExecuted = true; S.batSwing = 1; playSound("whoosh");
+            S.aiExecuted = true; S.batSwing = 1; S.swingAim = { x: b.x, y: b.y, z: b.z }; playSound("whoosh");
             const p = makeBattedBall({ q: plan.q, type: "ai", inZone: false, guessHit: false, tErr: 0, px: S.pitchInfo.px, py: S.pitchInfo.py, forceFoul: true });
             p.foulContact = true;
             startBattedBall(p);
@@ -2090,7 +2098,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           }
         } else {
           if (tRem <= 0.045) {
-            S.aiExecuted = true; S.batSwing = 1;
+            S.aiExecuted = true; S.batSwing = 1; S.swingAim = { x: b.x, y: b.y, z: b.z };
             const p = makeBattedBall({ q: plan.q, type: "ai", inZone: true, guessHit: false, tErr: 0, px: S.pitchInfo.px, py: S.pitchInfo.py, forceFoul: false });
             startBattedBall(p);
             return;
@@ -5249,6 +5257,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     const swProg = raw <= 0 ? 0 : (raw < 0.5
       ? 2.0 * raw * raw
       : 1 - Math.pow(-2 * raw + 2, 2) / 2);
+    // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
+    const AIM_SWEET0 = [0.727, 0.983, 0.258]; // neutral-swing sweet spot at swProg 0.42 (rig-root local)
+    let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0;
+    if (!isFlip && S.swingAim) {
+      aimW = smooth(0.24, 0.40, swProg) * (1 - smooth(0.44, 0.64, swProg));
+      if (aimW > 0) {
+        const TX = clamp(S.swingAim.x - BATTER_BOX.x, 0.40, 1.06);
+        const TY = clamp(S.swingAim.y, 0.46, 1.36);
+        const TZ = clamp((S.swingAim.z != null ? S.swingAim.z : PLATE_Z + 0.48) - BATTER_BOX.z, -0.02, 1.00);
+        aimDx = TX - AIM_SWEET0[0]; aimDy = TY - AIM_SWEET0[1]; aimDz = TZ - AIM_SWEET0[2];
+      }
+    }
     // load (stride + coil) builds while the pitcher winds up & delivers
     let loadTarget = 0;
     if (!isFlip && raw === 0) {
@@ -5292,6 +5312,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     let hipX = 0.01 + 0.02 * torSw;
     let hipZ = -0.01 - 0.02 * loadAmt + 0.15 * smooth(0.08, 0.48, swProg) + sway * 0.008;
     let hipY = 0.85 - 0.02 * loadAmt - 0.03 * smooth(0.10, 0.44, swProg) + 0.04 * fin + sway * 0.005;
+    // body answers the pitch height as the swing nears contact: crouch & bend into low pitches, stand taller for high ones
+    if (aimW > 0) {
+      const lowK = smooth(0, 0.42, -aimDy) * aimW;
+      const highK = smooth(0, 0.26, aimDy) * aimW;
+      hipY += -0.10 * lowK + 0.05 * highK;
+      lean += 0.10 * lowK - 0.05 * highK;
+    }
     // feet: BOTH feet parallel facing right; REAL Kim Do-yeong swing3 high leg kick → WIDE athletic stride landing!
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
     const stride = smooth(0.0, 0.22, swProg);
@@ -5391,6 +5418,38 @@ window.addEventListener("unhandledrejection", function(ev) {
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
+    if (aimW > 0) {
+      // sweet spot carried by the neutral arc here, then steered onto the pitch target
+      const s0 = [hc[0] + bd[0] * 0.49, hc[1] + bd[1] * 0.49, hc[2] + bd[2] * 0.49];
+      const T = [AIM_SWEET0[0] + aimDx, AIM_SWEET0[1] + aimDy, AIM_SWEET0[2] + aimDz];
+      // bat tilts partway to the pitch height/forward; hands carry the rest
+      const bdT0 = norm3([bd[0], bd[1] + aimDy * 0.80, bd[2] + aimDz * 0.45]);
+      const goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
+      const dG = [goal[0] - hc[0], goal[1] - hc[1], goal[2] - hc[2]];
+      const gLen = Math.hypot(dG[0], dG[1], dG[2]) || 1e-6;
+      const gDir = [dG[0] / gLen, dG[1] / gLen, dG[2] / gLen];
+      // both hands ride the grip (left 0.015 behind the grip centre, right 0.09 ahead along the barrel); keep each inside 0.57m arm reach
+      const oL = [-gDir[0] * 0.015, -gDir[1] * 0.015, -gDir[2] * 0.015];
+      const oR = [gDir[0] * 0.09, gDir[1] * 0.09, gDir[2] * 0.09];
+      const a2 = dG[0] * dG[0] + dG[1] * dG[1] + dG[2] * dG[2];
+      const REACH2 = 0.545 * 0.545;
+      let uMax = 1;
+      for (let si = 0; si < 2; si++) {
+        const sh = si === 0 ? rig.shL : rig.shR, o = si === 0 ? oL : oR;
+        const bx0 = hc[0] + o[0] - sh.x, by0 = hc[1] + o[1] - sh.y, bz0 = hc[2] + o[2] - sh.z;
+        const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - REACH2;
+        if (c2 > 0 || a2 < 1e-8) { if (c2 > 0) uMax = 0; continue; }
+        const b2 = 2 * (bx0 * dG[0] + by0 * dG[1] + bz0 * dG[2]);
+        const r2 = b2 * b2 - 4 * a2 * c2;
+        if (r2 <= 0) { uMax = 0; continue; }
+        const uRoot = (-b2 + Math.sqrt(r2)) / (2 * a2);
+        if (uRoot < uMax) uMax = Math.max(0, uRoot);
+      }
+      const u = Math.max(0, Math.min(1, uMax));
+      hc = [hc[0] + dG[0] * u * aimW, hc[1] + dG[1] * u * aimW, hc[2] + dG[2] * u * aimW];
+      // aim the bat line from the hands through the weighted sweet-spot target → the barrel meets the ball at contact
+      bd = norm3([s0[0] + aimDx * aimW - hc[0], s0[1] + aimDy * aimW - hc[1], s0[2] + aimDz * aimW - hc[2]]);
+    }
     if (isFlip) {
       // right hand whips the bat cleanly up from the full wrap finish and flicks it skyward
       const up = smooth(0.0, FLIP_RELEASE, ft);
@@ -6282,24 +6341,24 @@ window.addEventListener("unhandledrejection", function(ev) {
       // ── batting broadcast lens: closer & centered on the strike zone, pulls back on contact to show the full swing ──
       cat = "mode";
       const breathe = Math.sin(S.t * 1.1) * 0.012;
-      camGoal.px = -0.16; camGoal.py = 1.48 + breathe; camGoal.pz = -2.65;
-      camGoal.tx = -0.05; camGoal.ty = 0.94; camGoal.tz = 5.0;
-      camGoal.fov = 58;
+      camGoal.px = -0.12; camGoal.py = 1.40 + breathe; camGoal.pz = -2.50;
+      camGoal.tx = 0.0; camGoal.ty = 0.72; camGoal.tz = 5.0;
+      camGoal.fov = 57;
       if (inPlay && p.t < 0.22) {
         // brief crisp glimpse of contact & follow-through before tracking the ball
         const ft = clamp(p.t / 0.22, 0, 1);
         const e = ft * ft * (3 - 2 * ft);
-        camGoal.pz = -2.65 - e * 0.70;
-        camGoal.py = 1.48 + e * 0.22;
-        camGoal.tx = -0.05 + clamp(b.x * 0.04, -0.8, 0.8) * e;
-        camGoal.ty = 0.94 + clamp((b.y - 1.0) * 0.14, -0.1, 0.6) * e;
-        camGoal.fov = 58 + e * 9;
+        camGoal.pz = -2.50 - e * 0.70;
+        camGoal.py = 1.40 + e * 0.22;
+        camGoal.tx = 0.0 + clamp(b.x * 0.04, -0.8, 0.8) * e;
+        camGoal.ty = 0.72 + clamp((b.y - 1.0) * 0.14, -0.1, 0.6) * e;
+        camGoal.fov = 57 + e * 9;
       } else if (S.phase === "pitch" && S.pitchInfo) {
         const pr = clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1);
-        camGoal.py += pr * 0.03; camGoal.ty -= pr * 0.05; camGoal.fov = 58 - pr * 4.0; camGoal.pz += pr * 0.12;
+        camGoal.py += pr * 0.03; camGoal.ty -= pr * 0.05; camGoal.fov = 57 - pr * 4.0; camGoal.pz += pr * 0.12;
       } else if (S.phase === "windup") {
         const w = clamp((S.pitchAnim || 0) / PITCH_RELEASE_A, 0, 1);
-        camGoal.fov = 58 - w * 1.0;
+        camGoal.fov = 57 - w * 1.0;
       }
     } else {
       // ── pitching mode: centre-field broadcast telephoto behind the pitcher ──
