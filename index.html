@@ -616,6 +616,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   const BASE_POS = [null, { x: 19.4, z: 19.4 }, { x: 0, z: 38.8 }, { x: -19.4, z: 19.4 }];
   const SPRINT_2B = 10.8;   // 2루 도전 구간(1B→2B) 전력질주 속도 — 일반 타자 주루 9.3 m/s 대비 약 +16%
   const SLIDE_2B_ZONE = 3.8; // 2루 베이스까지 이 거리 안으로 들어오면 피트퍼스트 슬라이딩 진입
+  const TAG_SLIDE_DUR = 0.42; // 슬라이딩 태그(수비수 글러브를 낮게 찍어 내리는 동작) 지속 시간(초)
   const HOME_POS = { x: 0, z: 0.08 };
   const BATTER_BOX = { x: -0.74, z: 0.26 };
   const MAX_INNINGS = 3;
@@ -2226,7 +2227,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           else if (r.cur >= r.dest) { r.state = "hold"; r.slideHoldT = null; r.slideRiseT = 0; }
           else {
             // 중간 베이스를 통과해 계속 뛰는 주자는 슬라이딩 상태를 끊고 다음 베이스용으로 새로 시작한다
-            r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideT = 0; r.slideHoldT = null; r.slideRiseT = 0;
+            r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideDust2 = false; r.slideT = 0; r.slideHoldT = null; r.slideRiseT = 0;
           }
         } else { r.x += dx / d * step; r.z += dz / d * step; }
       }
@@ -2763,6 +2764,29 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (safeRunner && (tb >= 2 || safeRunner.isBatter)) {
       showCallout("세이프!", baseName(tb) + " 세이프", "#4ade80", 560);
       playSound("safe");
+    }
+    // 슬라이딩 태그 연출(시각 전용 — 아웃/세이프 판정·기록은 위에서 그대로 끝났다):
+    //   2·3루·홈으로 슬라이딩 들어온 주자가 아웃 또는 세이프 접전이면, 송구를 받은 수비수/포수가
+    //   글러브를 낮게 주자 쪽으로 찍어 내리는 짧은 태그 동작(TAG_SLIDE_DUR)을 이어 간다.
+    //   아웃이 슬라이딩 초반(아직 베이스 3m 밖)에 나는 경우가 많아, 주자가 베이스에 닿을 쪼음까지
+    //   delay를 두어 글러브가 내려찍는 순간과 주자 도착을 맞춘다.
+    {
+      let tagRunner = null;
+      if (outRunner && outRunner.slideOn && outRunner.slideWp === tb) tagRunner = outRunner;
+      else if (safeRunner && safeRunner.slideOn && safeRunner.slideWp === tb) tagRunner = safeRunner;
+      if (tagRunner) {
+        const sT0 = tagRunner.slideT || 0;
+        const seg = tagRunner.slideWp === 4 ? 3.8 : 3.8;
+        const delay = tagRunner.state === "out" ? clamp((1 - sT0) * (seg / 10.3) - 0.10, 0, 0.30) : 0;
+        if (rf) {
+          rf.tagDelay = delay; rf.tagT = 0; rf.tagDur = TAG_SLIDE_DUR; rf.tagProg = 0;
+          rf.tagYaw = Math.atan2(tagRunner.x - rf.x, tagRunner.z - rf.z);
+          rf.receiveT = Math.max(rf.receiveT, delay + TAG_SLIDE_DUR + 0.02);
+        } else if (tb === 4 && RIGS.catcher) {
+          // 홈: 포수가 태그한다 (syncCatcherAndUmp의 홈 수신 자세에서 이어짐) — 3루 쪽에서 들어오는 주자를 향해 몸을 돌린다
+          RIGS.catcher._tag = { delay: delay, dur: TAG_SLIDE_DUR, t: 0, yaw: slideYawFor(4) + Math.PI };
+        }
+      }
     }
     snapLeadRunners();
     play.stage = "after"; play.stageT = 0;
@@ -3486,13 +3510,34 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (particles.length > 900) particles.splice(0, particles.length - 900);
   }
+  // ── 슬라이딩 흙먼지: 흙 위에 낮게 깔려 퍼지다가 사라지는 먼지 퍼프 ──
+  //   기존 spawnParticles(vy 2~8m/s·grav 0.5)는 슬라이딩 때 최고 6.5m까지 공중으로 튀어 올라
+  //   슬라이딩과 어울리지 않았다. 위로는 0.25~1.0m/s만, 수평은 진행 방향 + 좌우로 퍼지고 drag로 멈추며,
+  //   바닥(0.03m)에 깔려 0.4~0.5초 동안 옅어지며 사라진다. 시각 전용 결정적 난수(slideDustRng)를 써서
+  //   게임플레이의 Math.random 흐름을 건드리지 않는다.
+  const slideDustRng = mulberry32(9137);
+  function spawnSlideDust(x, z, dirX, dirZ, count) {
+    for (let i = 0; i < count; i++) {
+      const a = slideDustRng() * TAU, sp = 0.5 + slideDustRng() * 1.5;
+      const along = 0.35 + slideDustRng() * 0.95;
+      particles.push({
+        x: x + (slideDustRng() - 0.5) * 0.6, y: 0.04 + slideDustRng() * 0.10, z: z + (slideDustRng() - 0.5) * 0.6,
+        vx: Math.cos(a) * sp + dirX * along, vz: Math.sin(a) * sp + dirZ * along,
+        vy: 0.25 + slideDustRng() * 0.75,
+        life: 1, decay: 1.9 + slideDustRng() * 0.6, grav: 0.22, drag: 2.4, floor: 0.03,
+        color: "#d9b382", size: 0.09, dust: true
+      });
+    }
+    if (particles.length > 900) particles.splice(0, particles.length - 900);
+  }
   function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.vy += GRAV * (p.grav || 0.5) * dt;
-      if (p.y < 0.05) p.y = 0.05;
-      p.life -= dt * 1.05;
+      if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vz *= k; }
+      if (p.y < (p.floor || 0.05)) p.y = p.floor || 0.05;
+      p.life -= dt * (p.decay || 1.05);
       if (p.life <= 0) particles.splice(i, 1);
     }
   }
@@ -5288,6 +5333,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       gx = clamp(opts.aim.x, -0.52, 0.52); gy = clamp(opts.aim.y, 0.34, 1.58);
     }
     gx = clamp(gx, -0.66, 0.66); gy = clamp(gy, 0.24, 1.70);
+    // ── 파울/파울팁 반응: 타구가 방망이를 맞고 튄 순간 미트가 살짝 튕기고 고개·상체가 타구(뒤/위) 쪽으로 젖혀진다 ──
+    //   opts.foulT: 타구 순간으로부터 경과(초), opts.foulSide: 타구 방향 좌우(-1..1). 0.07초에 최대로 젖혀져 0.46초에 복귀
+    let foulK = 0, foulSide = 0;
+    if (opts.foulT != null && opts.foulT >= 0 && opts.foulT < 0.46) {
+      foulK = Math.min(smooth(0, 0.07, opts.foulT), 1 - smooth(0.10, 0.46, opts.foulT));
+      foulSide = opts.foulSide || 0;
+      gy += 0.15 * foulK; gx += 0.05 * foulSide * foulK;   // 미트가 위로 살짝 튀어 오르고 타구 쪽으로 조금 따라간다
+    }
     // body shifts & rises/drops with the target: the hips lead less and both feet shuffle toward the glove
     // (compact squat side-step instead of a wide lunge that stretches the trailing leg)
     const sh = clamp(gx * 0.34, -0.20, 0.20);
@@ -5296,6 +5349,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const loP = clamp((0.70 - gy) / 0.4, 0, 1);
     let cHipY = 0.50 + hiP * 0.30 - loP * 0.05 - Math.min(0.045, Math.abs(sh) * 0.20);
     let cLean = 0.58 - hiP * 0.36 + loP * 0.06 - recoil * 0.04;
+    cHipY += 0.05 * foulK; cLean -= 0.12 * foulK;   // 파울 반응: 상체가 살짝 일어서며 뒤로 젖혀진다
     // strikeout return toss: rise a little and take the ball out of the mitt with the right hand for an underhand flip
     let tossArm = null;
     if (opts.toss != null) {
@@ -5318,7 +5372,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     poseTorso(rig, sh, cHipY, cHipZ, cYaw, cLean, cRoll, sh * 0.4);
     const headY = cHipY + 0.55 - hiP * 0.05 + Math.sin(T * 1.6) * 0.005;
     const headZ = cHipZ + 0.185 + hiP * 0.03;
-    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2), -0.10 + hiP * 0.26, 0);
+    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2) + foulSide * 0.24 * foulK, -0.10 + hiP * 0.26 - 0.40 * foulK, 0);
     // deep squat: feet shuffle with the hips and the knee on the glove side drops toward the target
     const fw = 0.33, fz = 0.24;
     const kDrop = Math.min(0.14, Math.abs(step) * 1.1);
@@ -5333,13 +5387,58 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (tossArm) {
       poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, tossArm[0], tossArm[1], tossArm[2], 0.9, 0.15, -0.2);
     } else {
-      poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, sh + 0.25, cHipY + 0.06, 0.02, 0.9, -0.2, -0.6);
+      poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, sh + 0.25, cHipY + 0.06 + 0.10 * foulK, 0.02, 0.9, -0.2, -0.6);
     }
     if (rig.glove) placeGlove(rig, gx, gy - 0.01, gz + 0.03, -0.25 + clamp(gx * 0.35, -0.25, 0.25), 0.25 - (gy - 0.85) * 0.45, -0.15 + gx * 0.4);
     rig.handLocalL = [gx, gy, gz]; rig.handLocalR = tossArm || [sh + 0.25, cHipY + 0.06, 0.02];
   }
 
   // ── FIELDER / RUNNER: idle, ready, ready_field, wait_catch, run, throw, dive ──
+  // 달리기(전력질주 포함) 자세 파라미터 — run 포즈와 슬라이딩 진입 블렌드가 같은 계산을 공유한다.
+  // (손·발·힙 목표를 모두 담은 평범한 객체로 돌려준다. 블렌드용으로 슬라이딩 시작 순간의 스냅샷을 떠 둔다)
+  function evalRunPose(ph, strideAmp, sprintK) {
+    const sinP = Math.sin(ph);
+    const bounce = 0.5 - 0.5 * Math.cos(2 * ph);
+    const hipY = lerp(0.92, 0.895, strideAmp) + bounce * (0.014 + 0.028 * strideAmp);
+    const hipZ = 0.02 * strideAmp;
+    const lean = lerp(0.10, 0.34, strideAmp) + 0.13 * sprintK;
+    const torsoYaw = -sinP * (0.10 + 0.14 * strideAmp);
+    const hipsYaw = sinP * (0.06 + 0.10 * strideAmp);
+    const roll = (0.012 + 0.016 * strideAmp) * Math.cos(ph + 0.4);
+    const legTarget = (theta) => {
+      const s = Math.sin(theta), c = Math.cos(theta);
+      const lift = Math.max(0, c);
+      const back = Math.max(0, -s);
+      const z = (0.18 + 0.16 * strideAmp) * s * (1 + 0.14 * sprintK);
+      const y = 0.085 + lift * ((0.06 + 0.06 * strideAmp) + (0.08 + 0.16 * strideAmp) * back);
+      const pitch = lift * ((0.14 + 0.16 * strideAmp) + (0.18 + 0.32 * strideAmp) * back);
+      return [y, z, pitch];
+    };
+    const Lg = legTarget(ph), Rg = legTarget(ph + Math.PI);
+    const armSwing = 0.40 + 0.55 * strideAmp + 0.10 * sprintK;
+    const armPose = (side, u) => {
+      const phi = lerp(-armSwing, armSwing, u);
+      const shx = side * 0.175, shy = hipY + 0.44, shz = hipZ + 0.14;
+      const ex = side * 0.215, ey = shy - 0.30 * Math.cos(phi), ez = shz + 0.30 * Math.sin(phi);
+      const fa = phi + (0.95 + 0.70 * strideAmp);
+      const hx = ex - side * 0.02, hy = ey - 0.27 * Math.cos(fa), hz = ez + 0.27 * Math.sin(fa);
+      return {
+        hand: [hx, hy, hz],
+        hint: [ex - (shx + hx) * 0.5, ey - (shy + hy) * 0.5, ez - (shz + hz) * 0.5]
+      };
+    };
+    const fL = -sinP, fR = sinP;                   // left arm forward when the right leg leads
+    const uL = (fL + 1) * 0.5, uR = (fR + 1) * 0.5;
+    const AL = armPose(-1, uL), AR = armPose(1, uR);
+    return {
+      hipY: hipY, hipZ: hipZ, lean: lean, torsoYaw: torsoYaw, hipsYaw: hipsYaw, roll: roll,
+      footL: [-0.095, Lg[0], Lg[1]], footR: [0.095, Rg[0], Rg[1]],
+      footPitchL: Lg[2], footPitchR: Rg[2], footYawL: 0.08, footYawR: -0.08,
+      hintL: [-0.22, 0.15, 1.0], hintR: [0.22, 0.15, 1.0],
+      handL: AL.hand, handR: AR.hand, eHintL: AL.hint, eHintR: AR.hint,
+      headYaw: 0, headPitch: -0.10, gloveRot: [-0.3, 0.0, 0.2]
+    };
+  }
   function poseFielder(rig, pose, opts) {
     opts = opts || {};
     const T = (opts.now || 0) * 0.001;
@@ -5391,48 +5490,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       const ph = (opts.runPhase != null ? opts.runPhase : (T * 12.5 + seed));
       const strideAmp = opts.stride != null ? clamp(opts.stride, 0.35, 1.0) : 1.0;
       const sprintK = opts.sprint ? clamp(opts.sprint, 0, 1) : 0;   // 2루 도전 전력질주: 몸을 더 앞으로 기울이고 보폭·팔스윙을 키운다
-      const sinP = Math.sin(ph);
-      const bounce = 0.5 - 0.5 * Math.cos(2 * ph);
-      hipY = lerp(0.92, 0.895, strideAmp) + bounce * (0.014 + 0.028 * strideAmp);
-      hipZ = 0.02 * strideAmp;
-      lean = lerp(0.10, 0.34, strideAmp) + 0.13 * sprintK;
-      torsoYaw = -sinP * (0.10 + 0.14 * strideAmp);
-      hipsYaw = sinP * (0.06 + 0.10 * strideAmp);
-      roll = (0.012 + 0.016 * strideAmp) * Math.cos(ph + 0.4);
-      const legTarget = (theta) => {
-        const s = Math.sin(theta), c = Math.cos(theta);
-        const lift = Math.max(0, c);
-        const back = Math.max(0, -s);
-        const z = (0.18 + 0.16 * strideAmp) * s * (1 + 0.14 * sprintK);
-        const y = 0.085 + lift * ((0.06 + 0.06 * strideAmp) + (0.08 + 0.16 * strideAmp) * back);
-        const pitch = lift * ((0.14 + 0.16 * strideAmp) + (0.18 + 0.32 * strideAmp) * back);
-        return [y, z, pitch];
-      };
-      const Lg = legTarget(ph), Rg = legTarget(ph + Math.PI);
-      footL = [-0.095, Lg[0], Lg[1]];
-      footR = [0.095, Rg[0], Rg[1]];
-      footPitchL = Lg[2]; footPitchR = Rg[2];
-      footYawL = 0.08; footYawR = -0.08;
-      hintL = [-0.22, 0.15, 1.0]; hintR = [0.22, 0.15, 1.0];
-      const armSwing = 0.40 + 0.55 * strideAmp + 0.10 * sprintK;
-      const armPose = (side, u) => {
-        const phi = lerp(-armSwing, armSwing, u);
-        const shx = side * 0.175, shy = hipY + 0.44, shz = hipZ + 0.14;
-        const ex = side * 0.215, ey = shy - 0.30 * Math.cos(phi), ez = shz + 0.30 * Math.sin(phi);
-        const fa = phi + (0.95 + 0.70 * strideAmp);
-        const hx = ex - side * 0.02, hy = ey - 0.27 * Math.cos(fa), hz = ez + 0.27 * Math.sin(fa);
-        return {
-          hand: [hx, hy, hz],
-          hint: [ex - (shx + hx) * 0.5, ey - (shy + hy) * 0.5, ez - (shz + hz) * 0.5]
-        };
-      };
-      const fL = -sinP, fR = sinP;                   // left arm forward when the right leg leads
-      const uL = (fL + 1) * 0.5, uR = (fR + 1) * 0.5;
-      const AL = armPose(-1, uL), AR = armPose(1, uR);
-      handL = AL.hand; handR = AR.hand;
-      eHintL = AL.hint; eHintR = AR.hint;
-      headYaw = 0; headPitch = -0.10;
-      gloveRot = [-0.3, 0.0, 0.2];
+      const R = evalRunPose(ph, strideAmp, sprintK);
+      hipY = R.hipY; hipZ = R.hipZ; lean = R.lean; torsoYaw = R.torsoYaw; hipsYaw = R.hipsYaw; roll = R.roll;
+      footL = R.footL; footR = R.footR; footPitchL = R.footPitchL; footPitchR = R.footPitchR;
+      footYawL = R.footYawL; footYawR = R.footYawR; hintL = R.hintL; hintR = R.hintR;
+      handL = R.handL; handR = R.handR; eHintL = R.eHintL; eHintR = R.eHintR;
+      headYaw = R.headYaw; headPitch = R.headPitch; gloveRot = R.gloveRot;
     } else if (pose === "throw") {
       // Outfield (default): overhand crow-hop throw matched to KBO outfield laser-throw frames (ref-vid4 18.1–18.9s).
       // Infield (opts.infield): compact low quick-step — front foot only lifts ~4cm and steps ~0.25m, torso coil
@@ -5518,6 +5581,29 @@ window.addEventListener("unhandledrejection", function(ev) {
       eHintL = [-0.72, -0.18, 0.30]; eHintR = [0.70, -0.25, -0.10];
       gloveRot = [-0.08, 0.08, 0.12];
       headPitch = -0.12; headYaw = 0.08;
+    } else if (pose === "tag_slide") {
+      // 슬라이딩 태그: 송구를 받은 수비수(receive_glove)가 글러브를 낮게 주자 쪽으로 찍어 내렸다 돌아온다 (0.42s)
+      //   0.00 receive_glove와 같은 자세 → 0.22 글러브 급강하·힙 0.90→0.62·상체 0.14→0.66 숙임 →
+      //   0.42 낮게 밀어 breathing(handL y 0.48·z 0.78, 힙 0.57, lean 0.80) → 0.62 잠시 유지 → 1.00 receive_glove 복귀
+      const sp = clamp(opts.tag != null ? opts.tag : 0, 0, 1);
+      hipY = kf(sp, [[0.00, 0.90], [0.22, 0.64], [0.42, 0.57], [0.62, 0.57], [1.00, 0.90]]);
+      hipZ = kf(sp, [[0.00, 0.04], [0.30, 0.07], [0.62, 0.07], [1.00, 0.04]]);
+      lean = kf(sp, [[0.00, 0.14], [0.22, 0.66], [0.42, 0.80], [0.62, 0.76], [1.00, 0.14]]);
+      torsoYaw = kf(sp, [[0.00, -0.18], [0.24, -0.34], [0.62, -0.36], [1.00, -0.18]]);
+      hipsYaw = kf(sp, [[0.00, -0.08], [0.24, -0.16], [0.62, -0.17], [1.00, -0.08]]);
+      roll = kf(sp, [[0.00, 0.0], [0.30, -0.05], [0.62, -0.05], [1.00, 0.0]]);
+      footL = kf(sp, [[0.00, [-0.16, 0.085, 0.22]], [0.28, [-0.17, 0.085, 0.31]], [0.62, [-0.17, 0.085, 0.31]], [1.00, [-0.16, 0.085, 0.22]]]);
+      footR = kf(sp, [[0.00, [0.16, 0.085, -0.12]], [0.28, [0.17, 0.085, -0.20]], [0.62, [0.17, 0.085, -0.20]], [1.00, [0.16, 0.085, -0.12]]]);
+      hintL = kf(sp, [[0.00, [-0.45, 0.1, 1.0]], [0.25, [-0.38, 0.28, 1.0]], [0.62, [-0.38, 0.28, 1.0]], [1.00, [-0.45, 0.1, 1.0]]]);
+      hintR = kf(sp, [[0.00, [0.45, 0.1, 1.0]], [0.25, [0.42, 0.22, 1.0]], [0.62, [0.42, 0.22, 1.0]], [1.00, [0.45, 0.1, 1.0]]]);
+      handL = kf(sp, [[0.00, [-0.18, 1.44, 0.48]], [0.22, [-0.15, 0.56, 0.76]], [0.42, [-0.14, 0.48, 0.78]], [0.62, [-0.14, 0.47, 0.77]], [1.00, [-0.18, 1.44, 0.48]]]);
+      handR = kf(sp, [[0.00, [0.18, 1.30, 0.32]], [0.26, [0.24, 0.96, 0.30]], [0.62, [0.24, 0.94, 0.30]], [1.00, [0.18, 1.30, 0.32]]]);
+      eHintL = kf(sp, [[0.00, [-0.72, -0.18, 0.30]], [0.26, [-0.58, 0.04, 0.34]], [0.62, [-0.58, 0.04, 0.34]], [1.00, [-0.72, -0.18, 0.30]]]);
+      eHintR = kf(sp, [[0.00, [0.70, -0.25, -0.10]], [0.26, [0.76, -0.18, -0.14]], [1.00, [0.70, -0.25, -0.10]]]);
+      gloveRot = kf(sp, [[0.00, [-0.08, 0.08, 0.12]], [0.26, [-0.92, 0.14, 0.02]], [0.62, [-0.95, 0.14, 0.0]], [1.00, [-0.08, 0.08, 0.12]]]);
+      headPitch = kf(sp, [[0.00, -0.12], [0.24, 0.30], [0.42, 0.44], [0.62, 0.40], [1.00, -0.12]]);
+      headYaw = kf(sp, [[0.00, 0.08], [0.26, -0.04], [1.00, 0.08]]);
+      footPitchL = 0; footPitchR = 0; footYawL = 0.12; footYawR = -0.12;
     } else if (pose === "throw_seated") {
       // Iconic infield seated/kneeling throw after a diving knock-down stop (right-handed).
       // sp: 0.00 = end of grass skid → 0.15 gather on knee/hip → 0.45 coil/load → 0.78 arm over the top
@@ -5689,6 +5775,25 @@ window.addEventListener("unhandledrejection", function(ev) {
         footYawL = lerp(footYawL, 0.12, e); footYawR = lerp(footYawR, -0.12, e);
         headPitch = lerp(headPitch, -0.04, e);
       }
+      // 전력질주(run) → 슬라이딩 진입 블렌드: sp 0.00~0.30 구간에서 직전 달리기 자세(opts.slideRun)에서
+      // 이 슬라이딩 자세로 cross-fade한다. (이전엔 진입 첫 프레임에 손 0.89m·전완 149°·트레일 다리 1.8rad가
+      // 한 번에 튀었다.) opts.slideEntry 0=달리기 자세, 1=순수 슬라이딩 자세.
+      if (opts.slideRun && opts.slideEntry != null && opts.slideEntry < 1) {
+        const eIn = smooth(0, 1, clamp(opts.slideEntry, 0, 1));
+        const w = 1 - eIn;
+        const R = opts.slideRun;
+        hipY = lerp(hipY, R.hipY, w); hipZ = lerp(hipZ, R.hipZ, w); lean = lerp(lean, R.lean, w);
+        torsoYaw = lerp(torsoYaw, R.torsoYaw, w); hipsYaw = lerp(hipsYaw, R.hipsYaw, w); roll = lerp(roll, R.roll, w);
+        for (let k = 0; k < 3; k++) {
+          footL[k] = lerp(footL[k], R.footL[k], w); footR[k] = lerp(footR[k], R.footR[k], w);
+          handL[k] = lerp(handL[k], R.handL[k], w); handR[k] = lerp(handR[k], R.handR[k], w);
+          hintL[k] = lerp(hintL[k], R.hintL[k], w); hintR[k] = lerp(hintR[k], R.hintR[k], w);
+          eHintL[k] = lerp(eHintL[k], R.eHintL[k], w); eHintR[k] = lerp(eHintR[k], R.eHintR[k], w);
+        }
+        footPitchL = lerp(footPitchL, R.footPitchL, w); footPitchR = lerp(footPitchR, R.footPitchR, w);
+        footYawL = lerp(footYawL, R.footYawL, w); footYawR = lerp(footYawR, R.footYawR, w);
+        headYaw = lerp(headYaw, R.headYaw, w); headPitch = lerp(headPitch, R.headPitch, w);
+      }
     }
 
     hipsYaw = clamp(hipsYaw, torsoYaw - 0.20, torsoYaw + 0.20);
@@ -5760,6 +5865,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     // smaller, softer glow sprites — contact sparkles were rendering as huge 30px bokeh blobs at the near batting camera
     ENG.pSmall = mkPoints(900, 0.030, 0.85);
     ENG.pBig = mkPoints(600, 0.30, 0.78);
+    // 슬라이딩 흙먼지 전용 퍼프: pSmall(0.030)은 너무 작아 먼지가 보이지 않고 pBig(0.30)은 너무 크다
+    ENG.pDust = mkPoints(240, 0.27, 0.62);
 
     // contact spark streaks: additive line segments racing along the batted-ball vector
     const SKMAX = 64;
@@ -6176,7 +6283,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       f._px = f.x; f._pz = f.z;
       let pose = (S.phase === "play") ? "idle" : "ready";
       let yaw = Math.atan2(-f.x, -f.z);
-      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null;
+      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null;
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
         (p.throwTarget === 200 && i === 2) ||
@@ -6185,6 +6292,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         (p.throwTarget === 3 && i === 3)
       );
       if (f.receiveT > 0) f.receiveT = Math.max(0, f.receiveT - (dt || 0.016));
+      if (f.tagDelay > 0) f.tagDelay = Math.max(0, f.tagDelay - dtm);
       if (f.diveT > 0) {
         pose = "dive"; yaw = f.diveYaw; diveT = 1 - f.diveT / (f.diveDur || 0.62);
         if (p && p.kind === "hit" && p.divingStop && p.stage === "windup" && p.holder === i) {
@@ -6237,6 +6345,15 @@ window.addEventListener("unhandledrejection", function(ev) {
           if (p.catchHold) { holdBlend = clamp(1 - S.throwAnim / 0.18, 0, 1); holdPose = "wait_catch"; }
           else if (p.recvThrow) { holdBlend = clamp(1 - S.throwAnim / 0.24, 0, 1); holdPose = "receive_glove"; }
         }
+      }
+      else if (f.tagDur > 0 && f.tagDelay <= 0 && (f.tagT || 0) < f.tagDur && p && (p.stage === "after" || p.stage === "hold")) {
+        // 슬라이딩 태그: 송구를 받은(receive_glove) 수비수가 글러브를 낮게 주자 쪽으로 찍고 돌아온다 (시각 전용 — 판정 불변)
+        f.tagT = Math.min(f.tagDur, (f.tagT || 0) + dtm);
+        tagProg = f.tagT / f.tagDur;
+        pose = "tag_slide";
+        const ry = f.receiveYaw != null ? f.receiveYaw : yaw;
+        const dyT = Math.atan2(Math.sin(f.tagYaw - ry), Math.cos(f.tagYaw - ry));
+        yaw = ry + dyT * Math.min(1, tagProg * 2.2);
       }
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isRecvThrow && (Math.hypot(f.tx - f.x, f.tz - f.z) <= 0.35 || Math.hypot(S.ball.x - f.x, S.ball.z - f.z) <= 1.6)) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
@@ -6293,6 +6410,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const dyawS = Math.atan2(Math.sin(yaw - f.drawYaw), Math.cos(yaw - f.drawYaw));
         const turnSpd = (pose === "dive") ? 18
           : (pose === "receive_glove") ? 10.0
+          : (pose === "tag_slide") ? 10.0
           : (pose === "throw_seated") ? 10.0
           : (pose === "throw") ? 6.5
           : (pose === "run") ? 8.0
@@ -6306,7 +6424,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         f.runPh = (f.runPh || 0) + dtm * freq;
         runPhase = f.runPh + i * 1.3;
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" && infieldThrow) ? gazeOff : null });
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" && infieldThrow) ? gazeOff : null, tag: tagProg });
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -6392,15 +6510,33 @@ window.addEventListener("unhandledrejection", function(ev) {
         const fx = fromF ? fromF.x : S.ball.x;
         const fz = fromF ? fromF.z : S.ball.z;
         const yaw = Math.atan2(fx - cx, fz - cz);
+        // 홈 슬라이딩 태그(시각 전용): 송구 도착 후 주자가 들어올 때 포수가 글러브를 낮게 주자 쪽으로 찍고 돌아온다
+        let ctag = null, cyaw = yaw;
+        const htg = RIGS.catcher._tag;
+        if (htg) {
+          if (htg.delay > 0) htg.delay = Math.max(0, htg.delay - (dt || 0.016));
+          else {
+            htg.t += dt || 0.016;
+            if (htg.t >= htg.dur) RIGS.catcher._tag = null;
+            else {
+              ctag = htg.t / htg.dur;
+              const dTy = Math.atan2(Math.sin(htg.yaw - yaw), Math.cos(htg.yaw - yaw));
+              cyaw = yaw + dTy * Math.min(1, ctag * 2.2);
+            }
+          }
+        }
         RIGS.catcher.root.position.set(cx, 0, cz);
-        RIGS.catcher.root.rotation.set(0, yaw, 0);
-        poseFielder(RIGS.catcher, "receive_glove", { now: now, dt: dt });
+        RIGS.catcher.root.rotation.set(0, cyaw, 0);
+        if (ctag != null) poseFielder(RIGS.catcher, "tag_slide", { now: now, dt: dt, tag: ctag });
+        else poseFielder(RIGS.catcher, "receive_glove", { now: now, dt: dt });
       } else {
         RIGS.catcher.root.position.set(0, 0, CATCHER_Z);
         RIGS.catcher.root.rotation.set(0, 0, 0);
         const aimTgt = (S.mode === "pitch" && (S.phase === "aim" || S.phase === "gauge" || S.phase === "windup")) ? S.aim : null;
         const tossP = (S.mode === "pitch" && S.toss) ? clamp(S.toss.t / S.toss.wind, 0, 1.15) : null;
-        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP });
+        // 투구 모드 파울/파울팁 반응: 타구 순간부터 0.46초 동안 포수 미트·고개·상체가 짧게 반응한다 (시각 전용)
+        const foulOn = (S.mode === "pitch" && pl && pl.kind === "hit" && pl.foulContact && pl.t < 0.46);
+        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
         if (RIGS.catcher.handLocalL) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalL[0], RIGS.catcher.handLocalL[1], RIGS.catcher.handLocalL[2], _V7); RIGS.catcher._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
         if (RIGS.catcher.handLocalR) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalR[0], RIGS.catcher.handLocalR[1], RIGS.catcher.handLocalR[2], _V7); RIGS.catcher._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       }
@@ -6470,7 +6606,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const team = TEAMS[r.team];
       const ent = team.lineup[(r.isBatter ? S.orderIdx[r.team] : (r.orig * 3)) % 9];
       if (rig.teamKey !== team.key + ":" + ent.num + ":" + ent.name) dressRig(rig, team, ent.num, ent.name);
-      let pose = "idle", yaw = Math.PI, runPhase = null, slideVal = null, slideRise = 0, sprintVal = 0;
+      let pose = "idle", yaw = Math.PI, runPhase = null, slideVal = null, slideRise = 0, sprintVal = 0, slideEntry = 1, slideRun = null;
+      let drawX = r.x, drawZ = r.z;
       if (r.state === "run") {
         pose = "run";
         const wp = r.cur + 1; const tgt = wp === 4 ? HOME_POS : BASE_POS[wp];
@@ -6484,18 +6621,31 @@ window.addEventListener("unhandledrejection", function(ev) {
         runPhase = r.runPh + i * 1.7;
         if (slideHere) {
           const dBase = Math.hypot(tgt.x - r.x, tgt.z - r.z);
-          if (r.slideOn && (r.slideWp !== wp || dBase > SLIDE_2B_ZONE)) { r.slideOn = false; r.slideDust = false; r.slideT = 0; }
-          if (!r.slideOn && dBase <= SLIDE_2B_ZONE) { r.slideOn = true; r.slideWp = wp; }
+          if (r.slideOn && (r.slideWp !== wp || dBase > SLIDE_2B_ZONE)) { r.slideOn = false; r.slideDust = false; r.slideDust2 = false; r.slideT = 0; }
+          if (!r.slideOn && dBase <= SLIDE_2B_ZONE) {
+            r.slideOn = true; r.slideWp = wp;
+            // 진입 블렌드용: 슬라이딩으로 바꾸기 직전 달리기 자세(그 프레임의 스트라이드 위상 그대로)
+            r.slideRun = evalRunPose(r.runPh + i * 1.7, 1.0, to2B ? 1 : 0);
+          }
           if (r.slideOn) {
             r.slideT = clamp((SLIDE_2B_ZONE - dBase) / SLIDE_2B_ZONE, 0, 1);
             if (!r.slideDust) {
               r.slideDust = true;
-              spawnParticles(r.x, 0.12, r.z, "#c9a06a", 12);   // 슬라이딩 시작 순간 흙먼지 1회
+              // 슬라이딩 시작 흙먼지: 흙 위에 낮게 깔렸다가 퍼지며 사라진다 (이전엔 위로 2~8m/s 튀어 공중에 떴다)
+              const dl = Math.hypot(tgt.x - r.x, tgt.z - r.z) || 1;
+              spawnSlideDust(r.x, r.z, (tgt.x - r.x) / dl, (tgt.z - r.z) / dl, 14);
+            }
+            if (!r.slideDust2 && dBase <= 1.15) {
+              r.slideDust2 = true;
+              // 베이스에 닿는 순간 한 번 더: 베이스 주변 흙 위로 낮게 퍼지는 먼지
+              const dl2 = Math.hypot(tgt.x - r.x, tgt.z - r.z) || 1;
+              spawnSlideDust(tgt.x - (tgt.x - r.x) / dl2 * 0.15, tgt.z - (tgt.z - r.z) / dl2 * 0.15, (tgt.x - r.x) / dl2, (tgt.z - r.z) / dl2, 8);
             }
             pose = "slide"; slideVal = r.slideT; runPhase = null;
+            slideEntry = clamp(r.slideT / 0.42, 0, 1); slideRun = r.slideRun || null;
           } else if (to2B) sprintVal = 1;
         } else if (r.slideOn && r.slideWp !== wp) {
-          r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideT = 0;
+          r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideDust2 = false; r.slideT = 0;
         }
       } else if (r.state === "retreat") {
         pose = "run"; const bp = BASE_POS[r.cur]; yaw = Math.atan2(bp.x - r.x, bp.z - r.z);
@@ -6516,7 +6666,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           r.slideRiseT = (r.slideRiseT || 0) + (dt || 0.016);
           const w = clamp(r.slideRiseT / 0.25, 0, 1);
           if (w >= 1) {
-            r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideT = 0; r.slideHoldT = null; r.slideRiseT = 0;
+            r.slideOn = false; r.slideWp = null; r.slideDust = false; r.slideDust2 = false; r.slideT = 0; r.slideHoldT = null; r.slideRiseT = 0;
             pose = "idle"; yaw = Math.PI;
           } else {
             pose = "slide"; slideVal = 1.0; slideRise = w; runPhase = null;
@@ -6545,18 +6695,25 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
       } else if (r.state === "out") {
         if (r.slideOn && r.slideWp != null && r.outAt === r.slideWp) {
-          // 2·3루·홈 태그 아웃: 슬라이딩 자세 그대로 태그 당하는 모습 유지
-          pose = "slide"; slideVal = 1.0;
+          // 2·3루·홈 태그 아웃: 송구가 먼저 도착해 슬라이딩 초반(예: 베이스 3.7m 밖)에 아웃이 나도 슬라이딩을 멈추지 않고
+          // 베이스까지 미끄러져 들어가 태그를 당하는 모습으로 이어 간다 (시각 전용 — r.x/r.z·판정은 그대로).
+          // 이전엔 아웃 순간 slideVal이 1.0으로 튀어 달리던 자세에서 곧바로 터치 자세로 끊겼다.
+          if (r.outSlideT == null) { r.outSlideT = r.slideT || 0; r.outFrom = { x: r.x, z: r.z }; }
+          r.outSlideT = Math.min(1, r.outSlideT + (dt || 0.016) * 2.7);
+          pose = "slide"; slideVal = r.outSlideT;
           yaw = slideYawFor(r.outAt);
+          const bx = r.outAt === 4 ? HOME_POS : BASE_POS[r.outAt];
+          const pu = clamp((r.outSlideT - (r.slideT || 0)) / Math.max(0.05, 1 - (r.slideT || 0)), 0, 1);
+          drawX = lerp(r.outFrom.x, bx.x, pu); drawZ = lerp(r.outFrom.z, bx.z, pu);
         } else {
           yaw = r.outAt != null ? Math.atan2(-r.x, -r.z) : Math.PI; pose = "idle";
         }
       }
-      rig.root.position.set(r.x, 0, r.z);
+      rig.root.position.set(drawX, 0, drawZ);
       rig.root.rotation.set(0, yaw, 0);
       rig.root.scale.setScalar(1);
       rig.root.visible = true;
-      poseFielder(rig, pose, { now: now, seed: i * 2.3, runPhase: runPhase, dt: dt, showGlove: false, carryLoose: true, slide: slideVal, rise: slideRise, sprint: sprintVal });
+      poseFielder(rig, pose, { now: now, seed: i * 2.3, runPhase: runPhase, dt: dt, showGlove: false, carryLoose: true, slide: slideVal, rise: slideRise, sprint: sprintVal, slideEntry: slideEntry, slideRun: slideRun });
       hideGlove(rig);
       if (rig.glove) rig.glove.visible = false;
       if (r.state === "run" || r.state === "lead" || r.state === "retreat") {
@@ -6681,11 +6838,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gs = ENG.pSmall.geometry, gb = ENG.pBig.geometry;
     const ps = gs.attributes.position.array, pc = gs.attributes.color.array;
     const pb = gb.attributes.position.array, pbc = gb.attributes.color.array;
-    let ns = 0, nb = 0;
+    const pdG = ENG.pDust ? ENG.pDust.geometry : null;
+    const pd = pdG ? pdG.attributes.position.array : null, pdc = pdG ? pdG.attributes.color.array : null;
+    let ns = 0, nb = 0, nd = 0;
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       const col = _colCache[p.color] || (_colCache[p.color] = new T3.Color(p.color));
-      if ((p.size || 0.12) >= 0.1) {
+      if (p.dust && pd) {
+        if (nd >= 240) continue;
+        pd[nd * 3] = p.x; pd[nd * 3 + 1] = p.y; pd[nd * 3 + 2] = p.z;
+        pdc[nd * 3] = col.r * p.life; pdc[nd * 3 + 1] = col.g * p.life; pdc[nd * 3 + 2] = col.b * p.life;
+        nd++;
+      } else if ((p.size || 0.12) >= 0.1) {
         if (nb >= 600) continue;
         pb[nb * 3] = p.x; pb[nb * 3 + 1] = p.y; pb[nb * 3 + 2] = p.z;
         pbc[nb * 3] = col.r * p.life; pbc[nb * 3 + 1] = col.g * p.life; pbc[nb * 3 + 2] = col.b * p.life;
@@ -6700,6 +6864,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     gs.setDrawRange(0, ns); gs.attributes.position.needsUpdate = true; gs.attributes.color.needsUpdate = true;
     gb.setDrawRange(0, nb); gb.attributes.position.needsUpdate = true; gb.attributes.color.needsUpdate = true;
     ENG.pSmall.visible = ns > 0; ENG.pBig.visible = nb > 0;
+    if (pdG) {
+      pdG.setDrawRange(0, nd); pdG.attributes.position.needsUpdate = true; pdG.attributes.color.needsUpdate = true;
+      ENG.pDust.visible = nd > 0;
+    }
   }
 
   function syncOverlays(now, dt) {
