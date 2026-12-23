@@ -2963,6 +2963,21 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { x: gs.standX + gs.tx * d, z: gs.standZ + gs.tz * d };
   }
 
+  // ── 외야 플라이 포구(catchHold) → 가슴 gather → 크로우홉 송구 타임라인 ──
+  // 윈드업 0.42초(도착 시각·판정 불변) 안에서 진입 구간을 '포구 프레임 이후 경과 시간(초)' 기준으로 잡는다(e = 경과 − 포구프레임).
+  //   e = 0(포구 프레임): wait_catch 자세 그대로(holdBlend 1 → 포구 순간 포즈 팝 없음, dt 무관)
+  //   0~0.08초: 글러브가 공을 품고 가슴 gather로 내려온다(약 5프레임, 프레임당 0.15m — 기존 0.19m)
+  //   0.08~0.115초: 가슴 앞에서 글러브→오른손 전환(두 손이 0.08m 간격 — 공-손 접착, 공 이동 ~0.08m)
+  //   0.115~끝: throw 포즈 0.14→1.00 (knee load → stride → overhand release → follow-through)
+  //   루트 전진(hop)·몸 회전도 같은 재타이밍 진행도(pp)를 따라 움직인다(진입 중 발 미끄러짐 없음).
+  const CATCH_DROP_TIME = 0.08, CATCH_XFER_A = 0.08, CATCH_XFER_B = 0.115, CATCH_POSE_HOLD = 0.14;
+  function catchRetimeProg(prog, T, el0) {
+    const e = Math.max(0, clamp(prog, 0, 1) * T - (el0 || 0));
+    const T2 = Math.max(0.1, T - (el0 || 0));
+    if (e <= CATCH_XFER_B) return CATCH_POSE_HOLD * (e / CATCH_XFER_B);
+    return CATCH_POSE_HOLD + (1 - CATCH_POSE_HOLD) * clamp((e - CATCH_XFER_B) / Math.max(0.05, T2 - CATCH_XFER_B), 0, 1);
+  }
+
   function beginThrow(idx) {
     const play = S.play, f = getDefender(idx);
     f.groundScoopThrow = false;   // 새 송구 시작 — 땅볼 scoop 시퀀스는 아래에서만 켠다
@@ -3079,8 +3094,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     // quick low-stride throw for infielders (and the pitcher) when not recovering from a dive
     play.quickThrow = (idx <= 3 || idx === 7) && !play.divingStop && !wasDiving;
 
-    // ── 인필드 땅볼 포구: scoop → gather → 발놀림 → 송구 연속 동작 설정 (fromGroundPick) ──
-    const fromGroundPick = play.stage === "ground" && !play.foul && !play.wallHit && !play.divingStop && !wasDiving && (idx <= 3 || idx === 7);
+    // ── 땅볼/라이너 포구: scoop → gather → 발놀림 → 송구 연속 동작 설정 (fromGroundPick) ──
+    //  내야(0..3,7)뿐 아니라 외야수(4..6)가 떨어지는 라이너·안타성 타구를 주워 송구할 때도 같은 scoop→crow-hop 흐름을 쓴다.
+    //  (기존 외야 포구는 서 있는 채로 공이 땅에서 가슴으로 0.13초 만에 날아오고 첫 프레임에 run→throw로 튀었다.)
+    const fromGroundPick = play.stage === "ground" && !play.foul && !play.wallHit && !play.divingStop && !wasDiving;
     if (fromGroundPick) {
       const bx0 = play.pickupStart.x, bz0 = play.pickupStart.z;
       const ddx = bx0 - f.x, ddz = bz0 - f.z;
@@ -3120,8 +3137,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         const flight = Math.max(0.12, (Math.max(0.2, distB - tlFast.preShift * shiftK) - 1.45) / (31.5 * throwFactor));
         slack = Math.min(slack, etaR - (windup + flight));
       }
-      if (slack >= GS_SLOW_MARGIN) {
+      if (slack >= GS_SLOW_MARGIN && (idx <= 3 || idx === 7)) {
         // 여유 있음 → 한 템포 더: 기존 윈드업 + 0.30초(실밥 확인 + 리셋 셔플 + 크로우홉). 그래도 최소 0.40초 먼저 도착해 아웃
+        // (외야수 원거리 송구는 윈드업·도착 시각을 기존 그대로 유지하기 위해 여유 송구 확장을 적용하지 않는다 — fast 타임라인만 사용)
         play.relaxedThrow = true;
         play.groundScoop.tl = GS_TL.slow;
         windup = windup + GS_SLOW_EXTRA;
@@ -3243,13 +3261,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gy = glw1 ? glw1.y : 1.02;
     const gz = glw1 ? glw1.z : f.z - rZ * 0.24 + fZ * 0.30;
     // glove→hand hand-over windows (prog is the fraction of the windup):
-    //   catchHold (routine fly tag-up): the ball rides in the glove down to the chest 0→0.12, then hands over 0.12→0.19
+    //   catchHold (routine fly tag-up): the ball rides in the glove while it drops to the chest (catch elapsed 0→0.08s), then hands over 0.08→0.115s
     //   recvThrow (cutoff / relay reception): rides in the glove down to the chest gather 0→0.16, hands over 0.16→0.24
     //   gloveHeld (dive-catch tag-up / other caught balls): quick settle 0→0.04, hands over 0.04→0.18
     //   quickThrow grounder: ball rises into the chest-gather glove 0→0.10, handed over at the gather 0.10→0.22
     //   outfield crow-hop: 0→0.26 and 0.26→0.46 (unchanged)
     let tA, tB;
-    if (play.catchHold) { tA = 0.12; tB = 0.19; }
+    if (play.catchHold) { const _e0 = play._catchEl0 || 0; tA = (_e0 + CATCH_XFER_A) / play.windupDur; tB = (_e0 + CATCH_XFER_B) / play.windupDur; }
     else if (play.recvThrow) { tA = 0.16; tB = 0.24; }
     else if (play.gloveHeld) { tA = 0.04; tB = 0.18; }
     else if (play.quickThrow && !play.diveStop) { tA = 0.10; tB = 0.22; }
@@ -3285,6 +3303,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const tp = throwDestPos(play);
     const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
     const prog = clamp(1 - play.throwTimer / play.windupDur, 0, 1);
+    // 외야 fly 포구(catchHold): 포구 프레임의 경과 시간을 기록(이후 블렌드·전환 시각의 기준점 — dt와 무관하게 포구 프레임 자세가 wait_catch와 일치)
+    if (play.catchHold && play._catchEl0 == null) play._catchEl0 = Math.max(0, play.windupDur - play.throwTimer);
     if (play.divingStop) {
       const sy0 = f.catchYaw != null ? f.catchYaw : destYaw;
       const dy0 = Math.atan2(Math.sin(destYaw - sy0), Math.cos(destYaw - sy0));
@@ -3301,7 +3321,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (gpos) { f.x = gpos.x; f.z = gpos.z; clampToStadium(f); }
     }
     const tlScoop = gsScoopOwn ? (gsScoopOwn.tl || GS_TL.fast) : null;
-    const turnEase = prog * prog * (3 - 2 * prog);
+    // 외야 fly 포구(catchHold)는 자세와 같이 루트 전진(hop)·몸 회전도 재타이밍 진행도를 따라간다
+    // (포구 직후 gather 동안에는 발이 미끄러지지 않고, stride에 맞춰 앞으로 나간다)
+    const hopProg = (play.catchHold && !play.throwFromInfield) ? catchRetimeProg(prog, play.windupDur, play._catchEl0) : prog;
+    const turnEase = hopProg * hopProg * (3 - 2 * hopProg);
     const startYaw = f.catchYaw != null ? f.catchYaw : destYaw;
     const dYaw = Math.atan2(Math.sin(destYaw - startYaw), Math.cos(destYaw - startYaw));
     // 땅볼 scoop은 포구(attach) 동안 공을 바라보다가 plant/stride에서 골반이 먼저 열리며 목표로 돌고,
@@ -3312,8 +3335,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     f.yaw = tYaw;
     const fX = Math.sin(tYaw), fZ = Math.cos(tYaw);
     // natural crow-hop forward momentum while gathering & throwing
-    if (dt && !play.throwFromInfield && prog > 0.10 && prog < 0.85) {
-      const hopSpd = Math.sin(prog * Math.PI) * 2.1;
+    if (dt && !play.throwFromInfield && hopProg > 0.10 && hopProg < 0.85) {
+      const hopSpd = Math.sin(hopProg * Math.PI) * 2.1;
       const nx = f.x + fX * hopSpd * dt, nz = f.z + fZ * hopSpd * dt;
       const clamped = { x: nx, z: nz };
       clampToStadium(clamped);
@@ -6851,7 +6874,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       //   0.66–1.00 overhand whip — high 3/4 release out front, glove arm tucks to the ribs
       //   1.00–1.35 follow-through — torso pitches over the front leg, arm sweeps down across the body, back leg kicks up, then settles
       const INF = !!opts.infield;   // quick low-stride infield throw (ground outs, DP feeds, relays, tag-ups)
-      const prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
+      let prog = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
+      // 외야 fly 포구(catchHold): 포구 후 0.115초까지는 가슴 gather 자세에 머무르며 글러브를 내리고,
+      // 남은 시간에 cock→stride→release를 진행한다 (전체 윈드업 시간 0.42초는 그대로).
+      if (opts.catchRetime) prog = catchRetimeProg(prog, opts.windupDur || 0.42, opts.catchEl0 || 0);
       hipY = INF ? kf(prog, [[0.00, 0.89], [0.14, 0.86], [0.36, 0.875], [0.60, 0.87], [0.86, 0.85], [1.00, 0.84], [1.10, 0.82], [1.22, 0.84], [1.35, 0.87]]) : kf(prog, [[0.00, 0.90], [0.14, 0.86], [0.34, 0.90], [0.52, 0.92], [0.72, 0.93], [1.00, 0.88], [1.15, 0.84], [1.35, 0.85]]);
       hipZ = INF ? kf(prog, [[0.00, 0.02], [0.14, 0.01], [0.36, 0.04], [0.60, 0.07], [1.00, 0.10], [1.10, 0.12], [1.35, 0.02]]) : kf(prog, [[0.00, 0.02], [0.14, 0.00], [0.34, -0.05], [0.52, 0.02], [0.72, 0.06], [1.00, 0.12], [1.15, 0.14], [1.35, 0.10]]);
       lean = INF ? kf(prog, [[0.00, 0.18], [0.14, 0.20], [0.36, 0.16], [0.60, 0.20], [0.86, 0.26], [1.00, 0.30], [1.10, 0.36], [1.22, 0.32], [1.35, 0.24]]) : kf(prog, [[0.00, 0.10], [0.14, 0.16], [0.34, 0.00], [0.52, 0.08], [0.72, 0.18], [1.00, 0.36], [1.15, 0.56], [1.35, 0.44]]);
@@ -7140,6 +7166,23 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
 
+    // 팔로스루 종료 후 다음 자세로의 cross-fade (opts.fadeFrom = 직전 팔로스루 로컬 포즈 스냅샷, opts.fadeW 0→1)
+    if (opts.fadeFrom && opts.fadeW < 1) {
+      const w = 1 - smooth(0, 1, clamp(opts.fadeW, 0, 1));
+      const P = opts.fadeFrom;
+      hipY = lerp(hipY, P.hipY, w); hipZ = lerp(hipZ, P.hipZ, w); lean = lerp(lean, P.lean, w);
+      torsoYaw = lerp(torsoYaw, P.torsoYaw, w); hipsYaw = lerp(hipsYaw, P.hipsYaw, w); roll = lerp(roll, P.roll, w);
+      for (let k = 0; k < 3; k++) {
+        footL[k] = lerp(footL[k], P.footL[k], w); footR[k] = lerp(footR[k], P.footR[k], w);
+        handL[k] = lerp(handL[k], P.handL[k], w); handR[k] = lerp(handR[k], P.handR[k], w);
+        hintL[k] = lerp(hintL[k], P.hintL[k], w); hintR[k] = lerp(hintR[k], P.hintR[k], w);
+        eHintL[k] = lerp(eHintL[k], P.eHintL[k], w); eHintR[k] = lerp(eHintR[k], P.eHintR[k], w);
+        gloveRot[k] = lerp(gloveRot[k], P.gloveRot[k], w);
+      }
+      footPitchL = lerp(footPitchL, P.footPitchL, w); footPitchR = lerp(footPitchR, P.footPitchR, w);
+      footYawL = lerp(footYawL, P.footYawL, w); footYawR = lerp(footYawR, P.footYawR, w);
+      headYaw = lerp(headYaw, P.headYaw, w); headPitch = lerp(headPitch, P.headPitch, w);
+    }
     hipsYaw = clamp(hipsYaw, torsoYaw - hipSepLim, torsoYaw + hipSepLim);
     // 로컬 포즈 스냅샷(다음 프레임 ground_throw 진입 블렌드용) — run/ready_field → scoop 스냅 방지
     rig._localPose = { hipY: hipY, hipZ: hipZ, lean: lean, torsoYaw: torsoYaw, hipsYaw: hipsYaw, roll: roll,
@@ -7675,6 +7718,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       let yaw = Math.atan2(-f.x, -f.z);
       let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
       let groundThrow = false, scoopEntry = 0;   // 땅볼 scoop→송구 연속 포즈(ground_throw) + 진입 블렌드 가중치
+      let catchRetime = false, ftFollow = false, fadeFrom = null, fadeW = 1;   // fly 포구 재타이밍·팔로스루 후 블렌드아웃
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
         (p.throwTarget === 200 && i === (p.cutoffIdx != null ? p.cutoffIdx : 2)) ||
@@ -7741,9 +7785,15 @@ window.addEventListener("unhandledrejection", function(ev) {
           // where the head has to look (relative to the body draw heading) to stay on the throw target while the body pivots
           gazeOff = Math.atan2(Math.sin(destYaw - f.drawYaw), Math.cos(destYaw - f.drawYaw));
           // hold → throw blend (linear so the glove comes down at an even pace over the first windup frames):
-          //   catchHold: routine fly tag-up from the glove-up wait_catch hold (glove 1.80 → chest over prog 0–0.18)
+          //   catchHold: routine fly tag-up from the glove-up wait_catch hold — 포구 프레임 이후 경과 시간 기준:
+          //     포구 프레임은 wait_catch와 정확히 일치(holdBlend 1)하고, 이후 0.08초 동안 글러브가 가슴 gather로 내려온다
           //   recvThrow: relay / cutoff reception from receive_glove (glove 1.44 → chest gather over prog 0–0.24)
-          if (p.catchHold) { holdBlend = clamp(1 - S.throwAnim / 0.18, 0, 1); holdPose = "wait_catch"; }
+          if (p.catchHold) {
+            const elC = (p.windupDur - p.throwTimer) - (p._catchEl0 || 0);
+            holdBlend = 1 - clamp(elC / CATCH_DROP_TIME, 0, 1);
+            holdPose = "wait_catch";
+            catchRetime = true;
+          }
           else if (p.recvThrow) { holdBlend = clamp(1 - S.throwAnim / 0.24, 0, 1); holdPose = "receive_glove"; }
         }
       }
@@ -7759,6 +7809,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isRecvThrow && (Math.hypot(f.tx - f.x, f.tz - f.z) <= 0.35 || Math.hypot(S.ball.x - f.x, S.ball.z - f.z) <= 1.6)) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (f.throwFollowT > 0) {
+        ftFollow = true;
         const gsFollow = !!f.groundScoopThrow && !f.seatedThrow && p && p.kind === "hit" && !!p.groundScoop && p.groundScoop.owner === i;
         pose = f.seatedThrow ? "throw_seated" : (gsFollow ? "ground_throw" : "throw"); yaw = f.throwYaw != null ? f.throwYaw : yaw;
         const ftArm = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
@@ -7850,7 +7901,17 @@ window.addEventListener("unhandledrejection", function(ev) {
         const dxb = p.pickupStart.x - f.x, dzb = p.pickupStart.z - f.z;
         scoopBall = { x: dxb * cs - dzb * sn, y: p.pickupStart.y, z: dxb * sn + dzb * cs };
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" || pose === "ground_throw") && infieldThrow ? gazeOff : runGaze, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20 });
+      // 팔로스루(throw 1.00→1.35)가 끝나는 순간 다음 자세(ready_field/run/idle)로 1프레임에 튀던 것을
+      // 직전 팔로스루 포즈 스냅샷에서 0.30초 cross-fade로 이어 준다 (시각 전용 — 판정·루프 불변)
+      if (!ftFollow && f._ftSnap) {
+        if (f._ftT == null) f._ftT = 0;
+        f._ftT += dtm;
+        const kfT = clamp(f._ftT / 0.30, 0, 1);
+        fadeFrom = f._ftSnap; fadeW = kfT * kfT * (3 - 2 * kfT);
+        if (kfT >= 1) { f._ftSnap = null; f._ftT = null; }
+      }
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW });
+      if (ftFollow) f._ftSnap = rig._localPose;
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
