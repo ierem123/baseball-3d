@@ -2935,8 +2935,38 @@ window.addEventListener("unhandledrejection", function(ev) {
     return target;
   }
 
+  // ── 내야 땅볼 줍기(scoop) → 트랜스퍼(gather) → 발놀림(plant/stride) → 송구 연속 동작 ──
+  // 유진님: "주워서 송구까지가 부자연스러워" / "잡고 스텝 밟고 던져야지" / "시간 넉넉할때는 송구 천천히 하는것도 멋있던데" /
+  //         "공 주름 보고 던지기" — 내야수(idx 0..3, 7)가 굴러오는 공을 주울 때만 적용한다(기존 원 포즈/릴레이/태그업/컷오프 불변).
+  //  · 급할 때(fast): 0.44초 기존 윈드업 그대로 — 빠른 scoop → 트랜스퍼 → plant 스텝 → stride 스텝 → 릴리스 (ETA·아웃 판정 보존)
+  //  · 여유 클 때(slow): 주자 ETA − 기존 송구 ETA ≥ 0.70초면 윈드업 +0.30초(총 0.74초) — 한 템포 더 여유로운 scoop → gather hold +
+  //    공 실밥 보는 짧은 시선(약 0.16초) → 리셋 셔플 → plant → stride(크로우홉) → 힘 뺀 릴리스. 그래도 주자보다 최소 0.40초 먼저 도착.
+  // 타임라인(prog: 윈드업 0→1, 팔로스루 1→1.35). 좌표는 오른손잡이 내야수의 로컬 좌표(+z=목표 방향, +x=오른쪽, y=위).
+  const GS_TL = {
+    fast: { relaxed: false, attach: 0.20, carryEnd: 0.26, xferA: 0.32, xferB: 0.42, turnA: 0.28, turnB: 0.86, entryEnd: 0.17,
+            total: 0.82, preShift: 0.68, rootKeys: [[0.00, 0], [0.42, 0], [0.58, 0.12], [0.80, 0.54], [1.00, 0.68], [1.30, 0.82]] },
+    slow: { relaxed: true, attach: 0.17, carryEnd: 0.25, xferA: 0.30, xferB: 0.40, turnA: 0.52, turnB: 0.90, entryEnd: 0.16,
+            total: 0.80, preShift: 0.66, rootKeys: [[0.00, 0], [0.40, 0], [0.52, 0.04], [0.64, 0.16], [0.86, 0.54], [1.00, 0.66], [1.30, 0.80]] }
+  };
+  const GS_SLOW_MARGIN = 0.70;   // 이 이상 여유가 있으면 여유 있는(천천히/실밥 확인) 송구
+  const GS_SLOW_EXTRA = 0.30;    // 여유 송구에서 늘리는 윈드업 시간(초) — 남는 여유는 최소 0.40초 확보
+  // 땅볼 줍기~송구 동안 수비수의 실제 위치(f.x/f.z): 접근(공 앞 0.44m까지) → stand → [fast: plant+stride / slow: 리셋 셔플+plant+stride] → drive → 팔로스루 스텝
+  function groundScoopPos(play, prog) {
+    const gs = play && play.groundScoop;
+    if (!gs) return null;
+    const tl = gs.tl || GS_TL.fast;
+    if (prog <= tl.attach) {
+      const u = smooth(0, tl.attach, prog);
+      return { x: lerp(gs.fromX, gs.standX, u), z: lerp(gs.fromZ, gs.standZ, u) };
+    }
+    const d = kf(prog, tl.rootKeys) * gs.shiftK;
+    return { x: gs.standX + gs.tx * d, z: gs.standZ + gs.tz * d };
+  }
+
   function beginThrow(idx) {
     const play = S.play, f = getDefender(idx);
+    f.groundScoopThrow = false;   // 새 송구 시작 — 땅볼 scoop 시퀀스는 아래에서만 켠다
+    play.groundScoop = null; play.relaxedThrow = false;   // 이전 포구/중계 정보 초기화 (이번 송구가 땅볼 포구일 때만 다시 설정)
     const _diveWas = f.diveT > 0;
     if (_diveWas && !play.divingStop) f.diveT = 0;   // 공을 잡았으면 남은 다이빙 자세를 끊고 바로 일어서 송구
     const pDepth = Math.hypot(S.ball.x, S.ball.z);
@@ -3048,8 +3078,59 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // quick low-stride throw for infielders (and the pitcher) when not recovering from a dive
     play.quickThrow = (idx <= 3 || idx === 7) && !play.divingStop && !wasDiving;
+
+    // ── 인필드 땅볼 포구: scoop → gather → 발놀림 → 송구 연속 동작 설정 (fromGroundPick) ──
+    const fromGroundPick = play.stage === "ground" && !play.foul && !play.wallHit && !play.divingStop && !wasDiving && (idx <= 3 || idx === 7);
+    if (fromGroundPick) {
+      const bx0 = play.pickupStart.x, bz0 = play.pickupStart.z;
+      const ddx = bx0 - f.x, ddz = bz0 - f.z;
+      const d0 = Math.hypot(ddx, ddz) || 1e-3;
+      const dirX = ddx / d0, dirZ = ddz / d0;
+      const stand = Math.min(0.44, d0);               // 공 바로 앞 0.44m까지 파고들어 글러브를 뻗는다
+      const sx = bx0 - dirX * stand, sz = bz0 - dirZ * stand;
+      const tpG = throwDestPos(play);
+      const tdx = tpG.x - sx, tdz = tpG.z - sz, td = Math.hypot(tdx, tdz) || 1e-3;
+      const tlFast = GS_TL.fast;
+      // 대상 베이스까지 공간이 좁으면(베이스 바로 옆 등) 전진 이동을 줄인다
+      const room = td > 1.25 ? (td - 1.25) / tlFast.total : 0;
+      const shiftK = clamp(room, 0, 1);
+      play.groundScoop = {
+        owner: idx,                                   // 이 scoop 시퀀스의 주인(송구수) — 같은 플레이의 후속 중계 송구와 구분
+        fromX: f.x, fromZ: f.z, standX: sx, standZ: sz,
+        tx: tdx / td, tz: tdz / td, shiftK: shiftK,
+        scoopY: clamp(play.pickupStart.y, 0.12, 1.10),
+        tl: tlFast
+      };
+      play.scoopYaw = Math.atan2(ddx, ddz);          // 공을 바라보고 포구
+      f.catchYaw = play.scoopYaw;
+      f.groundScoopThrow = true;
+      play.relaxedThrow = false;
+      // ── 여유 계산: 대상 베이스로 뛰는 주자 도착 ETA − 지금(빠른 0.44초) 송구 도착 ETA ──
+      let slack = 99;
+      for (let ri = 0; ri < S.runners.length; ri++) {
+        const r = S.runners[ri];
+        if (r.state !== "run" && r.state !== "retreat") continue;
+        if (r.dest !== target || r.cur >= target) continue;
+        const bp = target === 4 ? HOME_POS : BASE_POS[target];
+        let spR = r.speed || 9.3;
+        if (r.cur === 1 && r.dest >= 2) spR = Math.max(spR, SPRINT_2B);
+        else if (r.isBatter && r.cur === 1) spR *= (play.wallHit ? 1.20 : 0.93);
+        const etaR = Math.hypot(bp.x - r.x, bp.z - r.z) / spR + Math.max(0, r.delay || 0);
+        const distB = Math.hypot(bp.x - bx0, bp.z - bz0);
+        const flight = Math.max(0.12, (Math.max(0.2, distB - tlFast.preShift * shiftK) - 1.45) / (31.5 * throwFactor));
+        slack = Math.min(slack, etaR - (windup + flight));
+      }
+      if (slack >= GS_SLOW_MARGIN) {
+        // 여유 있음 → 한 템포 더: 기존 윈드업 + 0.30초(실밥 확인 + 리셋 셔플 + 크로우홉). 그래도 최소 0.40초 먼저 도착해 아웃
+        play.relaxedThrow = true;
+        play.groundScoop.tl = GS_TL.slow;
+        windup = windup + GS_SLOW_EXTRA;
+      }
+      play.scoopSlack = +slack.toFixed(3);
+    }
+
     play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup; play.throwFactor = throwFactor; play.stageT = 0;
-    f.catchYaw = play.divingStop ? f.diveYaw : f.yaw;
+    f.catchYaw = play.divingStop ? f.diveYaw : (play.groundScoop ? play.scoopYaw : f.yaw);
     S.ball.vx = 0; S.ball.vy = 0; S.ball.vz = 0; S.ball.trail = [];
     S.throwAnim = 0;
     playSound("mitt");
@@ -3122,6 +3203,30 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       return;
     }
+    if (play.groundScoop && play.groundScoop.owner === play.holder) {
+      // ── 인필드 땅볼 scoop→gather→송구 공 경로 (ground_throw 포즈와 같은 타임라인 tl) ──
+      //   0→attach: 공은 주운 바닥 자리에 그대로, 글러브가 내려와 덮는다 (공이 튀어오르지 않음)
+      //   attach→xferA: 글러브 속에 담겨 상승   xferA→xferB: 글러브→오른손 전환   xferB→: 오른손 장착·송구
+      //   (같은 플레이의 후속 중계 송구에는 적용하지 않는다 — holder === owner일 때만. 중계는 기존 glove→hand 경로)
+      const tl = play.groundScoop.tl || GS_TL.fast;
+      const s0 = play.pickupStart || { x: b.x, y: Math.max(0.11, b.y), z: b.z };
+      const glw = f._gloveW, hdw = f._handW;
+      if (prog < tl.attach) {
+        b.x = s0.x; b.y = Math.max(0.11, s0.y); b.z = s0.z;
+      } else if (prog < tl.xferA) {
+        if (glw) { b.x = glw.x; b.y = glw.y; b.z = glw.z; }
+      } else if (prog < tl.xferB) {
+        const u = (prog - tl.xferA) / (tl.xferB - tl.xferA), e = u * u * (3 - 2 * u);
+        const gx = glw ? glw.x : s0.x, gy = glw ? glw.y : s0.y, gz = glw ? glw.z : s0.z;
+        const hx = hdw ? hdw.x : gx, hy = hdw ? hdw.y : gy, hz = hdw ? hdw.z : gz;
+        b.x = lerp(gx, hx, e); b.y = lerp(gy, hy, e); b.z = lerp(gz, hz, e);
+      } else if (hdw) {
+        b.x = hdw.x; b.y = hdw.y; b.z = hdw.z;
+      } else if (glw) {
+        b.x = glw.x; b.y = glw.y; b.z = glw.z;
+      }
+      return;
+    }
     const tYaw = f.yaw;
     const rX = Math.cos(tYaw), rZ = -Math.sin(tYaw);
     const fX = Math.sin(tYaw), fZ = Math.cos(tYaw);
@@ -3189,10 +3294,21 @@ window.addEventListener("unhandledrejection", function(ev) {
       placeHeldBall(f, prog);
       return;
     }
+    const gsScoopOwn = (play.groundScoop && play.groundScoop.owner === play.holder) ? play.groundScoop : null;
+    if (gsScoopOwn) {
+      // 땅볼 scoop→송구: 실제 루트 이동(접근→stand→plant/stride→drive). 발이 디뎌지는 구간과 같은 타임라인.
+      const gpos = groundScoopPos(play, prog);
+      if (gpos) { f.x = gpos.x; f.z = gpos.z; clampToStadium(f); }
+    }
+    const tlScoop = gsScoopOwn ? (gsScoopOwn.tl || GS_TL.fast) : null;
     const turnEase = prog * prog * (3 - 2 * prog);
     const startYaw = f.catchYaw != null ? f.catchYaw : destYaw;
     const dYaw = Math.atan2(Math.sin(destYaw - startYaw), Math.cos(destYaw - startYaw));
-    const tYaw = startYaw + dYaw * clamp(turnEase / 0.65, 0, 1);
+    // 땅볼 scoop은 포구(attach) 동안 공을 바라보다가 plant/stride에서 골반이 먼저 열리며 목표로 돌고,
+    // 릴리스(prog 1.0) 전(turnB)에 몸이 목표를 향해 열려 있게 한다.
+    const tYaw = tlScoop
+      ? startYaw + dYaw * (smooth(tlScoop.turnA, tlScoop.turnB, prog))
+      : startYaw + dYaw * clamp(turnEase / 0.65, 0, 1);
     f.yaw = tYaw;
     const fX = Math.sin(tYaw), fZ = Math.cos(tYaw);
     // natural crow-hop forward momentum while gathering & throwing
@@ -3214,7 +3330,16 @@ window.addEventListener("unhandledrejection", function(ev) {
     const spd = ((holderIdx <= 3 || holderIdx === 7) ? 31.5 : 32.5) * (play.throwFactor || 1);
     const dx = tp.x - b.x, dz = tp.z - b.z;
     const dist = Math.max(1, Math.hypot(dx, dz));
-    const tt = Math.max(0.12, dist / spd);
+    let tt = Math.max(0.12, dist / spd);
+    if (play.groundScoop && play.groundScoop.owner === holderIdx && !play.relaxedThrow) {
+      // 급한(fast) 땅볼 송구: 루트가 베이스 쪽으로 이동하고 손이 더 뻗어 비행거리가 짧아진 만큼
+      // 비행시간을 보정해 기존 0.44초·정지 릴리스와 도착 시각을 같게 유지한다(아웃/세이프 타이밍·밸런스 보존).
+      const gs = play.groundScoop;
+      const dOld = Math.hypot(tp.x - (gs.fromX + gs.tx * 0.70), tp.z - (gs.fromZ + gs.tz * 0.70));
+      const arrOld = Math.max(0.12, (dOld - 1.45) / spd);
+      const rem = Math.max(0.5, dist - 1.45);
+      tt = Math.max(0.12, arrOld * dist / rem);
+    }
     b.vx = dx / tt; b.vz = dz / tt;
     b.vy = (1.15 - b.y - 0.5 * GRAV * tt * tt) / tt;
     b.trail = [];
@@ -6463,6 +6588,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     let eHintL = [-0.8, -0.4, -0.5], eHintR = [0.8, -0.4, -0.5];
     let headYaw = 0, headPitch = -0.04;
     let gloveRot = [-0.3, 0.1, 0.2];
+    let hipSepLim = 0.20;   // 힙-숄더 분리 한도(ground_throw만 0.85로 키운다 — 기존 포즈는 0.20 그대로)
 
     if (pose === "idle") {
       const br = Math.sin(T * 1.7 + seed) * 0.006;
@@ -6509,6 +6635,175 @@ window.addEventListener("unhandledrejection", function(ev) {
       handL = R.handL; handR = R.handR; eHintL = R.eHintL; eHintR = R.eHintR;
       headYaw = R.headYaw; headPitch = R.headPitch; gloveRot = R.gloveRot;
       if (opts.gaze != null) headYaw = clamp(opts.gaze, -1.05, 1.05);   // 횡이동 추격 중 시선은 공에 고정
+    } else if (pose === "ground_throw") {
+      // ── 인필드 땅볼 줍기→송구 연속 동작 (오른손잡이) ──
+      //  0.00–attach  approach & drop: 무릎·골반을 낮추고 글러브를 공으로 뻗는다
+      //  attach–carry  scoop: 글러브가 바닥의 공을 쓸어 담고 맨 오른손이 글러브 바로 위에서 덮는다
+      //  carry–xferB   gather: 허리를 일으키며 가슴 앞으로 모아 글러브→오른손 전환 (공은 글러브/손에 붙어 있음)
+      //  [fast] xferB–plant  원스텝 plant(뒤축 오른발 단단히 딛기) → stride(왼발 크게 내디딤) → whip → 릴리스
+      //  [slow] xferB–shuffle gather hold + 공 실밥 보는 시선(headPitch) → 리셋 셔플 → plant → stride(크로우홉) → 힘 뺀 릴리스
+      //  릴리스 후 1.00–1.35: 뒷발 따라 나옴(follow-through step) + 팔 스윙이 앞무릎을 스친다
+      const gp = clamp(opts.arm != null ? opts.arm : 0.5, 0, 1.4);
+      const TL = opts.scoopTl || GS_TL.fast;
+      const SLOW = !!TL.relaxed;
+      const gsP = S.play && S.play.groundScoop;
+      const scoopY = gsP && gsP.scoopY != null ? gsP.scoopY : 0.14;
+      const lowK = clamp((0.88 - scoopY) / 0.72, 0, 1);
+      const sb = opts.scoopBall || { x: 0, y: scoopY, z: 0.44 };
+      const bxL = clamp(sb.x, -0.40, 0.40), byL = clamp(sb.y, 0.12, 1.15), bzL = clamp(sb.z, 0.22, 0.72);
+
+      if (!SLOW) {
+        hipY = kf(gp, [[0.00, 0.84 - 0.24 * lowK], [0.20, 0.72 - 0.30 * lowK], [0.26, 0.72 - 0.29 * lowK], [0.42, 0.85], [0.58, 0.87], [0.76, 0.87], [0.88, 0.85], [1.00, 0.83], [1.12, 0.80], [1.35, 0.85]]);
+        lean = kf(gp, [[0.00, 0.40 + 0.15 * lowK], [0.20, 0.55 + 0.49 * lowK], [0.26, 0.55 + 0.47 * lowK], [0.42, 0.30], [0.58, 0.20], [0.76, 0.20], [0.88, 0.27], [1.00, 0.36], [1.12, 0.48], [1.35, 0.30]]);
+        hipZ = kf(gp, [[0.00, 0.03], [0.20, 0.03 + 0.04 * lowK], [0.42, 0.04], [0.58, 0.05], [0.76, 0.07], [1.00, 0.10], [1.12, 0.12], [1.35, 0.03]]);
+        roll = kf(gp, [[0.00, 0.0], [0.20, 0.05 * lowK], [0.42, 0.0], [0.76, 0.03], [1.00, -0.03], [1.12, -0.09], [1.35, 0.0]]);
+        torsoYaw = kf(gp, [[0.00, 0.0], [0.20, 0.02], [0.42, 0.16], [0.58, 0.40], [0.74, 0.36], [0.84, 0.04], [0.92, -0.20], [1.00, -0.30], [1.10, -0.38], [1.22, -0.33], [1.35, -0.12]]);
+        hipsYaw = kf(gp, [[0.00, 0.0], [0.20, 0.0], [0.42, -0.06], [0.50, -0.22], [0.58, -0.34], [0.68, -0.42], [0.78, -0.40], [0.88, -0.30], [1.00, -0.20], [1.10, -0.26], [1.35, -0.10]]);
+        footL = kf(gp, [[0.00, [-0.17, 0.11, 0.20]], [0.10, [-0.19, 0.10, 0.26]], [0.20, [-0.20, 0.085, 0.30]], [0.42, [-0.20, 0.085, 0.30]], [0.50, [-0.19, 0.14, 0.28]], [0.58, [-0.18, 0.24, 0.32]], [0.68, [-0.17, 0.26, 0.40]], [0.76, [-0.16, 0.17, 0.47]], [0.80, [-0.16, 0.085, 0.49]], [1.00, [-0.16, 0.085, 0.37]], [1.12, [-0.16, 0.085, 0.31]], [1.30, [-0.16, 0.085, 0.24]], [1.35, [-0.16, 0.085, 0.24]]]);
+        footR = kf(gp, [[0.00, [0.17, 0.10, -0.10]], [0.10, [0.19, 0.085, -0.14]], [0.20, [0.20, 0.085, -0.16]], [0.42, [0.20, 0.085, -0.16]], [0.48, [0.19, 0.14, -0.06]], [0.56, [0.16, 0.085, 0.06]], [0.58, [0.16, 0.085, 0.06]], [0.80, [0.15, 0.105, 0.04]], [1.00, [0.14, 0.13, -0.02]], [1.10, [0.14, 0.19, 0.08]], [1.22, [0.14, 0.15, 0.22]], [1.32, [0.15, 0.085, 0.30]], [1.35, [0.15, 0.085, 0.30]]]);
+        footPitchL = kf(gp, [[0.00, 0.05], [0.20, 0.0], [0.50, 0.20], [0.58, 0.45], [0.70, 0.35], [0.80, 0.0], [1.35, 0.0]]);
+        footPitchR = kf(gp, [[0.00, 0.0], [0.20, 0.0], [0.48, 0.10], [0.56, 0.0], [0.80, 0.45], [1.00, 0.90], [1.14, 0.85], [1.22, 0.45], [1.32, 0.0], [1.35, 0.0]]);
+        footYawL = kf(gp, [[0.00, 0.12], [0.20, 0.28], [0.42, 0.28], [0.58, 0.18], [0.80, 0.06], [1.35, 0.06]]);
+        footYawR = kf(gp, [[0.00, -0.12], [0.20, -0.30], [0.42, -0.30], [0.56, -0.55], [1.00, -0.45], [1.35, -0.25]]);
+        hintL = kf(gp, [[0.00, [-0.42, 0.15, 0.95]], [0.20, [-0.50 - 0.05 * lowK, 0.30, 0.85]], [0.58, [-0.35, 0.30, 0.90]], [0.80, [-0.28, 0.10, 1.0]], [1.35, [-0.28, 0.10, 1.0]]]);
+        hintR = kf(gp, [[0.00, [0.42, 0.15, 0.95]], [0.20, [0.50 + 0.05 * lowK, 0.30, 0.85]], [0.56, [0.45, 0.15, 0.90]], [0.80, [0.35, 0.10, 0.95]], [1.35, [0.35, 0.10, 0.95]]]);
+        gloveRot = kf(gp, [[0.00, [-0.85, 0.2, 0.05]], [0.20, [-0.98, 0.22, 0.0]], [0.32, [-0.6, 0.18, 0.08]], [0.42, [-0.35, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]);
+        eHintL = kf(gp, [[0.00, [-0.8, -0.05, -0.3]], [0.20, [-0.85, 0.20, -0.25]], [0.42, [-0.8, -0.3, -0.1]], [0.58, [-0.8, -0.2, 0.15]], [0.80, [-0.75, -0.3, 0.0]], [1.00, [-0.7, -0.4, -0.2]], [1.35, [-0.7, -0.4, -0.1]]]);
+        eHintR = kf(gp, [[0.00, [0.8, -0.15, 0.1]], [0.20, [0.85, 0.25, 0.05]], [0.42, [0.8, -0.2, 0.1]], [0.58, [0.85, 0.15, -0.3]], [0.76, [0.85, 0.35, -0.25]], [0.92, [0.78, 0.3, 0.0]], [1.00, [0.75, 0.25, 0.05]], [1.10, [0.7, 0.05, 0.3]], [1.35, [0.65, -0.15, 0.3]]]);
+        headPitch = kf(gp, [[0.00, 0.20], [0.10, 0.42], [0.20, 0.52 + 0.12 * lowK], [0.26, 0.56 + 0.10 * lowK], [0.36, 0.28], [0.42, 0.12], [0.58, 0.02], [0.80, -0.02], [1.00, -0.02], [1.10, -0.08], [1.35, -0.04]]);
+      } else {
+        // ── 여유 있는 송구(slow): gather hold + 실밥 확인 시선 + 리셋 셔플 → plant → 크로우홉 stride → 힘 뺀 릴리스 ──
+        hipY = kf(gp, [[0.00, 0.84 - 0.24 * lowK], [0.17, 0.72 - 0.30 * lowK], [0.25, 0.72 - 0.29 * lowK], [0.40, 0.85], [0.52, 0.86], [0.64, 0.87], [0.76, 0.87], [0.88, 0.86], [1.00, 0.83], [1.12, 0.80], [1.35, 0.85]]);
+        lean = kf(gp, [[0.00, 0.40 + 0.15 * lowK], [0.17, 0.55 + 0.49 * lowK], [0.25, 0.55 + 0.47 * lowK], [0.40, 0.26], [0.52, 0.22], [0.64, 0.18], [0.86, 0.20], [1.00, 0.36], [1.12, 0.47], [1.35, 0.30]]);
+        hipZ = kf(gp, [[0.00, 0.03], [0.17, 0.03 + 0.04 * lowK], [0.40, 0.04], [0.52, 0.05], [0.64, 0.05], [0.86, 0.08], [1.00, 0.10], [1.12, 0.12], [1.35, 0.03]]);
+        roll = kf(gp, [[0.00, 0.0], [0.17, 0.05 * lowK], [0.40, 0.0], [0.86, 0.03], [1.00, -0.03], [1.12, -0.08], [1.35, 0.0]]);
+        torsoYaw = kf(gp, [[0.00, 0.0], [0.17, 0.02], [0.40, 0.14], [0.52, 0.26], [0.64, 0.42], [0.80, 0.34], [0.90, 0.04], [0.96, -0.20], [1.00, -0.28], [1.10, -0.36], [1.22, -0.32], [1.35, -0.12]]);
+        hipsYaw = kf(gp, [[0.00, 0.0], [0.17, 0.0], [0.40, -0.04], [0.52, -0.12], [0.64, -0.30], [0.74, -0.40], [0.86, -0.42], [0.94, -0.32], [1.00, -0.22], [1.10, -0.26], [1.35, -0.10]]);
+        footL = kf(gp, [[0.00, [-0.17, 0.11, 0.20]], [0.09, [-0.19, 0.10, 0.26]], [0.17, [-0.20, 0.085, 0.30]], [0.44, [-0.20, 0.085, 0.30]], [0.48, [-0.20, 0.13, 0.32]], [0.52, [-0.19, 0.085, 0.34]], [0.66, [-0.19, 0.085, 0.34]], [0.72, [-0.18, 0.22, 0.38]], [0.80, [-0.17, 0.24, 0.45]], [0.86, [-0.16, 0.085, 0.49]], [1.00, [-0.16, 0.085, 0.37]], [1.12, [-0.16, 0.085, 0.31]], [1.30, [-0.16, 0.085, 0.24]], [1.35, [-0.16, 0.085, 0.24]]]);
+        footR = kf(gp, [[0.00, [0.17, 0.10, -0.10]], [0.09, [0.19, 0.085, -0.14]], [0.17, [0.20, 0.085, -0.16]], [0.46, [0.20, 0.085, -0.16]], [0.54, [0.19, 0.14, -0.06]], [0.64, [0.16, 0.085, 0.06]], [0.86, [0.15, 0.105, 0.04]], [1.00, [0.14, 0.13, -0.02]], [1.10, [0.14, 0.19, 0.08]], [1.22, [0.14, 0.15, 0.22]], [1.32, [0.15, 0.085, 0.30]], [1.35, [0.15, 0.085, 0.30]]]);
+        footPitchL = kf(gp, [[0.00, 0.05], [0.17, 0.0], [0.48, 0.15], [0.52, 0.0], [0.70, 0.10], [0.78, 0.40], [0.88, 0.0], [1.35, 0.0]]);
+        footPitchR = kf(gp, [[0.00, 0.0], [0.17, 0.0], [0.54, 0.10], [0.64, 0.0], [0.86, 0.45], [1.00, 0.90], [1.14, 0.85], [1.22, 0.45], [1.32, 0.0], [1.35, 0.0]]);
+        footYawL = kf(gp, [[0.00, 0.12], [0.17, 0.28], [0.40, 0.28], [0.52, 0.24], [0.64, 0.20], [0.86, 0.06], [1.35, 0.06]]);
+        footYawR = kf(gp, [[0.00, -0.12], [0.17, -0.30], [0.40, -0.30], [0.64, -0.55], [1.00, -0.45], [1.35, -0.25]]);
+        hintL = kf(gp, [[0.00, [-0.42, 0.15, 0.95]], [0.17, [-0.50 - 0.05 * lowK, 0.30, 0.85]], [0.48, [-0.40, 0.30, 0.90]], [0.64, [-0.35, 0.25, 0.90]], [0.86, [-0.28, 0.10, 1.0]], [1.35, [-0.28, 0.10, 1.0]]]);
+        hintR = kf(gp, [[0.00, [0.42, 0.15, 0.95]], [0.17, [0.50 + 0.05 * lowK, 0.30, 0.85]], [0.54, [0.45, 0.15, 0.90]], [0.64, [0.45, 0.15, 0.90]], [0.86, [0.35, 0.10, 0.95]], [1.35, [0.35, 0.10, 0.95]]]);
+        gloveRot = kf(gp, [[0.00, [-0.85, 0.2, 0.05]], [0.17, [-0.98, 0.22, 0.0]], [0.30, [-0.6, 0.18, 0.08]], [0.40, [-0.35, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]);
+        eHintL = kf(gp, [[0.00, [-0.8, -0.05, -0.3]], [0.17, [-0.85, 0.20, -0.25]], [0.40, [-0.8, -0.3, -0.1]], [0.64, [-0.8, -0.2, 0.15]], [0.86, [-0.75, -0.3, 0.0]], [1.00, [-0.7, -0.4, -0.2]], [1.35, [-0.7, -0.4, -0.1]]]);
+        eHintR = kf(gp, [[0.00, [0.8, -0.15, 0.1]], [0.17, [0.85, 0.25, 0.05]], [0.40, [0.8, -0.2, 0.1]], [0.64, [0.85, 0.15, -0.3]], [0.86, [0.85, 0.35, -0.25]], [0.94, [0.78, 0.3, 0.0]], [1.00, [0.75, 0.25, 0.05]], [1.10, [0.7, 0.05, 0.3]], [1.35, [0.65, -0.15, 0.3]]]);
+        // 공 실밥(포심 그립) 확인: 셔플/gather 동안 고개를 살짝 숙여 공을 잠깐 본다(~0.16초) → 목표로 시선을 확 든다
+        headPitch = kf(gp, [[0.00, 0.20], [0.09, 0.42], [0.17, 0.52 + 0.12 * lowK], [0.25, 0.56 + 0.10 * lowK], [0.30, 0.30], [0.36, 0.38], [0.44, 0.42], [0.50, 0.36], [0.56, 0.10], [0.64, -0.03], [0.86, -0.02], [1.00, -0.02], [1.10, -0.08], [1.35, -0.04]]);
+      }
+      footL = footL.slice(); footR = footR.slice(); hintL = hintL.slice(); hintR = hintR.slice();
+      gloveRot = gloveRot.slice(); eHintL = eHintL.slice(); eHintR = eHintR.slice();
+
+      // ── 글러브(왼손)·맨손(오른손) 경로: 공 로컬 좌표(scoopBall)로 정확히 내려가 덮고 → 가슴 gather → 릴리스 ──
+      let hLx, hLy, hLz, hRx, hRy, hRz;
+      const APX = bxL - 0.04, APY = byL + 0.06 + 0.42 * lowK + 0.32 * (1 - lowK), APZ = bzL + 0.10;
+      const GX = -0.06, GY = 0.92, GZ = 0.34;      // 가슴 앞 gather 지점
+      if (gp <= TL.attach) {
+        const u = smooth(0.02, TL.attach, gp);
+        hLx = lerp(APX, bxL, u); hLy = lerp(APY, byL, u); hLz = lerp(APZ, bzL, u);
+        hRx = lerp(0.20, bxL + 0.09, u); hRy = lerp(0.58, byL + 0.15, u); hRz = lerp(0.28, bzL + 0.00, u);
+      } else if (gp <= TL.carryEnd) {
+        const u = (gp - TL.attach) / (TL.carryEnd - TL.attach);
+        hLx = bxL; hLy = byL + 0.06 * u; hLz = bzL - 0.05 * u;
+        hRx = lerp(bxL + 0.09, bxL + 0.045, u); hRy = lerp(byL + 0.15, byL + 0.055, u); hRz = lerp(bzL, bzL - 0.03, u);
+      } else if (gp <= TL.xferB) {
+        const u = smooth(TL.carryEnd, TL.xferB, gp);
+        hLx = lerp(bxL, GX, u); hLy = lerp(byL + 0.06, GY, u); hLz = lerp(bzL - 0.05, GZ, u);
+        hRx = hLx + lerp(0.045, 0.05, u); hRy = hLy + 0.01; hRz = hLz + lerp(-0.03, -0.02, u);
+      } else if (!SLOW) {
+        // fast: gather → plant/stride → cock → whip → release → follow-through
+        if (gp <= 0.58) {
+          const u = smooth(0.42, 0.58, gp);
+          hLx = lerp(GX, -0.18, u); hLy = lerp(GY, 0.98, u); hLz = lerp(GZ, 0.44, u);
+          hRx = lerp(0.00, 0.22, u); hRy = lerp(0.93, 1.08, u); hRz = lerp(0.32, -0.06, u);
+        } else if (gp <= 0.76) {
+          const u = smooth(0.58, 0.76, gp);
+          hLx = lerp(-0.18, -0.08, u); hLy = lerp(0.98, 0.90, u); hLz = lerp(0.44, 0.26, u);
+          hRx = lerp(0.22, 0.24, u); hRy = lerp(1.08, 1.46, u); hRz = lerp(-0.06, -0.14, u);
+        } else if (gp <= 1.00) {
+          const u = (gp - 0.76) / 0.24;
+          const gu = Math.min(1, u * 1.4);
+          hLx = lerp(-0.08, -0.26, gu); hLy = lerp(0.90, 0.84, gu); hLz = lerp(0.26, 0.04, gu);
+          const r = kf(u, [[0.00, [0.24, 1.46, -0.14]], [0.33, [0.26, 1.50, 0.06]], [0.67, [0.21, 1.52, 0.44]], [1.00, [0.14, 1.44, 0.74]]]);
+          hRx = r[0]; hRy = r[1]; hRz = r[2];
+        } else {
+          const u = clamp((gp - 1.00) / 0.35, 0, 1);
+          hLx = lerp(-0.26, -0.30, u); hLy = lerp(0.84, 0.80, u); hLz = lerp(0.04, -0.06, u);
+          const r = kf(u, [[0.00, [0.14, 1.44, 0.74]], [0.23, [0.06, 1.24, 0.60]], [0.46, [-0.04, 1.00, 0.48]], [0.74, [-0.12, 0.80, 0.34]], [1.00, [-0.14, 0.70, 0.26]]]);
+          hRx = r[0]; hRy = r[1]; hRz = r[2];
+        }
+      } else {
+        // slow(여유): gather hold(공을 가슴에 쥐고 실밥 확인) → plant cock → 크로우홉 cock → 릴리스 → 팔로스루
+        if (gp <= 0.52) {
+          const u = smooth(0.40, 0.52, gp);
+          hLx = lerp(GX, -0.10, u); hLy = lerp(GY, 0.94, u); hLz = lerp(GZ, 0.34, u);
+          hRx = lerp(0.00, 0.02, u); hRy = lerp(0.93, 0.95, u); hRz = lerp(0.32, 0.32, u);
+        } else if (gp <= 0.64) {
+          const u = smooth(0.52, 0.64, gp);
+          hLx = lerp(-0.10, -0.16, u); hLy = lerp(0.94, 0.96, u); hLz = lerp(0.34, 0.42, u);
+          hRx = lerp(0.02, 0.20, u); hRy = lerp(0.95, 1.06, u); hRz = lerp(0.32, -0.05, u);
+        } else if (gp <= 0.86) {
+          const u = smooth(0.64, 0.86, gp);
+          hLx = lerp(-0.16, -0.08, u); hLy = lerp(0.96, 0.90, u); hLz = lerp(0.42, 0.26, u);
+          hRx = lerp(0.20, 0.24, u); hRy = lerp(1.06, 1.46, u); hRz = lerp(-0.05, -0.14, u);
+        } else if (gp <= 1.00) {
+          const u = (gp - 0.86) / 0.14;
+          const gu = Math.min(1, u * 1.5);
+          hLx = lerp(-0.08, -0.26, gu); hLy = lerp(0.90, 0.84, gu); hLz = lerp(0.26, 0.04, gu);
+          const r = kf(u, [[0.00, [0.24, 1.46, -0.14]], [0.30, [0.26, 1.50, 0.08]], [0.65, [0.21, 1.52, 0.44]], [1.00, [0.14, 1.44, 0.74]]]);
+          hRx = r[0]; hRy = r[1]; hRz = r[2];
+        } else {
+          const u = clamp((gp - 1.00) / 0.35, 0, 1);
+          hLx = lerp(-0.26, -0.30, u); hLy = lerp(0.84, 0.80, u); hLz = lerp(0.04, -0.06, u);
+          const r = kf(u, [[0.00, [0.14, 1.44, 0.74]], [0.23, [0.06, 1.24, 0.60]], [0.46, [-0.04, 1.00, 0.48]], [0.74, [-0.12, 0.80, 0.34]], [1.00, [-0.14, 0.70, 0.26]]]);
+          hRx = r[0]; hRy = r[1]; hRz = r[2];
+        }
+      }
+      handL = [hLx, hLy, hLz];
+      handR = [hRx, hRy, hRz];
+
+      // 어깨→손 리치 가드(0.552m) — 블렌드 전 순수 포즈 기준. IK가 팔 길이 0.57m 안쪽이라 자연스러움
+      const qGt = _Q2.setFromEuler(new T3.Euler(lean, torsoYaw, roll, "YXZ"));
+      const sLg = _V5.set(-0.170, 0.462, 0).applyQuaternion(qGt);
+      const sRg = _V6.set(0.170, 0.462, 0).applyQuaternion(qGt);
+      const sLx = sLg.x, sLy = hipY + sLg.y, sLz = hipZ + sLg.z;
+      const sRx = sRg.x, sRy = hipY + sRg.y, sRz = hipZ + sRg.z;
+      const reachClamp = (h, sx, sy, sz) => {
+        const ddx2 = h[0] - sx, ddy2 = h[1] - sy, ddz2 = h[2] - sz; const d2 = Math.hypot(ddx2, ddy2, ddz2);
+        if (d2 > 0.552) { const kk = 0.552 / d2; h[0] = sx + ddx2 * kk; h[1] = sy + ddy2 * kk; h[2] = sz + ddz2 * kk; }
+      };
+      reachClamp(handL, sLx, sLy, sLz);
+      reachClamp(handR, sRx, sRy, sRz);
+
+      // 시선: 포구 순간엔 공을 내려다보고(0), 목표 베이스로 시선이 옮겨간다(고개가 몸 회전을 먼저 리드)
+      const gzA = SLOW ? 0.50 : 0.26, gzB = SLOW ? 0.64 : 0.55;
+      headYaw = clamp(opts.gaze || 0, -1.05, 1.05) * smooth(gzA, gzB, gp);
+      if (SLOW) {
+        // 실밥 확인 동안 공(오른손) 쪽으로 아주 살짝 고개만 돌린다
+        const seamK = smooth(0.26, 0.40, gp) * (1 - smooth(0.50, 0.62, gp));
+        headYaw += -0.06 * seamK;
+      }
+
+      // 진입 블렌드: 포구 직전 달리기/ready_field 자세에서 scoop 자세로 1~4프레임에 걸쳐 부드럽게 내려앉는다 (스냅 방지)
+      if (opts.entry > 0 && opts.prevPose) {
+        const w = smooth(0, 1, clamp(opts.entry, 0, 1));
+        const P = opts.prevPose;
+        hipY = lerp(hipY, P.hipY, w); hipZ = lerp(hipZ, P.hipZ, w); lean = lerp(lean, P.lean, w);
+        torsoYaw = lerp(torsoYaw, P.torsoYaw, w); hipsYaw = lerp(hipsYaw, P.hipsYaw, w); roll = lerp(roll, P.roll, w);
+        for (let k = 0; k < 3; k++) {
+          footL[k] = lerp(footL[k], P.footL[k], w); footR[k] = lerp(footR[k], P.footR[k], w);
+          handL[k] = lerp(handL[k], P.handL[k], w); handR[k] = lerp(handR[k], P.handR[k], w);
+          hintL[k] = lerp(hintL[k], P.hintL[k], w); hintR[k] = lerp(hintR[k], P.hintR[k], w);
+          eHintL[k] = lerp(eHintL[k], P.eHintL[k], w); eHintR[k] = lerp(eHintR[k], P.eHintR[k], w);
+          gloveRot[k] = lerp(gloveRot[k], P.gloveRot[k], w);
+        }
+        footPitchL = lerp(footPitchL, P.footPitchL, w); footPitchR = lerp(footPitchR, P.footPitchR, w);
+        footYawL = lerp(footYawL, P.footYawL, w); footYawR = lerp(footYawR, P.footYawR, w);
+        headYaw = lerp(headYaw, P.headYaw, w); headPitch = lerp(headPitch, P.headPitch, w);
+      }
+      hipSepLim = 0.85;   // 골반이 먼저 열리고 상체가 뒤따라 도는 힙-숄더 분리(최대 ~0.8rad)
     } else if (pose === "throw") {
       // Outfield (default): overhand crow-hop throw matched to KBO outfield laser-throw frames (ref-vid4 18.1–18.9s).
       // Infield (opts.infield): compact low quick-step — front foot only lifts ~4cm and steps ~0.25m, torso coil
@@ -6809,7 +7104,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
 
-    hipsYaw = clamp(hipsYaw, torsoYaw - 0.20, torsoYaw + 0.20);
+    hipsYaw = clamp(hipsYaw, torsoYaw - hipSepLim, torsoYaw + hipSepLim);
+    // 로컬 포즈 스냅샷(다음 프레임 ground_throw 진입 블렌드용) — run/ready_field → scoop 스냅 방지
+    rig._localPose = { hipY: hipY, hipZ: hipZ, lean: lean, torsoYaw: torsoYaw, hipsYaw: hipsYaw, roll: roll,
+      footL: footL.slice(), footR: footR.slice(), footPitchL: footPitchL, footPitchR: footPitchR, footYawL: footYawL, footYawR: footYawR,
+      hintL: hintL.slice(), hintR: hintR.slice(), handL: handL.slice(), handR: handR.slice(),
+      eHintL: eHintL.slice(), eHintR: eHintR.slice(), gloveRot: gloveRot.slice(), headYaw: headYaw, headPitch: headPitch };
     poseTorso(rig, 0, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
     poseHeadNeck(rig, rig.neckBase.x + 0.02 * Math.sin(headYaw), rig.neckBase.y + 0.135, rig.neckBase.z + 0.035, headYaw, headPitch, 0);
     poseHipsAndLegs(rig, 0, hipY - 0.02, hipZ, hipsYaw, footL, footR, hintL[0], hintL[1], hintL[2], hintR[0], hintR[1], hintR[2], footYawL, footYawR, footPitchL, footPitchR, 0.088);
@@ -6818,6 +7118,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (rig.glove) {
       if (opts.showGlove === false) hideGlove(rig);
       else placeGlove(rig, handL[0], handL[1] - 0.01, handL[2] + 0.03, gloveRot[0] + torsoYaw, gloveRot[1], gloveRot[2]);
+      // 글러브를 낀 왼손은 글러브 뒤쪽으로 살색 손이 뚫고 나와 '공이 글러브에 붙어 있는' 것처럼 보인다 — 글러브 표시 중엔 왼손 메쉬를 숨긴다
+      if (rig.armL && rig.armL.hand) rig.armL.hand.visible = (opts.showGlove === false);
     }
     rig.handLocalL = handL; rig.handLocalR = handR;
   }
@@ -7336,6 +7638,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       let pose = (S.phase === "play") ? "idle" : "ready";
       let yaw = Math.atan2(-f.x, -f.z);
       let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
+      let groundThrow = false, scoopEntry = 0;   // 땅볼 scoop→송구 연속 포즈(ground_throw) + 진입 블렌드 가중치
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
         (p.throwTarget === 200 && i === (p.cutoffIdx != null ? p.cutoffIdx : 2)) ||
@@ -7370,12 +7673,22 @@ window.addEventListener("unhandledrejection", function(ev) {
         const dyaw = Math.atan2(Math.sin(destYaw - sy), Math.cos(destYaw - sy));
         // Real athletic pivot-turn (smooth S-curve transfer → hip turn → plant → throw)
         // (seated dive-stop throw turns from the dive heading to the target during the gather/coil, prog 0.34–0.66)
-        const tu = clamp(f.seatedThrow ? (S.throwAnim - 0.34) / 0.32 : (S.throwAnim - 0.14) / 0.56, 0, 1);
+        const gsHold = !!p.groundScoop && p.groundScoop.owner === p.holder && !f.seatedThrow;
+        const tlHold = gsHold ? (p.groundScoop.tl || GS_TL.fast) : null;
+        const tu = clamp(f.seatedThrow ? (S.throwAnim - 0.34) / 0.32
+          : (gsHold ? (S.throwAnim - tlHold.turnA) / (tlHold.turnB - tlHold.turnA) : (S.throwAnim - 0.14) / 0.56), 0, 1);
         const te = tu * tu * (3 - 2 * tu);
         yaw = sy + dyaw * te;
         if (f.seatedThrow) {
           pose = "throw_seated";
           armVal = diveStopSeatedSp(S.throwAnim);
+        } else if (gsHold) {
+          // 인필드 땅볼: scoop → gather → plant/stride 발놀림 → 릴리스 (전용 포즈, 기존 throw 포즈와 완전히 분리)
+          pose = "ground_throw";
+          groundThrow = true;
+          infieldThrow = !!p.quickThrow;
+          gazeOff = Math.atan2(Math.sin(destYaw - f.drawYaw), Math.cos(destYaw - f.drawYaw));
+          scoopEntry = clamp(1 - smooth(0, tlHold.entryEnd, S.throwAnim), 0, 1);
         } else {
           // Brief footwork shuffle/step while pivoting more than ~20°
           if (Math.abs(dyaw) > 0.35 && tu > 0.04 && tu < 0.90) {
@@ -7410,10 +7723,18 @@ window.addEventListener("unhandledrejection", function(ev) {
       else if (f.receiveT > 0) { pose = "receive_glove"; yaw = f.receiveYaw != null ? f.receiveYaw : Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (isRecvThrow && (Math.hypot(f.tx - f.x, f.tz - f.z) <= 0.35 || Math.hypot(S.ball.x - f.x, S.ball.z - f.z) <= 1.6)) { pose = "receive_glove"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
       else if (f.throwFollowT > 0) {
-        pose = f.seatedThrow ? "throw_seated" : "throw"; yaw = f.throwYaw != null ? f.throwYaw : yaw;
+        const gsFollow = !!f.groundScoopThrow && !f.seatedThrow && p && p.kind === "hit" && !!p.groundScoop && p.groundScoop.owner === i;
+        pose = f.seatedThrow ? "throw_seated" : (gsFollow ? "ground_throw" : "throw"); yaw = f.throwYaw != null ? f.throwYaw : yaw;
         const ftArm = 1.0 + (1 - f.throwFollowT / 0.30) * 0.35;
         armVal = f.seatedThrow ? diveStopSeatedSp(ftArm) : ftArm;
         infieldThrow = !f.seatedThrow && !!(p && p.quickThrow);
+        if (gsFollow) {
+          // 땅볼 송구 팔로스루: 뒷발이 따라 나오는 만큼 루트도 실제로 앞으로 이동(1.00 → 1.35)
+          groundThrow = true;
+          const gpos = groundScoopPos(p, ftArm);
+          if (gpos) { f.x = gpos.x; f.z = gpos.z; clampToStadium(f); }
+          gazeOff = 0;
+        }
       } else {
         if (f.seatedThrow && !isHolder) f.seatedThrow = false;
         if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
@@ -7447,7 +7768,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       f._px0 = f.x; f._pz0 = f.z;
       // post-catch gaze: once receive_glove ends, keep watching the runner / ball / thrower smoothly
       // instead of instantly snapping back toward home plate (never overrides throw/dive/catch poses)
-      if (f.postGazeT > 0 && f.receiveT <= 0 && pose !== "throw" && pose !== "dive" && pose !== "wait_catch") {
+      if (f.postGazeT > 0 && f.receiveT <= 0 && pose !== "throw" && pose !== "ground_throw" && pose !== "dive" && pose !== "wait_catch") {
         f.postGazeT = Math.max(0, f.postGazeT - (dt || 0.016));
         const gp = postCatchFocus(f, i);
         if (gp && Math.hypot(gp.x - f.x, gp.z - f.z) > 0.4) yaw = Math.atan2(gp.x - f.x, gp.z - f.z);
@@ -7472,6 +7793,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           : (pose === "receive_glove") ? 10.0
           : (pose === "tag_slide") ? 10.0
           : (pose === "throw_seated") ? 10.0
+          : (pose === "ground_throw") ? (groundThrow && p && p.relaxedThrow ? 14.0 : 18.0)
           : (pose === "throw") ? 6.5
           : (pose === "run") ? 8.0
           : 3.5;
@@ -7484,7 +7806,15 @@ window.addEventListener("unhandledrejection", function(ev) {
         f.runPh = (f.runPh || 0) + dtm * freq;
         runPhase = f.runPh + i * 1.3;
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" && infieldThrow) ? gazeOff : runGaze, tag: tagProg });
+      // ground_throw: 포구 자리(공 로컬 좌표)를 현재 그려질 루트 회전(drawYaw) 기준으로 역변환 — 글러브가 정확히 공 위에 내려앉는다
+      let scoopBall = null;
+      if (groundThrow && p && p.groundScoop && p.groundScoop.owner === p.holder && p.pickupStart && S.throwAnim < 0.36) {
+        const yawR = f.drawYaw != null ? f.drawYaw : yaw;
+        const cs = Math.cos(yawR), sn = Math.sin(yawR);
+        const dxb = p.pickupStart.x - f.x, dzb = p.pickupStart.z - f.z;
+        scoopBall = { x: dxb * cs - dzb * sn, y: p.pickupStart.y, z: dxb * sn + dzb * cs };
+      }
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" || pose === "ground_throw") && infieldThrow ? gazeOff : runGaze, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20 });
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
