@@ -51,30 +51,30 @@
     display: flex; flex-direction: column; gap: 5px;
     pointer-events: none; z-index: 20; max-width: 560px; margin: 0 auto;
   }
-  .top-row { display: flex; align-items: center; gap: 5px; }
+  .top-row { display: flex; align-items: center; gap: 3px; }
   .scorebug {
     flex: 1; min-width: 0; display: flex; align-items: center; height: 38px;
     background: linear-gradient(180deg, rgba(12, 26, 44, 0.95), rgba(6, 15, 27, 0.93));
     border: 1px solid var(--line); border-radius: 11px; padding: 0 4px; overflow: hidden;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   }
-  .sb-side { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+  .sb-side { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; }
   .sb-side.home { justify-content: flex-start; }
   .sb-side.away { justify-content: flex-end; }
-  .sb-chip { width: 4px; height: 18px; border-radius: 2px; flex: none; }
+  .sb-chip { width: 3px; height: 17px; border-radius: 2px; flex: none; }
   .sb-chip.home { background: var(--home); box-shadow: 0 0 7px rgba(230, 57, 70, 0.75); }
   .sb-chip.away { background: var(--away); box-shadow: 0 0 7px rgba(59, 130, 246, 0.75); }
   .sb-name {
-    font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12px; font-weight: 700;
-    letter-spacing: 0.05em; color: #d7e4f0; white-space: nowrap; overflow: visible; flex: none;
+    font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 0; color: #d7e4f0; white-space: nowrap; overflow: visible; flex: none;
   }
   .sb-num {
-    font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 23px; line-height: 1;
-    font-weight: 700; color: #fff; min-width: 19px; text-align: center; font-variant-numeric: tabular-nums;
+    font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 21px; line-height: 1;
+    font-weight: 700; color: #fff; min-width: 16px; text-align: center; font-variant-numeric: tabular-nums;
   }
-  .sb-inn { display: flex; flex-direction: column; align-items: center; padding: 0 5px; margin: 0 1px; border-left: 1px solid rgba(255,255,255,0.09); border-right: 1px solid rgba(255,255,255,0.09); }
-  .sb-inn-main { font-size: 11px; font-weight: 800; color: var(--gold); white-space: nowrap; line-height: 1.15; }
-  .sb-inn-sub { font-size: 8.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; line-height: 1.1; }
+  .sb-inn { display: flex; flex-direction: column; align-items: center; padding: 0 3px; margin: 0 1px; border-left: 1px solid rgba(255,255,255,0.09); border-right: 1px solid rgba(255,255,255,0.09); flex: none; }
+  .sb-inn-main { font-size: 10px; font-weight: 800; color: var(--gold); white-space: nowrap; line-height: 1.15; }
+  .sb-inn-sub { font-size: 8px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; line-height: 1.1; }
   .mode-tabs {
     display: flex; gap: 2px; pointer-events: auto; flex: none;
     background: var(--panel); border: 1px solid var(--line);
@@ -82,14 +82,14 @@
   }
   .mode-btn {
     border: 0; background: transparent; color: var(--muted);
-    font-family: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: 0.02em;
-    padding: 0 10px; border-radius: 8px; cursor: pointer; min-height: 34px; min-width: 44px;
+    font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.01em;
+    padding: 0 7px; border-radius: 8px; cursor: pointer; min-height: 34px; min-width: 37px;
     transition: background 0.12s, color 0.12s;
   }
   .mode-btn.active { background: var(--gold); color: #1a1203; box-shadow: 0 2px 10px rgba(255, 209, 102, 0.35); }
   .icon-btn {
     pointer-events: auto; flex: none; border: 1px solid var(--line); background: var(--panel);
-    color: var(--text); border-radius: 11px; width: 38px; height: 38px; font-size: 15px; cursor: pointer;
+    color: var(--text); border-radius: 11px; width: 32px; height: 32px; font-size: 13px; cursor: pointer;
     backdrop-filter: blur(10px); padding: 0;
   }
 
@@ -275,6 +275,41 @@
     color: var(--text); font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer;
   }
 
+  /* ── 그래픽 품질 / FPS / 일시정지 ─────────────────── */
+  .perf-tools {
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 106px); right: 8px; z-index: 21;
+    display: flex; align-items: center; gap: 4px; pointer-events: none;
+  }
+  .fps-chip {
+    pointer-events: auto; cursor: pointer;
+    font-family: "Barlow Condensed", monospace; font-size: 11px; font-weight: 700; color: #cfe3f3;
+    background: rgba(6, 17, 30, 0.62); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+    padding: 2px 6px; line-height: 1.15; opacity: 0.85; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .fps-chip.warn { color: #fbbf24; }
+  .fps-chip.hidden-fps { opacity: 0.35; padding: 1px 5px; }
+  .quality-chip {
+    pointer-events: auto; font-family: inherit; font-size: 11px; font-weight: 800; color: #e7f0f7;
+    background: rgba(6, 17, 30, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
+    padding: 3px 8px; min-height: 24px; cursor: pointer; backdrop-filter: blur(8px); white-space: nowrap;
+  }
+  .quality-chip.auto { color: var(--gold); border-color: rgba(255, 209, 102, 0.45); }
+  .pause-btn { font-size: 13px; }
+  .pause-backdrop {
+    position: absolute; inset: 0; z-index: 45; background: rgba(3, 9, 16, 0.62); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .pause-backdrop.show { display: flex; }
+  .pause-card {
+    width: 100%; max-width: 322px; background: linear-gradient(180deg, #0f2338, #091726);
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 20px; padding: 22px 18px 16px;
+    text-align: center; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+  }
+  .pause-card h2 { margin: 2px 0 4px; font-size: 21px; font-weight: 900; letter-spacing: 0.01em; }
+  .pause-card p { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .pause-card .modal-switch { margin-top: 8px; }
+  .pause-card .ghost-btn { font-size: 12.5px; padding: 0 6px; min-height: 42px; }
+
   @media (max-height: 680px) {
     .action-btn { min-height: 48px; font-size: 17px; }
     .dock { gap: 4px; padding-top: 6px; }
@@ -306,6 +341,7 @@
         <button class="mode-btn active" data-mode="bat">타자</button>
         <button class="mode-btn" data-mode="pitch">투수</button>
       </div>
+      <button class="icon-btn pause-btn" id="pause-toggle" aria-label="일시정지">⏸️</button>
       <button class="icon-btn" id="sound-toggle" aria-label="소리 전환">🔊</button>
     </div>
 
@@ -328,6 +364,11 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div class="perf-tools" id="perf-tools">
+    <span class="fps-chip" id="fps-chip" title="탭: FPS 표시 전환">60 FPS</span>
+    <button class="quality-chip" id="quality-toggle" aria-label="그래픽 품질">보통</button>
   </div>
 
   <div class="metrics" id="metrics"></div>
@@ -360,6 +401,19 @@
     </div>
     <div class="dock-hint" id="pitch-hint">존을 탭해 코스를 정하고 [투구] → 게이지 초록 구간에서 탭!</div>
     <button class="action-btn" id="pitch-action-btn">⚾ 투구!</button>
+  </div>
+
+  <div class="pause-backdrop" id="pause-overlay">
+    <div class="pause-card">
+      <h2>⏸️ 일시정지</h2>
+      <p id="pause-sub">잠시 멈췄어요. 이어서 플레이하세요.</p>
+      <button class="primary-btn" id="pause-resume-btn">▶ 계속하기</button>
+      <div class="modal-switch">
+        <button class="ghost-btn" id="pause-restart-btn">처음으로</button>
+        <button class="ghost-btn" id="pause-bat-btn">타자</button>
+        <button class="ghost-btn" id="pause-pitch-btn">투수</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-backdrop" id="modal">
@@ -436,6 +490,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     boxBody: $("box-body"), modalPoints: $("modal-points"), modalBest: $("modal-best"),
     retryBtn: $("retry-btn"), modalBatBtn: $("modal-bat-btn"), modalPitchBtn: $("modal-pitch-btn"),
     soundBtn: $("sound-toggle"),
+    pauseBtn: $("pause-toggle"), pauseOverlay: $("pause-overlay"), pauseSub: $("pause-sub"),
+    pauseResumeBtn: $("pause-resume-btn"), pauseRestartBtn: $("pause-restart-btn"),
+    pauseBatBtn: $("pause-bat-btn"), pausePitchBtn: $("pause-pitch-btn"),
+    fpsChip: $("fps-chip"), qualityToggle: $("quality-toggle"),
     metrics: $("metrics"), fx: $("fx")
   };
 
@@ -616,6 +674,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   const BASE_POS = [null, { x: 19.4, z: 19.4 }, { x: 0, z: 38.8 }, { x: -19.4, z: 19.4 }];
   const SPRINT_2B = 10.8;   // 2루 도전 구간(1B→2B) 전력질주 속도 — 일반 타자 주루 9.3 m/s 대비 약 +16%
   const SLIDE_2B_ZONE = 3.8; // 2루 베이스까지 이 거리 안으로 들어오면 피트퍼스트 슬라이딩 진입
+  const SLIDE_BOOST = 1.14;  // 슬라이딩 구간(베이스 3.8m 전) 소폭 가속 +14% — 세이프 타이밍·타격감
   const TAG_SLIDE_DUR = 0.42; // 슬라이딩 태그(수비수 글러브를 낮게 찍어 내리는 동작) 지속 시간(초)
   const HOME_POS = { x: 0, z: 0.08 };
   const BATTER_BOX = { x: -0.74, z: 0.26 };
@@ -754,7 +813,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     batSwing: 0, pitchAnim: 0, throwAnim: 0, batterLeftBox: false, swingToContact: 0, swingRate: 0,
     zoneMark: null,
     shake: 0, hitStop: 0,
-    gameOver: false
+    gameOver: false,
+    paused: false
   };
   let bannerTimerHandle = null;
   let calloutTimerHandle = null;
@@ -1030,7 +1090,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f.x = f.hx; f.z = f.hz; f.tx = f.hx; f.tz = f.hz; f.yaw = Math.atan2(-f.hx, -f.hz);
-      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0; f.seatedThrow = false; f._diveRecover = 0; f._coverFrom = null; f._coverT = 0;
+      f.drawYaw = null; f.postGazeT = 0; f.postGazeSrc = null; f.runPh = 0; f.vx = 0; f.vz = 0; f.seatedThrow = false; f._diveRecover = 0; f._coverFrom = null; f._coverT = 0; f._chase = false;
     }
   }
   function resetPitcher() {
@@ -1084,12 +1144,15 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dx = f.tx - f.x, dz = f.tz - f.z; const d = Math.hypot(dx, dz);
       // cover men (forcing a runner at a base) sprint the full way and brake only on the bag
       const coverRun = !!f._coverSprint;
+      const chaseRun = !!f._chase && !coverRun;
       const maxSpd = (S.phase === "play") ? f.speed * (coverRun ? 1.26 : 1) : Math.min(f.speed, 3.2);
       // smooth acceleration ramp + braking curve as fielder approaches target
-      const arrive = clamp(d / (coverRun ? 0.30 : 2.2), 0, 1);
+      // (chasing a ground ball: sprint right to the ball — the old 2.2m easy-settle brake made him stop ~2m short
+      //  and reach for a dive instead of fielding it cleanly in a low ready stance)
+      const arrive = clamp(d / (coverRun ? 0.30 : (chaseRun ? 0.45 : 2.2)), 0, 1);
       const tgtVx = d > 0.08 ? (dx / d) * maxSpd * arrive : 0;
       const tgtVz = d > 0.08 ? (dz / d) * maxSpd * arrive : 0;
-      const accel = d > 0.08 ? (coverRun ? 10.0 : 6.2) : 9.0;
+      const accel = d > 0.08 ? (coverRun ? 10.0 : (chaseRun ? 8.0 : 6.2)) : 9.0;
       const k = 1 - Math.exp(-dt * accel);
       f.vx = (f.vx || 0) + (tgtVx - (f.vx || 0)) * k;
       f.vz = (f.vz || 0) + (tgtVz - (f.vz || 0)) * k;
@@ -1138,7 +1201,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     clampToStadium(p);
   }
   function updateFieldersIdle(dt) {
-    for (let i = 0; i < S.fielders.length; i++) { const f = S.fielders[i]; f.tx = f.hx; f.tz = f.hz; }
+    for (let i = 0; i < S.fielders.length; i++) { const f = S.fielders[i]; f.tx = f.hx; f.tz = f.hz; f._chase = false; }
     S.pitcher.tx = 0; S.pitcher.tz = MOUND_Z;
     moveFielders(dt); movePitcher(dt);
   }
@@ -1193,6 +1256,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.gameOver = false;
     S.st = { kBat: 0, kPitch: 0, kBatSwing: 0, kBatLook: 0, kPitchSwing: 0, kPitchLook: 0, bbBat: 0, bbPitch: 0, hardResolve: 0, batted: 0, foulContact: 0, hr: 0, caught: 0, sacFly: 0, batterOut: 0, single: 0, double: 0, triple: 0, infieldSingle: 0, runnerOut: 0, maxExitKmh: 0, maxHrDist: 0, grades: { PERFECT: 0, GREAT: 0, GOOD: 0, EARLY: 0, LATE: 0, MISS: 0 }, swings: 0, swingIn: 0, swingOut: 0, barrel: 0, barrelHR: 0, battedByAI: 0 };
     S.selectedPitch = pitcherOf("home").arsenal[0];
+    S.paused = false; perf.paused = false; perf.frameAcc = 0;
+    if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
+    if (ui.pauseBtn) { ui.pauseBtn.textContent = "⏸️"; ui.pauseBtn.setAttribute("aria-label", "일시정지"); }
     if (ui.modal) ui.modal.classList.remove("show");
     if (typeof document !== "undefined" && document.querySelectorAll) {
       document.querySelectorAll(".mode-btn").forEach((b) => { if (b && b.classList) b.classList.toggle("active", b.dataset && b.dataset.mode === S.mode); });
@@ -1555,6 +1621,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // User input handlers
   // ─────────────────────────────────────────────────────────────
   function onFieldTap(x, y) {
+    if (S.paused) return;
     if (S.phase === "over" || S.phase === "break" || S.phase === "dead") return;
     if (S.mode === "bat") {
       if (S.phase === "pitch") judgeUserSwing();
@@ -1564,6 +1631,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
   }
   function onActionBtn() {
+    if (S.paused) return;
     if (S.phase === "over" || S.phase === "break" || S.phase === "dead") return;
     if (S.mode === "bat") {
       if (S.phase === "pitch") judgeUserSwing();
@@ -1711,6 +1779,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { x: from.x + dx / d * L, z: from.z + dz / d * L };
   }
 
+  // 낮은 라인드라이브(원바운드 포함): 내야 다이빙 스톱 대신 자세를 낮추고 기다렸다가 포구→송구.
+  // 진짜 땅볼(launch < 4)의 옆으로 벗어난 다이빙 스톱은 그대로 허용한다.
+  function isLowLineDrive(play) { return !!play && play.launch >= 4 && play.launch <= 15; }
+
   function predictHR(b) {
     let x = b.x, y = b.y, z = b.z, vx = b.vx, vy = b.vy, vz = b.vz;
     const dt = 0.06, drag = Math.pow(0.75, dt);
@@ -1760,7 +1832,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     // an air ball is catchable in its last ~0.27s (descending through glove height within the 1.32m catch radius)
     const reachT = landT - 0.27;
-    const clearHit = isFair && !isHR && (isWall || (landDist >= 24 && landT > 0.27 && minEta > reachT));
+    // clearHit: 수비가 닿지 못하는 안타성 타구 — 얕은 블룹(14~23m)도 포함하고 홈런(isHR)도 즉시 출발한다.
+    // 루틴 플라이 아웃(minEta <= reachT)은 false → 'lead' 유지(태그업·리터치 보존).
+    const clearHit = isFair && (isHR || isWall || (landT > 0.27 && minEta > reachT));
     return { clearHit: clearHit, landX: x, landZ: z, landT: landT, landDist: landDist, isFair: isFair, isWall: isWall, isHR: isHR, minEta: minEta };
   }
 
@@ -1860,11 +1934,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     list.push(br);
     S.runners = list;
     S.batterLeftBox = !willHR;
-    // clear hit read (line drive / gap / wall): everyone breaks off the bat — no waiting for the bounce.
+    // clear hit read (line drive / gap / wall / shallow bloop / home run): everyone breaks off the bat — no waiting for the bounce.
     // Ambiguous fly balls (clearHit false) stay in "lead" so routine fly-outs keep their tag-up rules.
     if (hitRead && hitRead.clearHit && S.play) {
-      S.play.runnersCommitted = true;
-      goOnHit(hitRead.landX, hitRead.landZ);
+      commitClearHit(hitRead);
     }
   }
 
@@ -1875,9 +1948,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     const depth = Math.hypot(bx, bz);
     if (depth > play.depthMax) play.depthMax = depth;
     const d = play.depthMax;
+    // 보너스 기준을 타자 2루타·갭·3루타 기준과 일치시킨다(기존 d>=60/84는 타자 d>=56/갭44·80과 어긋나
+    // 44~60m 깨끗한 안타·갭 타구에서 비포스 주자가 서 있었다).
+    const isGap = Math.abs(play.spray || 0) >= 10 && d >= 44;
     let bonus;
-    if (d >= 84) bonus = 2;
-    else if (d >= 60) bonus = 1;
+    if (d >= 80) bonus = 2;
+    else if (d >= 56 || isGap) bonus = 1;
     else bonus = 0;
     const forced = play.forcedAtPlay || [false, false, false];
     let prevDest = 5, minDest = 9;
@@ -1896,7 +1972,6 @@ window.addEventListener("unhandledrejection", function(ev) {
     let bDest = 1;
     // 공기저항(0.75^dt) 때문에 잘 맞은 타구도 50~60m에서 죽으므로, 기존 74m/92m 기준은 2루타·3루타가 거의 없었다.
     // 2루타 56m(갭 44m), 3루타 80m(담장 82m)으로 낮춰 정상적인 2루타 빈도로 맞춘다.
-    const isGap = Math.abs(play.spray || 0) >= 10 && d >= 44;
     if (play.wallHit) bDest = d >= 82 ? 3 : 2;
     else if (d >= 80) bDest = 3;
     else if (d >= 56 || isGap) bDest = 2;
@@ -1906,6 +1981,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       br.dest = Math.max(1, bDest);
       if (br.dest > br.cur && br.state !== "run") br.state = "run";
     }
+  }
+
+  // 홈런성 타구: 주자들이 담장 통과를 기다리지 않고 타격 순간 바로 홈을 향해 출발한다.
+  // (펜스를 넘기 전에 3루 주자가 먼저 홈을 밟을 수 있어 콜아웃은 onRunnerScores에서 willHR로 억제하고,
+  //  onHomeRun이 속도·트롯을 이어받는다.)
+  function startHomeRunRunners() {
+    const play = S.play; if (!play || play.foulContact || play.hr) return;
+    for (let i = 0; i < S.runners.length; i++) {
+      const r = S.runners[i];
+      if (r.state === "out" || r.state === "score" || r.isBatter) continue;
+      r.state = "run"; r.dest = 4; r.hrTrot = true;
+    }
+    play.runnersCommitted = true;
+  }
+  // 공중 판독이 '명백한 안타/홈런'이면 즉시 주자 출발 (파울·루틴 플라이 아웃은 clearHit=false라 호출되지 않는다)
+  function commitClearHit(read) {
+    const play = S.play; if (!play || play.foulContact) return;
+    play.runnersCommitted = true;
+    if (read.isHR || play.willHR) startHomeRunRunners();
+    else goOnHit(read.landX, read.landZ);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -2189,7 +2284,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.runsThisInning[r.team]++;
     const play = S.play;
     if (S.mode === "bat" && r.team === "home") { S.points += 80; buzz(35); }
-    if (!(play && play.hr)) {
+    // 홈런 예고(willHR) 중 펜스를 넘기기 전에 주자가 먼저 홈을 밟아도 '득점!' 콜아웃은 홈런 배너에 맡긴다
+    if (!(play && (play.hr || play.willHR))) {
       showCallout("득점!", `${TEAMS[r.team].name} ${S.runs.home} : ${S.runs.away}`, "#ffd166", 650);
     }
     playSound("cheer");
@@ -2220,6 +2316,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         // 2루를 노리는 주자(1B→2B, dest 2 이상)는 이 구간에서만 전력질주 — 평소 1루 주루·타자 기본 속도는 그대로
         if (r.cur === 1 && r.dest >= 2) sp = Math.max(sp, SPRINT_2B);
         else if (r.isBatter && r.cur === 1) sp *= (S.play && S.play.wallHit) ? 1.20 : 0.93;
+        // 슬라이딩 구간(베이스 3.8m 전): 피트퍼스트 진입과 같은 조건(canSlideToBase)에서만 소폭 가속 +14%
+        // (홈런 산책 hrTrot·볼넷 walk·중간 베이스 통과는 canSlideToBase가 false라 자동 제외)
+        if (d <= SLIDE_2B_ZONE && canSlideToBase(r, wp)) sp *= SLIDE_BOOST;
         const step = sp * dt;
         if (d <= step || d < 0.04) {
           r.x = tgt.x; r.z = tgt.z; r.cur = wp;
@@ -2234,28 +2333,37 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
   }
 
+  // ── 지면(흙/잔디) 마찰: updatePlay의 실제 굴러가는 공 물리와 computeGroundChaser·predictGroundThrough의
+  //    예측이 '같은 함수'를 쓰도록 한 곳에 모은다. (예전엔 실제 구름 0.55^dt·바운드 0.85, 예측은 공중 0.84까지 섞여 달랐다)
+  //    내야 흙(반경 32m 안)은 바운드 수평 0.80·구름 0.35/s, 외야 잔디는 조금 더 강하게 0.76·0.31/s.
+  const GROUND_DIRT = { bounce: 0.80, roll: 0.35 };
+  const GROUND_GRASS = { bounce: 0.76, roll: 0.31 };
+  function groundSurface(x, z) { return Math.hypot(x, z) < 32 ? GROUND_DIRT : GROUND_GRASS; }
+  function stepGroundBall(b, h) {
+    // b = { x, y, z, vx, vy, vz } — updatePlay ground 단계와 같은 적분·바운드·마찰. 바운드하면 true.
+    b.vy += GRAV * h;
+    b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+    if (b.y <= 0.14) {
+      b.y = 0.14;
+      const gs = groundSurface(b.x, b.z);
+      if (Math.abs(b.vy) > 1.8) { b.vy = -b.vy * 0.46; b.vx *= gs.bounce; b.vz *= gs.bounce; return true; }
+      b.vy = 0;
+      const fr = Math.pow(gs.roll, h);
+      b.vx *= fr; b.vz *= fr;
+    }
+    return false;
+  }
+
   // Find the earliest point on the rolling/bouncing ball's path that a fielder can ACTUALLY reach in front of it
   function computeGroundChaser() {
     const b = S.ball;
     const pts = [];
-    let x = b.x, z = b.z, vx = b.vx, vz = b.vz, y = b.y, vy = b.vy;
+    const sb = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz };
     const step = 0.07;
     for (let i = 0; i <= 62; i++) {
-      pts.push({ x: x, z: z, t: i * step });
-      const airborne = y > 0.20 || Math.abs(vy) > 1.2;
-      const fr = airborne ? Math.pow(0.84, step) : Math.pow(0.55, step);
-      vx *= fr; vz *= fr;
-      if (airborne) {
-        vy += GRAV * step;
-        y += vy * step;
-        if (y <= 0.14) {
-          y = 0.14;
-          if (Math.abs(vy) > 1.8) { vy = -vy * 0.46; vx *= 0.85; vz *= 0.85; }
-          else vy = 0;
-        }
-      }
-      x += vx * step; z += vz * step;
-      if (Math.hypot(x, z) > FENCE_DIST - 0.8) { pts.push({ x: x, z: z, t: (i + 1) * step }); break; }
+      pts.push({ x: sb.x, z: sb.z, t: i * step });
+      stepGroundBall(sb, step);
+      if (Math.hypot(sb.x, sb.z) > FENCE_DIST - 0.8) { pts.push({ x: sb.x, z: sb.z, t: (i + 1) * step }); break; }
     }
     let bestIdx = -1, bestP = null, bestScore = 1e9;
     for (let i = 0; i < S.fielders.length; i++) {
@@ -2277,6 +2385,32 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (bestIdx < 0) { bestIdx = 4; bestP = pts[pts.length - 1]; }
     return { idx: bestIdx, x: bestP.x, z: bestP.z };
+  }
+
+  // 굴러가는 땅볼이 내야수를 지나쳐 외야로 빠질지 실제와 같은 stepGroundBall로 끝까지 굴려 예측한다.
+  // 내야수(0..3) 누구도 그 경로에 computeGroundChaser와 같은 도달 모델(reach)로 닿지 못하면 '통과'.
+  // depth = 예상 정지(또는 담장) 지점의 깊이 → goOnHit가 수비수가 잡기 전에 주자를 출발시킨다.
+  function predictGroundThrough() {
+    const b = S.ball;
+    const sb = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz };
+    const step = 0.05;
+    let through = true, ex = sb.x, ez = sb.z, maxD = Math.hypot(sb.x, sb.z);
+    for (let i = 1; i <= 90; i++) {
+      stepGroundBall(sb, step);
+      const t = i * step;
+      const d = Math.hypot(sb.x, sb.z);
+      if (d > maxD) maxD = d;
+      ex = sb.x; ez = sb.z;
+      if (through) {
+        for (let fi = 0; fi < 4; fi++) {
+          const f = S.fielders[fi];
+          const reach = Math.max(0, t - 0.18) * f.speed + 0.55;
+          if (Math.hypot(f.x - sb.x, f.z - sb.z) <= reach) { through = false; break; }
+        }
+      }
+      if (d > FENCE_DIST - 0.8 || Math.hypot(sb.vx, sb.vz) < 0.5) break;
+    }
+    return { through: through, x: ex, z: ez, depth: maxD };
   }
 
   function updateFieldersAI(dt) {
@@ -2321,6 +2455,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f._coverSprint = false;
+      f._chase = !!chasing && i === chaser;
       if (throwing) {
         if (play.holder === i) { f.tx = f.x; f.tz = f.z; }
         else if (play.throwTarget === 200 && i === 2) {
@@ -2389,6 +2524,8 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function beginThrow(idx) {
     const play = S.play, f = getDefender(idx);
+    const _diveWas = f.diveT > 0;
+    if (_diveWas && !play.divingStop) f.diveT = 0;   // 공을 잡았으면 남은 다이빙 자세를 끊고 바로 일어서 송구
     const pDepth = Math.hypot(S.ball.x, S.ball.z);
     play.pickupDepth = pDepth;
     play.pickupInfielder = idx <= 3 || idx === 7;
@@ -2452,7 +2589,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
     const turnAng = Math.abs(Math.atan2(Math.sin(destYaw - f.yaw), Math.cos(destYaw - f.yaw)));
     const chaseDist = Math.hypot(f.x - f.hx, f.z - f.hz);
-    const wasDiving = f.diveT > 0 || f.pose === "dive" || !!play.divingStop;
+    const wasDiving = _diveWas || f.diveT > 0 || f.pose === "dive" || !!play.divingStop;
     let windup = 0.44;
     let throwFactor = 1.02;
     if (play.divingStop) {
@@ -2872,7 +3009,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     const d = Math.hypot(b.x, b.z) + b.y * 1.15;
     play.hrDist = d;
     const alive = S.runners.filter((r) => r.state !== "out" && r.state !== "score");
-    play.hrRBI = Math.max(1, alive.length);
+    // 타격 직후 바로 출발한 주자가 펜스를 넘기기 전에 이미 홈을 밟았을 수 있다 → 타점에 합산
+    const scoredEarly = Math.max(0, S.runs[battingTeam()] - play.runsAtStart);
+    play.hrRBI = Math.max(1, alive.length + scoredEarly);
     for (let i = 0; i < S.runners.length; i++) {
       const r = S.runners[i];
       if (r.state === "out" || r.state === "score") continue;
@@ -2893,9 +3032,10 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function spawnFireworks(x, y, z) {
     const cols = ["#ffd166", "#ff6b6b", "#38bdf8", "#4ade80", "#f472b6", "#ffffff"];
+    const fwK = (typeof perf !== "undefined" && perf.particleK) || 1;
     for (let k = 0; k < 5; k++) {
       const cx = x + (Math.random() - 0.5) * 30, cy = y + 5 + Math.random() * 14, cz = z + (Math.random() - 0.5) * 20;
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < Math.max(4, Math.round(26 * fwK)); i++) {
         const a = Math.random() * TAU, e = Math.random() * Math.PI - Math.PI / 2;
         const sp = 3 + Math.random() * 8;
         particles.push({ x: cx, y: cy, z: cz, vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.abs(Math.sin(e)) * sp + 2, vz: Math.sin(a) * Math.cos(e) * sp, life: 1 + Math.random() * 0.6, color: cols[Math.floor(Math.random() * cols.length)], grav: 0.35, size: 0.16 });
@@ -3100,7 +3240,8 @@ window.addEventListener("unhandledrejection", function(ev) {
             // fair landing / first bounce
             play.stage = "ground"; play.stageT = 0; play.bouncePos = { x: b.x, z: b.z };
             playSound("bounce"); spawnParticles(b.x, 0.16, b.z, "#a3e635", 10);
-            b.vy = -Math.abs(b.vy) * 0.42; b.vx *= 0.86; b.vz *= 0.86;
+            const gs0 = groundSurface(b.x, b.z);
+            b.vy = -Math.abs(b.vy) * 0.42; b.vx *= gs0.bounce; b.vz *= gs0.bounce;
             goOnHit(b.x, b.z);
           }
         } else if (!play.foulContact && !play.runnersCommitted && play.t >= 0.28) {
@@ -3108,21 +3249,16 @@ window.addEventListener("unhandledrejection", function(ev) {
           // prediction → send the runners before the ball lands. (Real bounce / wall goOnHit below stays.)
           const read = predictHitRead(b);
           if (read.isFair && ((b.y <= 3.6 && read.landT > 0.27 && read.minEta > read.landT - 0.27) || read.clearHit)) {
-            goOnHit(read.landX, read.landZ);
-            play.runnersCommitted = true;
+            commitClearHit(read);
           }
         }
       } else {
-        b.vy += GRAV * dt;
-        b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        // 지면 물리(바운드 수평 감속 0.76~0.80 · 구름 마찰 0.31~0.35/s)는 computeGroundChaser 예측과 같은 stepGroundBall
+        const bounced = stepGroundBall(b, dt);
         pushTrail(b, 14);
         const dNow = Math.hypot(b.x, b.z);
         if (dNow > play.maxDist) play.maxDist = dNow;
-        if (b.y <= 0.14) {
-          b.y = 0.14;
-          if (Math.abs(b.vy) > 1.8) { b.vy = -b.vy * 0.46; b.vx *= 0.85; b.vz *= 0.85; playSound("bounce"); spawnParticles(b.x, 0.15, b.z, "#a3e635", 5); }
-          else { b.vy = 0; const fr = Math.pow(0.55, dt); b.vx *= fr; b.vz *= fr; }
-        }
+        if (bounced) { playSound("bounce"); spawnParticles(b.x, 0.15, b.z, "#a3e635", 5); }
         // outfield wall rebound (ground / one-hop into the wall = automatic double!)
         if (b.y < FENCE_H && dNow > FENCE_DIST - 0.6 && Math.abs(b.x) < b.z) {
           const nx = b.x / dNow, nz = b.z / dNow;
@@ -3134,6 +3270,12 @@ window.addEventListener("unhandledrejection", function(ev) {
             spawnParticles(b.x, Math.max(0.25, b.y), b.z, "#ffd166", 14);
             goOnHit(b.x, b.z);
           }
+        }
+        // 내야를 뚫고 굴러가는 땅볼: 외야수가 잡기 전에 예상 정지 지점으로 주자 출발을 즉시 갱신
+        // (예전엔 외야수가 공을 잡는 beginThrow에서야 goOnHit가 불려 비포스 2·3루 주자가 그때까지 'lead'로 서 있었다)
+        if (!play.foul && !play.foulContact && !play.wallHit) {
+          const thru = predictGroundThrough();
+          if (thru.through && thru.depth > play.depthMax + 0.5) goOnHit(thru.x, thru.z);
         }
         if (play.foul) {
           play.foulTimer -= dt;
@@ -3157,6 +3299,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const canCatchFoul = !isFoulBall || (play.launch >= 36 && play.t >= 0.88);
         const catchRad = isFoulBall ? 0.95 : 1.32;
         const isLiner = play.launch < 16.5 && play.exit >= 25.5;
+        const isLowDrive = play.launch <= 15;   // 직선타·낮은 라인드라이브: 공중 다이빙 금지(자세 낮추고 기다렸다가 포구→송구)
         const pitcherCanCatchAir = play.launch >= 35 && b.vy < 0 && play.t >= 0.75;
         // swept catch test along this frame's ball step — a 45 m/s fly ball must never tunnel
         // through a fielder between frames when the frame rate dips (dt up to 0.05s)
@@ -3181,7 +3324,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           if (swCand >= 0) onCatch(swCand);
         } else if (swCand >= 0) {
           onCatch(swCand);
-        } else if (!isFoulBall && cand !== 7 && cd >= 1.22 && cd < 1.68 && b.y <= 0.45 && b.vy < 0 && b.y > 0.06 && play.t > 0.55 && !(play.diveTried && play.diveTried[cand])) {
+        } else if (!isFoulBall && !isLowDrive && cand !== 7 && cd >= 1.22 && cd < 1.68 && b.y <= 0.45 && b.vy < 0 && b.y > 0.06 && play.t > 0.55 && !(play.diveTried && play.diveTried[cand])) {
           if (!play.diveTried) play.diveTried = {};
           play.diveTried[cand] = true;
           // only a fraction of genuinely out-of-reach balls become a desperate dive attempt
@@ -3214,13 +3357,14 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         if (pickCand >= 0) {
           beginThrow(pickCand);
-        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 9.0) {
+        } else if (!play.foul && !play.foulContact && play.t > (play.reaction || 0) * 0.45 && Math.hypot(b.vx, b.vz) > 9.0 && !isLowLineDrive(play)) {
           // infield diving knock-down stop → seated throw across the diamond!
           // tried aggressively by distance (near balls nearly always, long reaches mostly), but long reaches usually get through
           let diveCand = -1, diveD = 2.35, diveNear = false;
           const spdG = Math.hypot(b.vx, b.vz) || 1;
           for (let i = 0; i <= 3; i++) {
             if (play.infieldDiveTried && play.infieldDiveTried[i]) continue;
+            if (i !== play.chaserIdx) continue;   // 타구를 쫓는 수비수만 다이빙 시도(옆에서 지나가는 다른 내야수는 손도 대지 않는다)
             const fl = S.fielders[i];
             const u = clamp(((fl.x - _pbx) * dxS + (fl.z - _pbz) * dzS) / l2, 0, 1);
             const px2 = _pbx + dxS * u, pz2 = _pbz + dzS * u;
@@ -3240,10 +3384,22 @@ window.addEventListener("unhandledrejection", function(ev) {
             if (!play.infieldDiveLog) play.infieldDiveLog = [];
             const diveRec = { cand: diveCand, dd: +diveD.toFixed(2), near: nearDive, fired: false, stop: false };
             play.infieldDiveLog.push(diveRec);
-            if (Math.random() < (nearDive ? 0.95 : 0.78)) {
+            // 루틴한 정면 땅볼 금지: 지금 화면에서 1.25m 밖이어도 공이 계속 이 수비수 쪽으로 굴러와
+            // 곧 포구 반경 안에 들어오면 다이빙하지 않는다 — 자세를 낮추고 기다렸다가 포구→송구.
+            const fcheck = S.fielders[diveCand];
+            const fb = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz };
+            let willRollIn = false;
+            for (let sfi = 1; sfi <= 14; sfi++) {
+              stepGroundBall(fb, 0.05);
+              if (Math.hypot(fb.x - fcheck.x, fb.z - fcheck.z) <= 1.35) { willRollIn = true; break; }
+            }
+            if (willRollIn) diveRec.skip = "rollin";
+            // 여기까지 오는 건 정상 포구 반경 밖으로 옆으로 빠지는 타구뿐이고, 그중에서도 가끔(약 30%·12%)만
+            // 다이빙 스톱이 나온다.
+            if (!willRollIn && Math.random() < (nearDive ? 0.30 : 0.12)) {
               const df = S.fielders[diveCand];
               const dyaw = Math.atan2(b.x - df.x, b.z - df.z);
-              const willStop = Math.random() < (nearDive ? 0.62 : 0.36);
+              const willStop = Math.random() < (nearDive ? 0.55 : 0.30);
               diveRec.fired = true; diveRec.stop = willStop;
               // dive-stop: the dive/skid lasts only the first 38% of the seated-throw windup (≈0.40s);
               // otherwise a full 4-phase dive (0.88s) that recovers to his feet.
@@ -3424,6 +3580,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // Main update tick
   // ─────────────────────────────────────────────────────────────
   function tick(dt) {
+    if (S.paused) return;
     if (!(dt > 0)) return;
     if (dt > 0.05) dt = 0.05;
     S.t += dt;
@@ -3504,6 +3661,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   let hitStop = 0;
   const particles = [];
   function spawnParticles(x, y, z, color, count) {
+    count = Math.max(1, Math.round(count * ((typeof perf !== "undefined" && perf.particleK) || 1)));
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU, sp = 2 + Math.random() * 7;
       particles.push({ x: x, y: y, z: z, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 6, vz: Math.sin(a) * sp, life: 1, color: color, grav: 0.5, size: 0.06 });
@@ -3519,6 +3677,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 무광 흙먼지 퍼프의 per-particle 베이지 틴트(텍스처의 황토/베이지 톤에 곱해지는 밝기 배율 — 흰색에 가까울수록 텍스처 색 그대로)
   const SLIDE_DUST_TINTS = ["#ffffff", "#fff7ea", "#f9eedb", "#f3e3ca"];
   function spawnSlideDust(x, z, dirX, dirZ, count) {
+    count = Math.max(2, Math.round(count * ((typeof perf !== "undefined" && perf.particleK) || 1)));
     for (let i = 0; i < count; i++) {
       const a = slideDustRng() * TAU, sp = 0.5 + slideDustRng() * 1.5;
       const along = 0.35 + slideDustRng() * 0.95;
@@ -3546,7 +3705,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ── contact spark streaks: tight directional burst along the batted-ball vector ──
   function spawnHitSparks(b, params, tier) {
     if (!ENG.sparkList) return;
-    const n = tier === "barrel" ? 30 : (tier === "great" ? 16 : 8);
+    const n = Math.max(3, Math.round((tier === "barrel" ? 30 : (tier === "great" ? 16 : 8)) * ((typeof perf !== "undefined" && perf.particleK) || 1)));
     const v = Math.hypot(b.vx, b.vy, b.vz) || 30;
     const dx = b.vx / v, dy = b.vy / v, dz = b.vz / v;
     for (let i = 0; i < n; i++) {
@@ -4839,6 +4998,22 @@ window.addEventListener("unhandledrejection", function(ev) {
       handWorldL: new T3.Vector3(), handWorldR: new T3.Vector3(),
       batTip: new T3.Vector3(), batHandle: new T3.Vector3()
     };
+    // low-quality fake circular ground shadow (only shown when shadow maps are off)
+    if (!opts.noBlob) {
+      if (!ENG.blobMat) {
+        const bc = mkCanvas(64, 64), bx2 = bc.getContext("2d");
+        const gr = bx2.createRadialGradient(32, 32, 2, 32, 32, 31);
+        gr.addColorStop(0, "rgba(0,0,0,0.58)"); gr.addColorStop(0.55, "rgba(0,0,0,0.30)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        bx2.fillStyle = gr; bx2.fillRect(0, 0, 64, 64);
+        ENG.blobMat = new T3.MeshBasicMaterial({ map: toTexture(bc), transparent: true, depthWrite: false, fog: false });
+        ENG.blobGeo = new T3.PlaneGeometry(1.25, 1.25);
+      }
+      const blob = new T3.Mesh(ENG.blobGeo, ENG.blobMat);
+      blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.035, 0); blob.renderOrder = 2; blob.visible = false;
+      g.add(blob);
+      if (!ENG.blobs) ENG.blobs = [];
+      ENG.blobs.push(blob);
+    }
     worldGroup.add(g);
     return rig;
   }
@@ -6411,8 +6586,10 @@ window.addEventListener("unhandledrejection", function(ev) {
         else {
           const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
           const isAirChaser = p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i;
+          // 낮은 직선타(launch <= 15)는 글러브를 위로 든 wait_catch 대신 낮은 ready_field 자세로 기다린다
+          const lowWait = !!p && p.kind === "hit" && p.launch <= 15;
           if (!isAirChaser) f._waitCatch = false;
-          else if (distToTgt <= 1.25 && S.ball.y > 0.9) f._waitCatch = true;
+          else if (distToTgt <= 1.25 && S.ball.y > 0.9 && !lowWait) f._waitCatch = true;
           else if (distToTgt > 2.15) f._waitCatch = false;
           if (f._waitCatch) {
             pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
@@ -7118,7 +7295,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         ENG.flash.quaternion.copy(camera3.quaternion);
         const fsc = fs.size * (0.72 + 3.3 * Math.pow(fu, 0.55));
         ENG.flash.scale.set(fsc, fsc, fsc);
-        ENG.flash.material.opacity = Math.pow(1 - fu, 1.30) * (fs.barrel ? 1.0 : 0.8);
+        ENG.flash.material.opacity = Math.pow(1 - fu, 1.30) * (fs.barrel ? 1.0 : 0.8) * ((typeof perf !== "undefined" && perf.glowK) || 1);
         ENG.flash.material.color.setHex(fs.barrel ? 0xfff3c8 : 0xffffff);
       }
     }
@@ -7369,11 +7546,120 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   // ─────────────────────────────────────────────────────────────
+  // Graphics quality (높음/보통/낮음) · FPS 표시 · 60fps 자동 하향(Auto-Governor) · 60fps 캡
+  //   높음: DPR ≤ 2.0 · 2048 섀도우(PCFSoft) · 파티클 100%
+  //   보통(기본): DPR ≤ 1.25 · 1024 섀도우(PCF) · 파티클 85%   ← 저사양/내장그래픽 PC의 기본값
+  //   낮음: DPR 1.0 · 섀도우맵 끔(가벼운 원형 blob 그림자) · 파티클 50% · 글로우 50% · 안티앨리어싱 없음(부팅 시)
+  // ─────────────────────────────────────────────────────────────
+  const QUALITY_CFG = {
+    high:   { key: "high",   label: "높음", dprCap: 2.0,  shadow: true,  shadowSize: 2048, shadowType: "soft",  particles: 1.0,  glow: 1.0 },
+    medium: { key: "medium", label: "보통", dprCap: 1.25, shadow: true,  shadowSize: 1024, shadowType: "pcf",   particles: 0.85, glow: 0.85 },
+    low:    { key: "low",    label: "낮음", dprCap: 1.0,  shadow: false, shadowSize: 512,  shadowType: "basic", particles: 0.5,  glow: 0.5 }
+  };
+  const QUALITY_ORDER = ["high", "medium", "low"];
+  const perf = {
+    level: "medium", saved: "medium", auto: false,
+    particleK: 0.85, glowK: 0.85,
+    showFps: true, fps: 60, frames: 0, winDur: 0, lastDrop: 0, warmUntil: 0,
+    highRefresh: false, cap60: true, rafSamples: [], probeN: 0, frameAcc: 0,
+    paused: false
+  };
+  try {
+    const q0 = localStorage.getItem("baseball3d_v26_quality");
+    if (q0 && QUALITY_CFG[q0]) perf.saved = q0;
+    if (localStorage.getItem("baseball3d_v26_fps") === "0") perf.showFps = false;
+  } catch (e) {}
+  perf.level = perf.saved;
+  function qualityCfg() { return QUALITY_CFG[perf.level] || QUALITY_CFG.medium; }
+  function updateFpsChip() {
+    if (!ui.fpsChip) return;
+    ui.fpsChip.classList.toggle("hidden-fps", !perf.showFps);
+    ui.fpsChip.textContent = perf.showFps ? (Math.round(perf.fps) + " FPS") : "·";
+    ui.fpsChip.classList.toggle("warn", perf.showFps && perf.fps < 52);
+  }
+  function applyQuality(level, opts) {
+    opts = opts || {};
+    if (!QUALITY_CFG[level]) level = "medium";
+    perf.level = level;
+    const cfg = QUALITY_CFG[level];
+    perf.particleK = cfg.particles; perf.glowK = cfg.glow;
+    if (!opts.auto) perf.auto = false;
+    if (!opts.silent) { try { localStorage.setItem("baseball3d_v26_quality", level); } catch (e) {} }
+    if (ui.qualityToggle) {
+      ui.qualityToggle.textContent = cfg.label + (perf.auto ? "↓" : "");
+      ui.qualityToggle.classList.toggle("auto", !!perf.auto);
+      ui.qualityToggle.title = "그래픽 품질: " + cfg.label + (perf.auto ? " (프레임 저하로 자동 조정)" : "") + " · 탭해서 변경";
+    }
+    DPR = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
+    if (renderer) { renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); }
+    if (fxCanvas && fxCtx) {
+      fxCanvas.width = Math.floor(W * DPR); fxCanvas.height = Math.floor(H * DPR);
+      fxCanvas.style.width = W + "px"; fxCanvas.style.height = H + "px";
+      fxCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    if (renderer && T3) {
+      renderer.shadowMap.enabled = cfg.shadow;
+      renderer.shadowMap.type = cfg.shadowType === "soft" ? T3.PCFSoftShadowMap : (cfg.shadowType === "pcf" ? T3.PCFShadowMap : T3.BasicShadowMap);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    if (sunLight) {
+      sunLight.castShadow = cfg.shadow;
+      if (sunLight.shadow) {
+        sunLight.shadow.mapSize.set(cfg.shadowSize, cfg.shadowSize);
+        if (sunLight.shadow.map) { try { sunLight.shadow.map.dispose(); } catch (e) {} sunLight.shadow.map = null; }
+      }
+    }
+    if (scene) scene.traverse(function (o) { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (let i = 0; i < ms.length; i++) ms[i].needsUpdate = true; } });
+    if (ENG.blobs) { for (let i = 0; i < ENG.blobs.length; i++) ENG.blobs[i].visible = !cfg.shadow; }
+    perf.warmUntil = (typeof performance !== "undefined" ? performance.now() : 0) + 1200;
+    perf.frames = 0; perf.winDur = 0; perf.frameAcc = 0;
+    updateFpsChip();
+  }
+  function cycleQuality() {
+    const i = QUALITY_ORDER.indexOf(perf.level);
+    const next = QUALITY_ORDER[(i + 1) % QUALITY_ORDER.length];
+    perf.auto = false; perf.lastDrop = 0;
+    applyQuality(next, {});
+    if (typeof playSound === "function") playSound("ui");
+  }
+  function initPerfUI() {
+    if (ui.qualityToggle && ui.qualityToggle.addEventListener) {
+      ui.qualityToggle.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); cycleQuality(); });
+    }
+    if (ui.fpsChip && ui.fpsChip.addEventListener) {
+      ui.fpsChip.addEventListener("click", (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        perf.showFps = !perf.showFps;
+        try { localStorage.setItem("baseball3d_v26_fps", perf.showFps ? "1" : "0"); } catch (err) {}
+        updateFpsChip();
+      });
+    }
+    updateFpsChip();
+  }
+  // ── 일시정지(⏸️): 게임 시계·타이머·투구 게이지·공·주자·수비를 모두 멈추고 오버레이를 띄운다 ──
+  function setPaused(v) {
+    v = !!v;
+    if (v && S.phase === "over") return;
+    if (S.paused === v) return;
+    S.paused = v;
+    perf.paused = v;
+    if (ui.pauseOverlay) ui.pauseOverlay.classList.toggle("show", v);
+    if (ui.pauseBtn) {
+      ui.pauseBtn.textContent = v ? "▶" : "⏸️";
+      ui.pauseBtn.setAttribute("aria-label", v ? "계속하기" : "일시정지");
+    }
+    if (ui.pauseSub) ui.pauseSub.textContent = v ? (S.mode === "bat" ? "타자 모드 · 잠시 멈췄어요. 이어서 플레이하세요." : "투수 모드 · 잠시 멈췄어요. 이어서 플레이하세요.") : "잠시 멈췄어요. 이어서 플레이하세요.";
+    if (!v) { perf.frames = 0; perf.winDur = 0; perf.frameAcc = 0; perf.warmUntil = (typeof performance !== "undefined" ? performance.now() : 0) + 1200; }
+    if (v && typeof playSound === "function") playSound("ui");
+  }
+  function togglePause() { setPaused(!S.paused); }
+
+  // ─────────────────────────────────────────────────────────────
   // Boot the engine
   // ─────────────────────────────────────────────────────────────
   function resize() {
     W = window.innerWidth || 390; H = window.innerHeight || 750;
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, (typeof qualityCfg === "function" ? qualityCfg().dprCap : 2));
     if (renderer) { renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); }
     if (camera3) { camera3.aspect = W / H; camera3.updateProjectionMatrix(); }
     if (fxCanvas && fxCtx) {
@@ -7403,7 +7689,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     sunLight.position.set(-34, 60, 14);
     sunLight.target.position.set(0, 0, 24); scene.add(sunLight.target);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.mapSize.set(1024, 1024);   // 기본 '보통' 크기 — applyQuality가 등급별로 다시 맞춘다
     const scm = sunLight.shadow.camera;
     scm.left = -46; scm.right = 46; scm.top = 46; scm.bottom = -46; scm.near = 8; scm.far = 150;
     scm.updateProjectionMatrix();
@@ -7415,7 +7701,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     // reset dynamic caches for a clean rebuild
     scoreboardCanvas = null; scoreboardTex = null; lastScoreKey = "";
     RIGS.fielders = []; RIGS.pitcher = null; RIGS.catcher = null; RIGS.ump = null; RIGS.batter = null; RIGS.runners = []; RIGS.numTex = {}; RIGS.backTex = {}; RIGS.frontTex = {};
-    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null; ENG.sparkList = []; ENG.camPunch = null;
+    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null; ENG.sparkList = []; ENG.camPunch = null; ENG.blobs = [];
 
     initSharedGeo();
     initSharedMats();
@@ -7440,8 +7726,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       return;
     }
     const glCanvas = document.getElementById("game");
-    const optsList = [
+    // '낮음'에서는 부팅부터 안티앨리어싱 없는 컨텍스트를 먼저 시도한다(내장그래픽 PC)
+    const wantAA = perf.saved !== "low";
+    const optsList = wantAA ? [
       { canvas: glCanvas, antialias: true, alpha: false, powerPreference: "high-performance" },
+      { canvas: glCanvas, antialias: false, alpha: false, powerPreference: "default" },
+      { canvas: glCanvas, antialias: false, alpha: false }
+    ] : [
+      { canvas: glCanvas, antialias: false, alpha: false, powerPreference: "high-performance" },
       { canvas: glCanvas, antialias: false, alpha: false, powerPreference: "default" },
       { canvas: glCanvas, antialias: false, alpha: false }
     ];
@@ -7460,13 +7752,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       return;
     }
     maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityCfg().dprCap));
     renderer.setSize(window.innerWidth || 390, window.innerHeight || 750, false);
     renderer.outputEncoding = T3.sRGBEncoding;
     renderer.toneMapping = T3.LinearToneMapping;
     renderer.toneMappingExposure = 0.98;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T3.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = qualityCfg().shadow;
+    renderer.shadowMap.type = qualityCfg().shadowType === "soft" ? T3.PCFSoftShadowMap : (qualityCfg().shadowType === "pcf" ? T3.PCFShadowMap : T3.BasicShadowMap);
     try {
       setupScene();
     } catch (e) {
@@ -7478,7 +7770,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       glCanvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); }, false);
       glCanvas.addEventListener("webglcontextrestored", function () {
         // three r128 keeps stale GL handles after a context restore → rebuild the scene from scratch
-        try { setupScene(); resize(); } catch (err) {}
+        try { setupScene(); resize(); applyQuality(perf.level, { auto: perf.auto, silent: true }); } catch (err) {}
       }, false);
     }
     engineOK = true;
@@ -7536,8 +7828,19 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (ui.retryBtn && ui.retryBtn.addEventListener) ui.retryBtn.addEventListener("click", () => startMode(S.mode));
     if (ui.modalBatBtn && ui.modalBatBtn.addEventListener) ui.modalBatBtn.addEventListener("click", () => startMode("bat"));
     if (ui.modalPitchBtn && ui.modalPitchBtn.addEventListener) ui.modalPitchBtn.addEventListener("click", () => startMode("pitch"));
+    // 일시정지 버튼 · 오버레이(계속하기 / 처음으로 / 타자 / 투수)
+    bindTap(ui.pauseBtn, () => togglePause());
+    bindTap(ui.pauseResumeBtn, () => setPaused(false));
+    bindTap(ui.pauseRestartBtn, () => { const m = S.mode; setPaused(false); startMode(m); });
+    bindTap(ui.pauseBatBtn, () => { setPaused(false); startMode("bat"); });
+    bindTap(ui.pausePitchBtn, () => { setPaused(false); startMode("pitch"); });
     window.addEventListener("keydown", (e) => {
       if (!e) return;
+      if (e.key === "Escape" || e.code === "KeyP" || e.key === "p" || e.key === "P") {
+        if (e.preventDefault) e.preventDefault();
+        if (!e.repeat) togglePause();
+        return;
+      }
       if (e.code === "Space" || e.key === " ") { if (e.preventDefault) e.preventDefault(); onActionBtn(); }
       else if (e.key === "Tab") { if (e.preventDefault) e.preventDefault(); startMode(S.mode === "bat" ? "pitch" : "bat"); }
     });
@@ -7548,14 +7851,53 @@ window.addEventListener("unhandledrejection", function(ev) {
     resize();
     buildPitchGrid();
     initInput();
+    initPerfUI();
     startMode("bat");
+    applyQuality(perf.saved, { silent: true });
     let lastT = performance.now();
+    let lastNow = lastT;
     function loop(now) {
-      const dt = Math.min(0.05, Math.max(0.0001, (now - lastT) / 1000));
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
+      const rafMs = now - lastNow; lastNow = now;
+      // refresh-rate probe (first ~48 rAF intervals): 120/144Hz 화면이면 60fps 캡을 켠다 (60Hz는 브라우저 VSync 그대로)
+      if (perf.probeN < 48) {
+        if (rafMs > 2 && rafMs < 55) perf.rafSamples.push(rafMs);
+        perf.probeN++;
+        if (perf.probeN >= 48 || (perf.probeN >= 12 && rafMs >= 55)) {
+          const srt = perf.rafSamples.slice().sort((a, b) => a - b);
+          const med = srt[Math.floor(srt.length / 2)] || 16.7;
+          perf.highRefresh = med < 13.5;
+          perf.probeN = 999;
+        }
+      }
+      if (S.paused) { lastT = now; perf.frameAcc = 0; return; }
+      let frameMs = now - lastT;
+      if (perf.highRefresh && perf.cap60) {
+        // 120/144Hz 모니터: 약 16.7ms마다 한 번만 tick·render (60fps 상한). 게임 속도는 실제 경과 시간 그대로.
+        perf.frameAcc += frameMs;
+        if (perf.frameAcc < 16.0) return;
+        frameMs = perf.frameAcc;
+        perf.frameAcc = Math.max(0, perf.frameAcc - 16.667);
+      }
       lastT = now;
+      if (frameMs > 400) { perf.frames = 0; perf.winDur = 0; return; }   // 탭 전환 복귀 등 긴 공백은 프레임 저하로 세지 않는다
+      const dt = Math.min(0.05, Math.max(0.0001, frameMs / 1000));
       tick(dt);
       render(now);
-      if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
+      // ── FPS 계측 + 60fps 자동 하향(Auto-Governor): rolling ~1.2s < 52fps → 높음→보통→낮음 ──
+      perf.frames++; perf.winDur += frameMs;
+      if (perf.winDur >= 1200) {
+        perf.fps = perf.frames * 1000 / perf.winDur;
+        if (perf.showFps) updateFpsChip();
+        if (perf.fps < 52 && perf.level !== "low" && now > perf.warmUntil && (now - perf.lastDrop) > 2600) {
+          const qi = QUALITY_ORDER.indexOf(perf.level);
+          const next = QUALITY_ORDER[Math.min(QUALITY_ORDER.length - 1, qi + 1)];
+          perf.auto = true; perf.lastDrop = now;
+          applyQuality(next, { auto: true });
+          perf.warmUntil = now + 1200;
+        }
+        perf.frames = 0; perf.winDur = 0;
+      }
     }
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
   }
@@ -7572,6 +7914,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     setSwingType: function (t) { S.swingType = t; markHUD(); },
     selectPitch: function (k) { S.selectedPitch = k; updatePitchGrid(); markHUD(); },
     beginAtBat: beginAtBat, finishHalf: finishHalf, finishGame: finishGame, updateHUD: updateHUD,
+    perf: perf, QUALITY_CFG: QUALITY_CFG, applyQuality: applyQuality, cycleQuality: cycleQuality,
+    setPaused: setPaused, togglePause: togglePause, isPaused: function () { return !!S.paused; },
+    _q: { groundSurface: groundSurface, stepGroundBall: stepGroundBall, predictGroundThrough: predictGroundThrough, canSlideToBase: canSlideToBase, isLowLineDrive: isLowLineDrive },
     _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
   };
 
