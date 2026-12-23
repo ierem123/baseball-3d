@@ -3516,16 +3516,18 @@ window.addEventListener("unhandledrejection", function(ev) {
   //   바닥(0.03m)에 깔려 0.4~0.5초 동안 옅어지며 사라진다. 시각 전용 결정적 난수(slideDustRng)를 써서
   //   게임플레이의 Math.random 흐름을 건드리지 않는다.
   const slideDustRng = mulberry32(9137);
+  // 무광 흙먼지 퍼프의 per-particle 베이지 틴트(텍스처의 황토/베이지 톤에 곱해지는 밝기 배율 — 흰색에 가까울수록 텍스처 색 그대로)
+  const SLIDE_DUST_TINTS = ["#ffffff", "#fff7ea", "#f9eedb", "#f3e3ca"];
   function spawnSlideDust(x, z, dirX, dirZ, count) {
     for (let i = 0; i < count; i++) {
       const a = slideDustRng() * TAU, sp = 0.5 + slideDustRng() * 1.5;
       const along = 0.35 + slideDustRng() * 0.95;
       particles.push({
-        x: x + (slideDustRng() - 0.5) * 0.6, y: 0.04 + slideDustRng() * 0.10, z: z + (slideDustRng() - 0.5) * 0.6,
+        x: x + (slideDustRng() - 0.5) * 0.6, y: 0.05 + slideDustRng() * 0.09, z: z + (slideDustRng() - 0.5) * 0.6,
         vx: Math.cos(a) * sp + dirX * along, vz: Math.sin(a) * sp + dirZ * along,
-        vy: 0.25 + slideDustRng() * 0.75,
-        life: 1, decay: 1.9 + slideDustRng() * 0.6, grav: 0.22, drag: 2.4, floor: 0.03,
-        color: "#d9b382", size: 0.09, dust: true
+        vy: 0.22 + slideDustRng() * 0.62,
+        life: 1, decay: 1.55 + slideDustRng() * 0.45, grav: 0.22, drag: 2.4, floor: 0.03,
+        color: SLIDE_DUST_TINTS[Math.floor(slideDustRng() * SLIDE_DUST_TINTS.length)], size: 0.09, dust: true
       });
     }
     if (particles.length > 900) particles.splice(0, particles.length - 900);
@@ -3945,6 +3947,34 @@ window.addEventListener("unhandledrejection", function(ev) {
     gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.22, "rgba(255,255,255,0.62)");
     gr.addColorStop(0.55, "rgba(255,255,255,0.18)"); gr.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    return c;
+  }
+
+  // ── 슬라이딩 흙먼지용 무광 흙 텍스처 ──
+  //   흰 발광(glowTex) 대신 따뜻한 황토/베이지 톤의 불규칙한 먼지 덩어리: 부드러운 원형 그라데이션 여러 겹으로
+  //   가장자리 알파가 0까지 페더되고, 미세한 입자 얼룩(어두운 황토·밝은 베이지)을 섞어 밝은 주간 내야에서도
+  //   반짝이지 않는 무광 먼지로 보이게 한다 (NormalBlending + vertex alpha로 수명 페이드).
+  function paintDust() {
+    const S = 96, c = mkCanvas(S, S), g = c.getContext("2d");
+    const rnd = mulberry32(4517);
+    const puff = (x, y, r, a, rgb) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, "rgba(" + rgb + "," + a.toFixed(3) + ")");
+      gr.addColorStop(0.55, "rgba(" + rgb + "," + (a * 0.52).toFixed(3) + ")");
+      gr.addColorStop(1, "rgba(" + rgb + ",0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    };
+    // 중심 구름(따뜻한 베이지) + 가장자리로 퍼지는 황토 기운 덩어리들
+    puff(S / 2, S / 2, S * 0.40, 0.46, "222,199,163");
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + rnd() * 0.7, rd = 7 + rnd() * 10;
+      puff(S / 2 + Math.cos(a) * rd, S / 2 + Math.sin(a) * rd, 13 + rnd() * 10, 0.16 + rnd() * 0.12, (i % 2) ? "206,177,137" : "231,210,176");
+    }
+    // 무광 흙 알갱이 얼룩 (가까이서 봐도 발광·반짝임 없이 거친 흙먼지 결)
+    for (let i = 0; i < 34; i++) {
+      const a = rnd() * Math.PI * 2, rd = Math.sqrt(rnd()) * S * 0.33;
+      puff(S / 2 + Math.cos(a) * rd, S / 2 + Math.sin(a) * rd, 1.6 + rnd() * 3.0, 0.07 + rnd() * 0.09, rnd() < 0.55 ? "178,147,109" : "240,223,194");
+    }
     return c;
   }
 
@@ -5865,8 +5895,21 @@ window.addEventListener("unhandledrejection", function(ev) {
     // smaller, softer glow sprites — contact sparkles were rendering as huge 30px bokeh blobs at the near batting camera
     ENG.pSmall = mkPoints(900, 0.030, 0.85);
     ENG.pBig = mkPoints(600, 0.30, 0.78);
-    // 슬라이딩 흙먼지 전용 퍼프: pSmall(0.030)은 너무 작아 먼지가 보이지 않고 pBig(0.30)은 너무 크다
-    ENG.pDust = mkPoints(240, 0.27, 0.62);
+    // 슬라이딩 흙먼지 전용 퍼프: 비가산(NormalBlending) 무광 흙 텍스처 — Additive 발광이던 이전 퍼프는 밝은 주간
+    //   내야 흙에서 반짝이는 흰 점처럼 떠 보였다. RGBA 버퍼(4성분)로 RGB는 따뜻한 베이지 틴트, A는 수명 페이드를 담고
+    //   (three r128 vertexAlphas), depthWrite:false + NormalBlending으로 흙 위에 부드럽게 얹히며 사라진다.
+    ENG.dustTex = toTexture(paintDust());
+    {
+      const dg = new T3.BufferGeometry();
+      dg.setAttribute("position", new T3.BufferAttribute(new Float32Array(240 * 3), 3).setUsage(T3.DynamicDrawUsage));
+      dg.setAttribute("color", new T3.BufferAttribute(new Float32Array(240 * 4), 4).setUsage(T3.DynamicDrawUsage));
+      dg.setDrawRange(0, 0);
+      const dmat = new T3.PointsMaterial({ size: 0.68, map: ENG.dustTex, vertexColors: true, transparent: true, opacity: 1.0, depthWrite: false, blending: T3.NormalBlending, sizeAttenuation: true, fog: false });
+      const dpts = new T3.Points(dg, dmat);
+      dpts.frustumCulled = false; dpts.renderOrder = 5;
+      worldGroup.add(dpts);
+      ENG.pDust = dpts;
+    }
 
     // contact spark streaks: additive line segments racing along the batted-ball vector
     const SKMAX = 64;
@@ -6492,32 +6535,84 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
   }
 
+  // ── pitch 모드 홈 플레이: CATCHER_Z 크라우치 ↔ 홈플레이트 앞 수신 자세(receive_glove/tag_slide, z=0.42) 크로스페이드 ──
+  //   poseCrouch와 poseFielder는 리그의 모든 노드 변환을 직접 덮어쓰므로, 전환(PITCH_HOME_STEP) 동안만 두 포즈를
+  //   각각 계산해 노드별 position/quaternion/scale을 보간한다(시각 전용 — 판정·물리·Math.random 무관).
+  const HOME_RECV_Z = 0.42;      // bat 모드 홈 수신 자세와 같은 자리
+  const PITCH_HOME_STEP = 0.34;  // 크라우치 → 홈 수신 자세로 올라와 걸어 나가는 시간(초)
+  function catSnapInit(rig) {
+    if (rig._snapNodes) return;
+    rig._snapNodes = [];
+    rig.root.traverse((o) => { rig._snapNodes.push(o); });
+    const n = rig._snapNodes.length;
+    rig._snapA = { pos: new Float32Array(n * 3), quat: new Float32Array(n * 4), scale: new Float32Array(n * 3), hl: [0, 0, 0], hr: [0, 0, 0] };
+    rig._snapB = { pos: new Float32Array(n * 3), quat: new Float32Array(n * 4), scale: new Float32Array(n * 3), hl: [0, 0, 0], hr: [0, 0, 0] };
+  }
+  function catSnap(rig, dst) {
+    const nodes = rig._snapNodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const o = nodes[i], i3 = i * 3, i4 = i * 4;
+      dst.pos[i3] = o.position.x; dst.pos[i3 + 1] = o.position.y; dst.pos[i3 + 2] = o.position.z;
+      dst.quat[i4] = o.quaternion.x; dst.quat[i4 + 1] = o.quaternion.y; dst.quat[i4 + 2] = o.quaternion.z; dst.quat[i4 + 3] = o.quaternion.w;
+      dst.scale[i3] = o.scale.x; dst.scale[i3 + 1] = o.scale.y; dst.scale[i3 + 2] = o.scale.z;
+    }
+    const hl = rig.handLocalL, hr = rig.handLocalR;
+    if (hl) { dst.hl[0] = hl[0]; dst.hl[1] = hl[1]; dst.hl[2] = hl[2]; }
+    if (hr) { dst.hr[0] = hr[0]; dst.hr[1] = hr[1]; dst.hr[2] = hr[2]; }
+  }
+  function catSnapBlend(rig, w) {   // w=0 → _snapA, w=1 → _snapB
+    const nodes = rig._snapNodes, A = rig._snapA, B = rig._snapB;
+    for (let i = 0; i < nodes.length; i++) {
+      const o = nodes[i], i3 = i * 3, i4 = i * 4;
+      o.position.set(lerp(A.pos[i3], B.pos[i3], w), lerp(A.pos[i3 + 1], B.pos[i3 + 1], w), lerp(A.pos[i3 + 2], B.pos[i3 + 2], w));
+      let bx = B.quat[i4], by = B.quat[i4 + 1], bz = B.quat[i4 + 2], bw = B.quat[i4 + 3];
+      const ax = A.quat[i4], ay = A.quat[i4 + 1], az = A.quat[i4 + 2], aw = A.quat[i4 + 3];
+      if (ax * bx + ay * by + az * bz + aw * bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
+      o.quaternion.set(lerp(ax, bx, w), lerp(ay, by, w), lerp(az, bz, w), lerp(aw, bw, w)).normalize();
+      o.scale.set(lerp(A.scale[i3], B.scale[i3], w), lerp(A.scale[i3 + 1], B.scale[i3 + 1], w), lerp(A.scale[i3 + 2], B.scale[i3 + 2], w));
+    }
+    rig.handLocalL = [lerp(A.hl[0], B.hl[0], w), lerp(A.hl[1], B.hl[1], w), lerp(A.hl[2], B.hl[2], w)];
+    rig.handLocalR = [lerp(A.hr[0], B.hr[0], w), lerp(A.hr[1], B.hr[1], w), lerp(A.hr[2], B.hr[2], w)];
+  }
+
   function syncCatcherAndUmp(now, dt) {    const pl = S.play;
+    const dtc = Math.max(0.008, dt || 0.016);
     const homePlay = !!(pl && pl.kind === "hit" && !pl.ended && (pl.throwTarget === 4 || pl.cutoffToHome || (pl.stage === "hold" && pl.throwTarget === 4)));
     const showCatcher = S.mode === "pitch" || homePlay;
     const showUmp = S.mode === "pitch";
-    setRigVisible(RIGS.catcher, showCatcher);
+    const cat = RIGS.catcher;
+    setRigVisible(cat, showCatcher);
     setRigVisible(RIGS.ump, showUmp);
+    // pitch 모드 홈 플레이 전환 계수(_hpK: 0=크라우치, 1=홈 수신 자세). 홈 플레이가 끝나면 남은 태그 상태도 정리한다.
+    let hpK = cat._hpK || 0;
+    if (S.mode === "pitch") {
+      if (homePlay) hpK = Math.min(1, hpK + dtc / PITCH_HOME_STEP);
+      else hpK = Math.max(0, hpK - dtc / PITCH_HOME_STEP);
+    } else hpK = 0;
+    cat._hpK = hpK;
+    if (!homePlay) cat._tag = null;
+    const hpW = smooth(0, 1, hpK);
     if (showCatcher) {
       const fieldT = TEAMS[fieldingTeam()];
       const cnum = fieldT.lineup[8].num;
       const cname = fieldT.lineup[8].name;
-      if (RIGS.catcher.teamKey !== fieldT.key + ":" + cnum + ":" + cname) dressRig(RIGS.catcher, fieldT, cnum, cname);
-      if (homePlay && S.mode !== "pitch") {
+      if (cat.teamKey !== fieldT.key + ":" + cnum + ":" + cname) dressRig(cat, fieldT, cnum, cname);
+      if (homePlay) {
         // stand just in front of home plate facing the incoming throw with glove out
-        const cx = 0, cz = 0.42;
+        const cx = 0, cz = HOME_RECV_Z;
         const fromF = (pl.holder != null && pl.stage !== "throw") ? getDefender(pl.holder) : null;
         const fx = fromF ? fromF.x : S.ball.x;
         const fz = fromF ? fromF.z : S.ball.z;
         const yaw = Math.atan2(fx - cx, fz - cz);
+        cat._hpYaw = yaw;
         // 홈 슬라이딩 태그(시각 전용): 송구 도착 후 주자가 들어올 때 포수가 글러브를 낮게 주자 쪽으로 찍고 돌아온다
         let ctag = null, cyaw = yaw;
-        const htg = RIGS.catcher._tag;
+        const htg = cat._tag;
         if (htg) {
-          if (htg.delay > 0) htg.delay = Math.max(0, htg.delay - (dt || 0.016));
+          if (htg.delay > 0) htg.delay = Math.max(0, htg.delay - dtc);
           else {
-            htg.t += dt || 0.016;
-            if (htg.t >= htg.dur) RIGS.catcher._tag = null;
+            htg.t += dtc;
+            if (htg.t >= htg.dur) cat._tag = null;
             else {
               ctag = htg.t / htg.dur;
               const dTy = Math.atan2(Math.sin(htg.yaw - yaw), Math.cos(htg.yaw - yaw));
@@ -6525,20 +6620,49 @@ window.addEventListener("unhandledrejection", function(ev) {
             }
           }
         }
-        RIGS.catcher.root.position.set(cx, 0, cz);
-        RIGS.catcher.root.rotation.set(0, cyaw, 0);
-        if (ctag != null) poseFielder(RIGS.catcher, "tag_slide", { now: now, dt: dt, tag: ctag });
-        else poseFielder(RIGS.catcher, "receive_glove", { now: now, dt: dt });
+        // bat 모드는 기존 그대로(w=1). pitch 모드는 홈 플레이 진입 시 크라우치→홈 수신 자세로 크로스페이드한다.
+        const w = (S.mode === "pitch") ? hpW : 1;
+        if (w < 1) {
+          catSnapInit(cat);
+          cat.root.position.set(0, 0, CATCHER_Z); cat.root.rotation.set(0, 0, 0);
+          poseCrouch(cat, "catcher", { now: now, dt: dt });
+          catSnap(cat, cat._snapA);
+          cat.root.position.set(cx, 0, cz); cat.root.rotation.set(0, cyaw, 0);
+          if (ctag != null) poseFielder(cat, "tag_slide", { now: now, dt: dt, tag: ctag });
+          else poseFielder(cat, "receive_glove", { now: now, dt: dt });
+          catSnap(cat, cat._snapB);
+          catSnapBlend(cat, w);
+        } else {
+          cat.root.position.set(cx, 0, cz);
+          cat.root.rotation.set(0, cyaw, 0);
+          if (ctag != null) poseFielder(cat, "tag_slide", { now: now, dt: dt, tag: ctag });
+          else poseFielder(cat, "receive_glove", { now: now, dt: dt });
+        }
+        if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); cat._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+        if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); cat._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       } else {
-        RIGS.catcher.root.position.set(0, 0, CATCHER_Z);
-        RIGS.catcher.root.rotation.set(0, 0, 0);
+        const prevYaw = cat._hpYaw != null ? cat._hpYaw : 0;
         const aimTgt = (S.mode === "pitch" && (S.phase === "aim" || S.phase === "gauge" || S.phase === "windup")) ? S.aim : null;
         const tossP = (S.mode === "pitch" && S.toss) ? clamp(S.toss.t / S.toss.wind, 0, 1.15) : null;
         // 투구 모드 파울/파울팁 반응: 타구 순간부터 0.46초 동안 포수 미트·고개·상체가 짧게 반응한다 (시각 전용)
         const foulOn = (S.mode === "pitch" && pl && pl.kind === "hit" && pl.foulContact && pl.t < 0.46);
-        poseCrouch(RIGS.catcher, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
-        if (RIGS.catcher.handLocalL) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalL[0], RIGS.catcher.handLocalL[1], RIGS.catcher.handLocalL[2], _V7); RIGS.catcher._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
-        if (RIGS.catcher.handLocalR) { rigWorld(RIGS.catcher, RIGS.catcher.handLocalR[0], RIGS.catcher.handLocalR[1], RIGS.catcher.handLocalR[2], _V7); RIGS.catcher._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+        if (S.mode === "pitch" && hpW > 0) {
+          // 홈 플레이 종료 후 복귀: 홈 수신 자세(0.42, prevYaw) → CATCHER_Z 크라우치 크로스페이드 (w: 1→0)
+          catSnapInit(cat);
+          cat.root.position.set(0, 0, HOME_RECV_Z); cat.root.rotation.set(0, prevYaw, 0);
+          poseFielder(cat, "receive_glove", { now: now, dt: dt });
+          catSnap(cat, cat._snapA);
+          cat.root.position.set(0, 0, CATCHER_Z); cat.root.rotation.set(0, 0, 0);
+          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
+          catSnap(cat, cat._snapB);
+          catSnapBlend(cat, 1 - hpW);
+        } else {
+          cat.root.position.set(0, 0, CATCHER_Z);
+          cat.root.rotation.set(0, 0, 0);
+          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
+        }
+        if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); cat._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+        if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); cat._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       }
     }
     if (!showUmp) return;
@@ -6735,6 +6859,23 @@ window.addEventListener("unhandledrejection", function(ev) {
     // caught fly ball: keep the ball glued in the fielder's glove (dive catch recovery / wait_catch hold)
     const _pl0 = S.play;
     const _cf0 = (_pl0 && _pl0.kind === "hit" && _pl0.stage === "caught" && _pl0.caught && _pl0.caughtBy != null && (S.phase === "play" || S.phase === "dead")) ? getDefender(_pl0.caughtBy) : null;
+    // 송구 도착 이후(after/dead): 공은 받은 수비수(홈은 포수) 글러브 속에서 글러브와 함께 움직인다.
+    // 이전에는 도착 순간의 고정 좌표(1.44m)에 공이 떠 있어, 3루·홈 낮은 태그 스와이프(receive_glove→tag_slide) 동안
+    // 글러브가 내려가도 공만 허공에 붕 떠 있는 어긋남이 있었다. (시각 전용 — 판정·물리·Math.random 불변)
+    let _afterHeld = null;
+    if (!_cf0 && _pl0 && _pl0.kind === "hit" && _pl0.stage === "after" && !_pl0.cutoffToHome && (S.phase === "play" || S.phase === "dead")) {
+      const _tb0 = _pl0.throwTarget;
+      if (_tb0 === 4) {
+        if (RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) _afterHeld = RIGS.catcher._gloveW;
+      } else if (_tb0 === 3) {
+        if (S.fielders[3] && S.fielders[3]._gloveW) _afterHeld = S.fielders[3]._gloveW;
+      } else if (_tb0 === 2) {
+        const _f2 = S.fielders[_pl0.holder === 1 ? 2 : 1];
+        if (_f2 && _f2._gloveW) _afterHeld = _f2._gloveW;
+      } else if (_tb0 === 1) {
+        if (S.fielders[0] && S.fielders[0]._gloveW) _afterHeld = S.fielders[0]._gloveW;
+      }
+    }
     if (tossOn) {
       if (ts0.released) {
         if (ts0.p0Pending) {
@@ -6752,6 +6893,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         bx = lerp(gl.x, hr.x, e); by = lerp(gl.y, hr.y, e) + 0.02; bz = lerp(gl.z, hr.z, e) + 0.04;
       }
       b.x = bx; b.y = by; b.z = bz; show = true;
+    } else if (_afterHeld) {
+      bx = _afterHeld.x; by = _afterHeld.y; bz = _afterHeld.z; show = true;
     } else if (_cf0 && _cf0._gloveW) {
       // sit the ball in the glove pocket: glove centre + the glove's pocket normal (local +z rotated to world)
       const ci = _pl0.caughtBy;
@@ -6846,8 +6989,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       const col = _colCache[p.color] || (_colCache[p.color] = new T3.Color(p.color));
       if (p.dust && pd) {
         if (nd >= 240) continue;
+        // 비가산(NormalBlending) 무광 먼지: RGB는 고정된 흙 톤(베이지 틴트), 수명 페이드는 알파(vColor.a)로만 처리한다.
+        // (Additive처럼 RGB를 검게 죽이면 NormalBlending에서는 검은 얼룩이 되므로 RGB는 유지하고 A를 줄인다)
         pd[nd * 3] = p.x; pd[nd * 3 + 1] = p.y; pd[nd * 3 + 2] = p.z;
-        pdc[nd * 3] = col.r * p.life; pdc[nd * 3 + 1] = col.g * p.life; pdc[nd * 3 + 2] = col.b * p.life;
+        const dl = clamp(p.life, 0, 1), dA = Math.pow(dl, 0.85) * (0.40 + 0.60 * dl);
+        pdc[nd * 4] = col.r; pdc[nd * 4 + 1] = col.g; pdc[nd * 4 + 2] = col.b; pdc[nd * 4 + 3] = dA;
         nd++;
       } else if ((p.size || 0.12) >= 0.1) {
         if (nb >= 600) continue;
