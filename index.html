@@ -5311,7 +5311,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       : 1 - Math.pow(-2 * raw + 2, 2) / 2);
     // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
     const AIM_SWEET0 = [0.727, 0.983, 0.258]; // neutral-swing sweet spot at swProg 0.42 (rig-root local)
-    let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0;
+    let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0, aimTX = 0, aimTZ = 0;
     // S.batRecover로 준비 자세로 돌아오는 구간(스윙 종료 후)에는 스윙 때의 투구 조준을 끄고 중립 궤적으로 감아 올린다 —
     // 켜 둔 채 되돌리면 swProg가 0.64→0.24를 지날 때 배트가 옛 컨택 지점으로 다시 끌려가 튀었다.
     const recovering = !isFlip && S.batSwing <= 0 && S.batRecover > 0;
@@ -5321,9 +5321,16 @@ window.addEventListener("unhandledrejection", function(ev) {
         const TX = clamp(S.swingAim.x - BATTER_BOX.x, 0.40, 1.06);
         const TY = clamp(S.swingAim.y, 0.46, 1.36);
         const TZ = clamp((S.swingAim.z != null ? S.swingAim.z : PLATE_Z + 0.48) - BATTER_BOX.z, -0.02, 1.00);
+        aimTX = TX; aimTZ = TZ;
         aimDx = TX - AIM_SWEET0[0]; aimDy = TY - AIM_SWEET0[1]; aimDz = TZ - AIM_SWEET0[2];
       }
     }
+    // high pitch (upper zone) contact placement: how strongly this contact is high (aimDy) and deep at the plate (aimTZ)
+    const highK = aimDy > 0.03 ? smooth(0.03, 0.16, aimDy) * aimW : 0;
+    // high contact deep at the plate (ball at/behind the plate line, aimTZ ≤ 0.26) gets the full placement; from 0.26→0.42
+    // (ball further out front) it relaxes back toward the neutral swing plane so early/forward contact is untouched.
+    const hiDeep = 1 - smooth(0.26, 0.42, aimTZ);
+    const hiK = highK * hiDeep;
     // load (stride + coil) builds while the pitcher winds up & delivers
     let loadTarget = 0;
     if (!isFlip && raw === 0) {
@@ -5370,9 +5377,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     // body answers the pitch height as the swing nears contact: crouch & bend into low pitches, stand taller for high ones
     if (aimW > 0) {
       const lowK = smooth(0, 0.42, -aimDy) * aimW;
-      const highK = smooth(0, 0.26, aimDy) * aimW;
       hipY += -0.10 * lowK + 0.075 * highK;
       lean += 0.10 * lowK - 0.085 * highK;
+      // high pitch deep at the plate: stay coiled a little longer and slide the hips/chest toward the plate (+x) so the
+      // arms can reach the level contact plane in front of the torso instead of folding against the ribs.
+      if (hiK > 0) {
+        torsoYaw += 0.50 * hiK;
+        hipX += lerp(-0.05, 0.05, smooth(0.72, 0.94, aimTX)) * hiK;
+        hipZ += -0.06 * (1 - smooth(0.56, 0.72, aimTX)) * hiK;
+      }
     }
     // feet: BOTH feet parallel facing right; REAL Kim Do-yeong swing3 high leg kick → WIDE athletic stride landing!
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
@@ -5501,16 +5514,22 @@ window.addEventListener("unhandledrejection", function(ev) {
         return uM;
       };
       // ── high pitches: LEVEL swing ── 위쪽 공(aimDy>0)에서는 배트를 위로 치켜들지 않고 지면과 나란히(고도 ≈ +10°) 맞힌다.
-      //    높이 분담은 배트 기울기 대신 손/그립을 함께 올리는 쪽으로 옮긴다. 컨택이 깊으면(공이 홈플레이트 부근, T.z < 스위트스폿 z)
-      //    레벨 스윙 평면을 플레이트 쪽으로 최대 35° 돌려 탑핸드가 어깨에 접히지 않게 하고, 앞손 리치가 모자라면(안쪽·바깥쪽 경계)
+      //    높이 분담은 배트 기울기 대신 손/그립을 함께 올리는 쪽으로 옮긴다. 컨택이 깊으면(공이 홈플레이트 부근)
+      //    레벨 스윙 평면의 방위각을 뒤로(캐처 쪽) 돌려 그립을 몸통에서 홈플레이트/존 쪽(+x, +z)으로 밀어낸다 —
+      //    두 팔이 접히지 않고 앞으로 뻗어 나오며, 스윗스폿(배럴)은 그대로 공을 관통한다. 안쪽 높은 공은 더 돌리고(−62°),
+      //    바깥쪽은 덜 돌리며(−33°), 공이 플레이트보다 앞쪽이면 중립 방위각 쪽으로 되돌린다. 앞손 리치가 모자라면
       //    공이 배럴 바깥쪽에 맞도록 그립→공 거리를 0.49→0.70m로 늘린다(배트 선은 그대로 공을 관통). ──
       const eCap = 10 * Math.PI / 180;
-      const highK = aimDy > 0.04 ? smooth(0.04, 0.20, aimDy) * aimW : 0;
       if (highK > 0) {
         const eCur = Math.asin(clamp(bdT0[1], -1, 1));
         const eNew = lerp(eCur, Math.min(eCur, eCap), highK);
-        const azDeep = clamp((AIM_SWEET0[2] - T[2]) * 120, 0, 35) * Math.PI / 180 * highK;
-        if (eNew < eCur - 1e-6 || azDeep > 0.01) {
+        const baseAz = Math.atan2(bdT0[2], bdT0[0]);
+        const origDeepAz = clamp((AIM_SWEET0[2] - T[2]) * 120, 0, 35) * Math.PI / 180;
+        // desired level-plane azimuth (deg): center-deep −50°, inside +70°/m toward −62°, outside toward −33°, plus 110°/m as the ball moves out front
+        const levelAz = -50 + 70 * (aimTX - 0.70) + 110 * clamp(aimTZ + 0.01, 0, 1);
+        const newDeepAz = levelAz * Math.PI / 180 - baseAz;
+        const azDeep = lerp(origDeepAz, newDeepAz, hiDeep) * highK;
+        if (eNew < eCur - 1e-6 || Math.abs(azDeep) > 0.001) {
           const az = Math.atan2(bdT0[2], bdT0[0]) + azDeep;
           bdT0 = [Math.cos(eNew) * Math.cos(az), Math.sin(eNew), Math.cos(eNew) * Math.sin(az)];
           goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
