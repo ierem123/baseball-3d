@@ -1105,6 +1105,22 @@ window.addEventListener("unhandledrejection", function(ev) {
       S.runners.push({ team: off, isBatter: false, cur: b, orig: b, dest: b, state: "hold", x: p.x, z: p.z, speed: 10.3, delay: 0, outT: 0, scoreT: 0 });
     }
   }
+  // 파울 지역 관중석(1·3루 쪽 윙 스탠드 · 홈 쪽 백스톱 보울)의 윗면 높이 — 관중석 밖이면 -1.
+  // buildStadium의 스탠드 기하(윙: 파울 라인 바깥 17.5~36m · 높이 1.5~12.8m / 홈 보울: 반경 16.3~41.5m)와 같은 수치.
+  function foulStandsSurf(x, z) {
+    const ax = Math.abs(x), inv = Math.SQRT1_2;
+    const v = (ax - z) * inv;   // 45° 파울 라인 바깥쪽 수직 거리(m)
+    const u = (ax + z) * inv;   // 홈에서 파울 라인을 따라 나간 거리(m)
+    if (z > 0 && v >= 17.5 && v <= 36 && u >= 9.5) return 1.5 + (v - 17.5) / (36 - 17.5) * 11.3;
+    const r = Math.hypot(x, z);
+    if (z <= 0 && r >= 16.3) {
+      if (r <= 24.6) return 1.44 + (r - 16.3) / 8.3 * 4.46;
+      if (r <= 25.4) return 6.25;
+      if (r <= 41.5) return 6.25 + (r - 25.4) / 16.1 * 8.35;
+      return 16.0;
+    }
+    return -1;
+  }
   function clampToStadium(o) {
     const FL = FENCE_DIST * Math.SQRT1_2;
     if (o.z < -10.5) o.z = -10.5;
@@ -1201,7 +1217,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     clampToStadium(p);
   }
   function updateFieldersIdle(dt) {
-    for (let i = 0; i < S.fielders.length; i++) { const f = S.fielders[i]; f.tx = f.hx; f.tz = f.hz; f._chase = false; }
+    const pl = S.play;
+    // 파울 데드볼 구간: 쫓던 수비수는 그 자리에 서서 공을 지켜본다 (다른 수비수는 홈 포지션으로)
+    const hold = (pl && pl.kind === "hit" && pl.foul && !pl.caught && pl.foulChaserIdx != null) ? pl.foulChaserIdx : -1;
+    for (let i = 0; i < S.fielders.length; i++) {
+      const f = S.fielders[i];
+      if (i === hold) { f.tx = f.x; f.tz = f.z; f._foulWatch = true; f._chase = false; }
+      else { f.tx = f.hx; f.tz = f.hz; f._chase = false; f._foulWatch = false; }
+    }
     S.pitcher.tx = 0; S.pitcher.tz = MOUND_Z;
     moveFielders(dt); movePitcher(dt);
   }
@@ -2440,12 +2463,19 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { through: through, x: ex, z: ez, depth: maxD };
   }
 
+  // 파울 타구 수비 반응 시작 시각(타구 순간 기준 초) — 공이 뜬 것을 확인하고 반응하는 시간
+  const FOUL_CHASE_REACT = 0.50;
   function updateFieldersAI(dt) {
     const play = S.play;
     const b = S.ball;
     const isFoulAir = play && play.stage === "air" && (play.foulContact || Math.abs(play.spray) > 45);
+    const isFoulPlay = !!(play && (play.foulContact || play.foul));
     const fairReacted = play && play.t >= 0.52;
-    const chasing = play && ((play.stage === "air" && ((!isFoulAir && fairReacted) || (isFoulAir && play.launch >= 36 && play.t >= 0.80))) || (play.stage === "ground" && !play.foul && fairReacted));
+    // 파울 타구도 페어 타구처럼 타구 순간 뒤 반응해 예상 낙하 지점(관중석이면 경계)으로 쫓아간다
+    const foulReacted = play && play.t >= FOUL_CHASE_REACT;
+    const chasing = play && ((play.stage === "air" && ((!isFoulAir && fairReacted) || (isFoulAir && foulReacted))) || (play.stage === "ground" && !play.foul && fairReacted));
+    // 파울 타구가 파울 지역에 떨어지면(데드볼) 쫓던 수비수는 그 자리에 멈춰 서서 공을 지켜본다
+    const foulWatch = (play && play.foul && play.stage === "ground" && play.foulChaserIdx != null) ? play.foulChaserIdx : -1;
     let chaser = -1, px = b.x, pz = b.z;
     if (chasing) {
       if (play.stage === "air") {
@@ -2457,6 +2487,11 @@ window.addEventListener("unhandledrejection", function(ev) {
           svy += GRAV * 1.65 * step;
           sx += svx * step; sy += svy * step; sz += svz * step;
           if (Math.hypot(sx, sz) > FENCE_DIST - 1.1 && sz > 0) break;
+          // 파울 지역 관중석으로 들어가는 타구는 관중석 표면에서 멈춘다 — 수비수는 관중석 앞 경계까지만 쫓는다
+          if (isFoulAir && svy < 0) {
+            const syS = foulStandsSurf(sx, sz);
+            if (syS >= 0 && sy <= syS + 0.15) break;
+          }
         }
         const tgtP = { x: sx, z: clamp(sz, -10.5, FENCE_DIST - 1.1) };
         clampToStadium(tgtP);
@@ -2474,6 +2509,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         chaser = g.idx; px = g.x; pz = g.z;
       }
       play.chaserIdx = chaser;
+      if (isFoulAir) play.foulChaserIdx = chaser;
     }
     const throwing = play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after");
     // a live forced runner means the cover man has to beat the throw to the bag: he sprints the whole way and
@@ -2483,6 +2519,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const f = S.fielders[i];
       f._coverSprint = false;
       f._chase = !!chasing && i === chaser;
+      f._foulWatch = i === foulWatch;
       if (throwing) {
         if (play.holder === i) { f.tx = f.x; f.tz = f.z; }
         else if (play.throwTarget === 200 && i === 2) {
@@ -2497,10 +2534,12 @@ window.addEventListener("unhandledrejection", function(ev) {
         continue;
       }
       if (!chasing) {
-        f.tx = f.hx; f.tz = f.hz;
+        if (i === foulWatch) { f.tx = f.x; f.tz = f.z; }   // 파울 데드볼: 쫓던 수비수는 그 자리에 멈춰 지켜본다
+        else { f.tx = f.hx; f.tz = f.hz; }
         continue;
       }
       if (i === chaser) { f.tx = px; f.tz = pz; }
+      else if (isFoulPlay) { f.tx = f.hx; f.tz = f.hz; }   // 파울은 주자가 없어 베이스 커버로 움직이지 않는다
       else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
       else if (i === 1) {
         // 2루수·유격수는 뛰는 주자가 있을 때(포스·병살)만 2루 베이스로 커버 들어가고,
@@ -3278,6 +3317,17 @@ window.addEventListener("unhandledrejection", function(ev) {
             }
           }
         }
+        // 파울 타구가 파울 지역 관중석(1·3루 윙 스탠드·홈 보울)으로 내려오면 관중이 잡는다 — 관중석 표면에서 공을 멈추고 파울 콜
+        if ((play.foulContact || Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25) && b.vy < 0) {
+          const syF = foulStandsSurf(b.x, b.z);
+          if (syF >= 0 && b.y <= syF + 0.15) {
+            b.y = syF + 0.15; b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
+            play.stage = "ground"; play.stageT = 0; play.foul = true; play.foulStands = true; play.foulTimer = 0.62;
+            showBanner("파울!", S.strikes >= 2 ? "2스트라이크 · 파울" : `스트라이크 ${S.strikes + 1}`, 780);
+            playSound("foul");
+            snapLeadRunners();
+          }
+        }
         if (b.y <= 0.14) {
           b.y = 0.14;
           const isFoul = Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25;
@@ -3304,6 +3354,10 @@ window.addEventListener("unhandledrejection", function(ev) {
             commitClearHit(read);
           }
         }
+      } else if (play.foulStands) {
+        // 관중석에 들어간 파울 타구: 관중 손에 멈춘 채 파울 콜 대기
+        play.foulTimer -= dt;
+        if (play.foulTimer <= 0) { resolveFoulBallInPlay(); return; }
       } else {
         // 지면 물리(바운드 수평 감속 0.76~0.80 · 구름 마찰 0.31~0.35/s)는 computeGroundChaser 예측과 같은 stepGroundBall
         const bounced = stepGroundBall(b, dt);
@@ -3330,6 +3384,11 @@ window.addEventListener("unhandledrejection", function(ev) {
           if (thru.through && thru.depth > play.depthMax + 0.5) goOnHit(thru.x, thru.z);
         }
         if (play.foul) {
+          // 굴러가던 파울 타구가 관중석 앞 벽에 닿으면 관중석으로 들어가 멈춘다
+          if (!play.foulStands) {
+            const syF = foulStandsSurf(b.x, b.z);
+            if (syF >= 0 && b.y <= syF + 0.15) { b.vx = 0; b.vy = 0; b.vz = 0; b.trail = []; play.foulStands = true; play.foulTimer = Math.min(play.foulTimer, 0.45); }
+          }
           play.foulTimer -= dt;
           if (play.foulTimer <= 0) { resolveFoulBallInPlay(); return; }
         }
@@ -3348,8 +3407,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       if (play.stage === "air") {
         const isFoulBall = play.foulContact || Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25;
-        const canCatchFoul = !isFoulBall || (play.launch >= 36 && play.t >= 0.88);
-        const catchRad = isFoulBall ? 0.95 : 1.32;
+        // 파울 플라이: 떨어지는 공(vy<0)이면 내야 얕은 팝업(launch>=20)부터 수비수가 쫓아가 포구할 수 있다
+        const canCatchFoul = !isFoulBall || (play.launch >= 20 && play.t >= 0.55 && b.vy < 0);
+        const catchRad = isFoulBall ? 1.0 : 1.32;
         const isLiner = play.launch < 16.5 && play.exit >= 25.5;
         const isLowDrive = play.launch <= 15;   // 직선타·낮은 라인드라이브: 공중 다이빙 금지(자세 낮추고 기다렸다가 포구→송구)
         const pitcherCanCatchAir = play.launch >= 35 && b.vy < 0 && play.t >= 0.75;
@@ -3684,6 +3744,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (!S.play && S.pitchFollow > 0 && S.pitchFollow < PITCH_CLOCK_END) {
         S.pitchFollow += dt;
         S.pitchAnim = pitchAnimFor(S.pitchFollow);
+      }
+      // 파울 콜 이후에도 관중석으로 굴러가는 공의 움직임을 이어 그린다 (시각 전용 · 판정 불변)
+      if (S.play && S.play.kind === "hit" && S.play.foul && !S.play.foulStands && S.ball.visible) {
+        const fb = S.ball;
+        stepGroundBall(fb, dt);
+        const syF = foulStandsSurf(fb.x, fb.z);
+        if (syF >= 0 && fb.y <= syF + 0.15) { fb.vx = 0; fb.vy = 0; fb.vz = 0; S.play.foulStands = true; }
       }
     } else if (S.phase === "play") {
       updatePlay(dt);
@@ -5805,7 +5872,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     poseTorso(rig, sh, cHipY, cHipZ, cYaw, cLean, cRoll, sh * 0.4);
     const headY = cHipY + 0.55 - hiP * 0.05 + Math.sin(T * 1.6) * 0.005;
     const headZ = cHipZ + 0.185 + hiP * 0.03;
-    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2) + foulSide * 0.24 * foulK, -0.10 + hiP * 0.26 - 0.40 * foulK, 0);
+    // 파울 타구 추적 시선: 날아가는 공 쪽으로 고개를 돌린다 (시각 전용)
+    const watchYaw = clamp(opts.watchYaw || 0, -1.15, 1.15);
+    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2) + foulSide * 0.24 * foulK + watchYaw, -0.10 + hiP * 0.26 - 0.40 * foulK, 0);
     // deep squat: feet shuffle with the hips and the knee on the glove side drops toward the target
     const fw = 0.33, fz = 0.24;
     const kDrop = Math.min(0.14, Math.abs(step) * 1.1);
@@ -6413,6 +6482,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   function computeCameraGoal() {
     const b = S.ball, p = S.play;
     const inPlay = S.phase === "play" && p && p.kind === "hit";
+    // 파울 타구 카메라: 포구되지 않은 파울 타구가 날아가는 동안 + 파울 콜(dead) 구간에 공 자체를 따라간다
+    const foulCam = !!(p && p.kind === "hit" && !p.caught && (p.foulContact || p.foul) && (S.phase === "play" || S.phase === "dead"));
     let cat = "";
     if (inPlay && (p.willHR || p.hr) && p.batFlip && p.batFlipT < 1.55 && p.t >= 0.22) {
       // ── home-run bat-flip cut (after the 0.22s contact hold): low, tight, 1.55s ──
@@ -6461,6 +6532,27 @@ window.addEventListener("unhandledrejection", function(ev) {
       const topHr = Math.atan2((lb.y + 3.5) - camGoal.py, dhr), botHr = Math.atan2(2.0 - camGoal.py, dhr);
       camGoal.ty = camGoal.py + Math.tan(topHr * 0.76 + botHr * 0.24) * dhr;
       camGoal.fov = clamp(((topHr - botHr) * 180 / Math.PI) / 0.78, 16, 54);
+    } else if (foulCam && p.t >= 0.05) {
+      // ── foul-ball tracking camera: follows the ball itself out of play (no chaser blend — fielders can't reach a foul ball) ──
+      cat = "foul";
+      const dist = Math.hypot(b.x, b.z);
+      const tt = clamp(dist / 92, 0, 1);
+      // stay on the home side of the play: slide a little with the ball, rise, and never back up past the backstop
+      camGoal.px = clamp(b.x * 0.18, -8, 8);
+      camGoal.py = 7.1 + clamp(b.y * 0.12, 0, 2.6) + tt * 1.4;
+      camGoal.pz = clamp(-13.6 + tt * 5.2, -13.6, -6.0);
+      // home-stands / backstop fouls: keep the look point in front of the plate bowl so the camera never swings behind the backstop
+      const fx = b.x;
+      const fz = Math.max(b.z, -3.5);
+      const d3 = Math.max(10, Math.hypot(fx - camGoal.px, fz - camGoal.pz));
+      // auto-frame: ball near the top of the frame, foul ground & the fielder reaction at the bottom
+      const topA = Math.atan2((b.y + 3.2) - camGoal.py, d3);
+      const botA = Math.atan2(0.0 - camGoal.py, d3);
+      const midA = topA * 0.52 + botA * 0.48;
+      camGoal.tx = fx;
+      camGoal.ty = camGoal.py + Math.tan(midA) * d3;
+      camGoal.tz = fz;
+      camGoal.fov = clamp(((topA - botA) * 180 / Math.PI) / 0.68, 30, 54);
     } else if (inPlay && p.t >= 0.22) {
       // ── live ball tracking broadcast camera (after a crisp glimpse of contact & swing!) ──
       cat = "track";
@@ -6536,6 +6628,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         (prevCat === "caught" && cat === "throw") ||
         (prevCat === "throw" && cat === "caught") ||
         (prevCat === "mode" && cat === "track") ||
+        (prevCat === "mode" && cat === "foul") ||
         (prevCat === "pitchmode" && cat === "track");
       if (!smoothLive) camSnapNext = true;
     }
@@ -6549,11 +6642,13 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function updateCamera(dt) {
     if (!debugCamOn) computeCameraGoal();
-    const dampSpd = (S.phase === "play" && S.play)
-      ? (camCat === "caught" ? 5.0
-        : (S.play.stage === "throw" || S.play.stage === "windup") ? 7.5
-        : 8.0)
-      : 5.5;
+    const dampSpd = camCat === "foul"
+      ? ((S.play && S.play.t < 0.42) ? 20.0 : 13.0)
+      : (S.phase === "play" && S.play)
+        ? (camCat === "caught" ? 5.0
+          : (S.play.stage === "throw" || S.play.stage === "windup") ? 7.5
+          : 8.0)
+        : 5.5;
     const k = camSnapNext ? 1 : (1 - Math.exp(-Math.max(0, dt) * dampSpd));
     camSnapNext = false;
     cam.px += (camGoal.px - cam.px) * k; cam.py += (camGoal.py - cam.py) * k; cam.pz += (camGoal.pz - cam.pz) * k;
@@ -6834,6 +6929,7 @@ window.addEventListener("unhandledrejection", function(ev) {
               runGaze = Math.atan2(Math.sin(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)), Math.cos(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)));
             }
           }
+          else if (p && p.kind === "hit" && p.foul && f._foulWatch) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
           else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
           else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
         }
@@ -7057,6 +7153,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         const tossP = (S.mode === "pitch" && S.toss) ? clamp(S.toss.t / S.toss.wind, 0, 1.15) : null;
         // 투구 모드 파울/파울팁 반응: 타구 순간부터 0.46초 동안 포수 미트·고개·상체가 짧게 반응한다 (시각 전용)
         const foulOn = (S.mode === "pitch" && pl && pl.kind === "hit" && pl.foulContact && pl.t < 0.46);
+        // 파울 타구가 날아가는 동안 포수는 고개를 돌려 공을 따라간다 (시각 전용)
+        const foulWatchYaw = (S.mode === "pitch" && pl && pl.kind === "hit" && !pl.ended && (pl.foulContact || pl.foul) && !pl.caught && !pl.foulFlyOut)
+          ? clamp(Math.atan2(S.ball.x, S.ball.z - CATCHER_Z), -1.15, 1.15) : 0;
         if (S.mode === "pitch" && hpW > 0) {
           // 홈 플레이 종료 후 복귀: 홈 수신 자세(0.42, prevYaw) → CATCHER_Z 크라우치 크로스페이드 (w: 1→0)
           catSnapInit(cat);
@@ -7064,13 +7163,13 @@ window.addEventListener("unhandledrejection", function(ev) {
           poseFielder(cat, "receive_glove", { now: now, dt: dt });
           catSnap(cat, cat._snapA);
           cat.root.position.set(0, 0, CATCHER_Z); cat.root.rotation.set(0, 0, 0);
-          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
+          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0, watchYaw: foulWatchYaw });
           catSnap(cat, cat._snapB);
           catSnapBlend(cat, 1 - hpW);
         } else {
           cat.root.position.set(0, 0, CATCHER_Z);
           cat.root.rotation.set(0, 0, 0);
-          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0 });
+          poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0, watchYaw: foulWatchYaw });
         }
         if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); cat._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
         if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); cat._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
