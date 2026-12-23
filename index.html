@@ -2354,6 +2354,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     return false;
   }
 
+  // 내야수(0..3) 땅볼 추격 깊이 제한 — 수비 위치(f.hz) 기준 옆·살짝 앞까지만 끊고 뒤로 길게 쫓지 않는다.
+  //  · 유격수(2)·2루수(1): f.hz + 2.5m 까지만(뒤로 쫓지 않고 횡이동 우선). 공이 +3.0m 라인을 넘으면 추격 포기 → 외야수 인계.
+  //  · 1루수(0)·3루수(3): 기존 기본 동작 유지 — 제 쪽 라인으로 흐르는 공은 기존처럼 추격(깊이 허용 ~11m, 기존 최대 목표 21.8m 중 대부분).
+  //  · 그보다 깊거나 중간으로 빠진 공은 내야수 누구도 쫓지 않고 외야수(LF/CF/RF)가 처리한다.
+  const INFIELD_LATERAL_Z = 2.5;    // max tz - f.hz (SS/2B가 뒤로 허용되는 최대 깊이)
+  const INFIELD_BACK_GIVEUP = 3.0;  // b.z > f.hz + 3.0 이면 SS/2B는 추격 포기
+  const INFIELD_CORNER_Z = 11.0;    // 1B/3B가 뒤로 허용되는 최대 깊이(기존 동작 보존)
+  const INFIELD_CORNER_GIVEUP = 12.0;
   // Find the earliest point on the rolling/bouncing ball's path that a fielder can ACTUALLY reach in front of it
   function computeGroundChaser() {
     const b = S.ball;
@@ -2365,22 +2373,31 @@ window.addEventListener("unhandledrejection", function(ev) {
       stepGroundBall(sb, step);
       if (Math.hypot(sb.x, sb.z) > FENCE_DIST - 0.8) { pts.push({ x: sb.x, z: sb.z, t: (i + 1) * step }); break; }
     }
+    const prevChaser = (S.play && S.play.kind === "hit" && S.play.stage === "ground") ? S.play.chaserIdx : -1;
     let bestIdx = -1, bestP = null, bestScore = 1e9;
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
-      if (pts[0].z > 46 && i < 4) continue;
+      const lateralInf = (i === 1 || i === 2);   // 2루수·유격수: 뒤로 추격 금지
+      const zBack = lateralInf ? INFIELD_LATERAL_Z : INFIELD_CORNER_Z;
+      const zGive = lateralInf ? INFIELD_BACK_GIVEUP : INFIELD_CORNER_GIVEUP;
+      if (i < 4 && b.z > f.hz + zGive) continue;   // 이미 그 라인을 지나침 → 외야수 인계
+      const zCap = i < 4 ? f.hz + zBack : 1e9;
       let chosen = null, chosenK = 0;
       for (let k = 0; k < pts.length; k++) {
         const p = pts[k];
-        if (i < 4 && p.z > 46) break;
+        if (p.z > zCap) continue;
         const d = Math.hypot(p.x - f.x, p.z - f.z);
         // realistic reach accounting for accel ramp & modest glove reach (prevents overrunning/getting passed)
         const reach = Math.max(0, p.t - 0.18) * f.speed + 0.55;
         if (d <= reach) { chosen = p; chosenK = k; break; }
       }
       let late = false;
-      if (!chosen) { chosen = pts[pts.length - 1]; chosenK = pts.length; late = true; }
-      const score = chosen.t + (late ? 8 : 0) + chosenK * 0.001 + Math.hypot(chosen.x - f.x, chosen.z - f.z) * 0.004;
+      if (!chosen) {
+        if (i < 4) continue;   // 허용 깊이 안에서 닿을 지점이 없다 → 외야수에게 인계
+        chosen = pts[pts.length - 1]; chosenK = pts.length; late = true;
+      }
+      let score = chosen.t + (late ? 8 : 0) + chosenK * 0.001 + Math.hypot(chosen.x - f.x, chosen.z - f.z) * 0.004;
+      if (i === prevChaser) score -= 0.15;   // 같은 타구에서 2루수↔유격수가 프레임마다 번갈아 쫓지 않게 유지
       if (score < bestScore) { bestScore = score; bestIdx = i; bestP = chosen; }
     }
     if (bestIdx < 0) { bestIdx = 4; bestP = pts[pts.length - 1]; }
@@ -2404,6 +2421,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (through) {
         for (let fi = 0; fi < 4; fi++) {
           const f = S.fielders[fi];
+          // 내야수 추격 깊이 제한 — computeGroundChaser와 같은 도달 모델(SS/2B f.hz+2.5 · 1B/3B f.hz+6.0)
+          if (sb.z > f.hz + ((fi === 1 || fi === 2) ? INFIELD_LATERAL_Z : INFIELD_CORNER_Z)) continue;
           const reach = Math.max(0, t - 0.18) * f.speed + 0.55;
           if (Math.hypot(f.x - sb.x, f.z - sb.z) <= reach) { through = false; break; }
         }
@@ -2475,9 +2494,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       if (i === chaser) { f.tx = px; f.tz = pz; }
       else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
-      else if (i === 1) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = coverThreat; }
+      else if (i === 1) {
+        // 2루수·유격수는 뛰는 주자가 있을 때(포스·병살)만 2루 베이스로 커버 들어가고,
+        // 그 외에는 5.2m 뒤(2루 방향)로 뛰지 않고 수비 위치에서 다음 플레이를 받는다.
+        if (coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
+        else { f.tx = f.hx; f.tz = f.hz; }
+      }
       else if (i === 2) {
-        if (chaser === 1) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = coverThreat; }
+        if (chaser === 1 && coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
         else { f.tx = f.hx; f.tz = f.hz; }
       } else { f.tx = f.hx; f.tz = f.hz; }
     }
@@ -5701,6 +5725,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       footYawL = R.footYawL; footYawR = R.footYawR; hintL = R.hintL; hintR = R.hintR;
       handL = R.handL; handR = R.handR; eHintL = R.eHintL; eHintR = R.eHintR;
       headYaw = R.headYaw; headPitch = R.headPitch; gloveRot = R.gloveRot;
+      if (opts.gaze != null) headYaw = clamp(opts.gaze, -1.05, 1.05);   // 횡이동 추격 중 시선은 공에 고정
     } else if (pose === "throw") {
       // Outfield (default): overhand crow-hop throw matched to KBO outfield laser-throw frames (ref-vid4 18.1–18.9s).
       // Infield (opts.infield): compact low quick-step — front foot only lifts ~4cm and steps ~0.25m, torso coil
@@ -6501,7 +6526,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       f._px = f.x; f._pz = f.z;
       let pose = (S.phase === "play") ? "idle" : "ready";
       let yaw = Math.atan2(-f.x, -f.z);
-      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null;
+      let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
         (p.throwTarget === 200 && i === 2) ||
@@ -6599,6 +6624,11 @@ window.addEventListener("unhandledrejection", function(ev) {
             pose = "run";
             yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
             stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+            // 땅볼을 옆으로 쫓아 달릴 때: 몸은 목표 지점(달리는 방향)으로 두고 고개는 공을 계속 따라간다
+            if (f._chase && p && p.kind === "hit" && p.stage === "ground" && !p.foul) {
+              const ballYaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
+              runGaze = Math.atan2(Math.sin(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)), Math.cos(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)));
+            }
           }
           else if (p && p.kind === "hit" && !p.foul && (p.chaserIdx === i || (p.stage === "throw" && p.throwTarget && Math.hypot(f.x - throwDestPos(p).x, f.z - throwDestPos(p).z) < 1.5))) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
           else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
@@ -6644,7 +6674,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         f.runPh = (f.runPh || 0) + dtm * freq;
         runPhase = f.runPh + i * 1.3;
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" && infieldThrow) ? gazeOff : null, tag: tagProg });
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, gaze: (pose === "throw" && infieldThrow) ? gazeOff : runGaze, tag: tagProg });
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
       if (rig.handLocalR) { rigWorld(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], _V7); f._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
