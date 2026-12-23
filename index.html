@@ -2576,6 +2576,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (idx <= 3 || idx === 7) return 0.44 + Math.max(0, dd - 1.4) / 30.0;
       return play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / 27.3) : (0.52 + Math.max(0, dd - 1.4) / 29.5);
     };
+    // 앞선 비포스 주자(1·2루)가 3루로 뛰는 경우에도 같은 송구 ETA 승부를 본다 — 송구가 0.30초 이상 빠르면
+    // 무리하지 않고 2루에 머물거나(이미 2루를 지났으면) 2루로 되돌아온다. 2루 주자가 포스일 때만 3루까지 가야 한다.
+    const forcedAt = play.forcedAtPlay || [false, false, false];
+    for (let i = 0; i < S.runners.length; i++) {
+      const r = S.runners[i];
+      if (r.isBatter || r.state !== "run" || r.cur >= r.dest || r.dest !== 3) continue;
+      if (r.orig >= 2 && forcedAt[r.orig - 1]) continue;   // 2루 포스 주자는 3루까지 가야 한다
+      const rs = Math.max(r.speed || 10.3, 1);
+      let eta3B;
+      if (r.cur === 2) eta3B = Math.hypot(BASE_POS[3].x - r.x, BASE_POS[3].z - r.z) / rs;
+      else {
+        // 1루에서 3루까지 노리는 경우: 2루 경유(1루→2루는 전력질주 SPRINT_2B)
+        const d2 = Math.hypot(BASE_POS[2].x - r.x, BASE_POS[2].z - r.z);
+        eta3B = d2 / Math.max(rs, SPRINT_2B) + 27.4 / rs;
+      }
+      if (eta3B > throwEtaTo(3) - 0.30) {
+        if (r.cur === 2) { r.dest = 2; r.state = "retreat"; }
+        else r.dest = 2;
+      }
+    }
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
     // 앞선 주자가 더 먼 베이스로 뛰고 있으면 송구는 그쪽(3루/홈)으로 간다 — 그 타구의 배터 2루는 승부 대상이 아니므로
     // 브레이크 없이 그대로 달려 2루타를 노린다(예전 동작과 동일).
@@ -3636,7 +3656,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (S.batSwing === 0) S.batRecover = 1.0;
     } else if (S.batRecover > 0) {
       // brief finish hold, then smooth return to ready stance (no snap back)
-      S.batRecover = Math.max(0, S.batRecover - dt * 1.45);
+      S.batRecover = Math.max(0, S.batRecover - dt * 1.30);
     }
 
     if (S.phase === "pre") {
@@ -5292,7 +5312,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
     const AIM_SWEET0 = [0.727, 0.983, 0.258]; // neutral-swing sweet spot at swProg 0.42 (rig-root local)
     let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0;
-    if (!isFlip && S.swingAim) {
+    // S.batRecover로 준비 자세로 돌아오는 구간(스윙 종료 후)에는 스윙 때의 투구 조준을 끄고 중립 궤적으로 감아 올린다 —
+    // 켜 둔 채 되돌리면 swProg가 0.64→0.24를 지날 때 배트가 옛 컨택 지점으로 다시 끌려가 튀었다.
+    const recovering = !isFlip && S.batSwing <= 0 && S.batRecover > 0;
+    if (!isFlip && S.swingAim && !recovering) {
       aimW = smooth(0.24, 0.40, swProg) * (1 - smooth(0.44, 0.64, swProg));
       if (aimW > 0) {
         const TX = clamp(S.swingAim.x - BATTER_BOX.x, 0.40, 1.06);
@@ -5457,17 +5480,66 @@ window.addEventListener("unhandledrejection", function(ev) {
       // bat tilts to take more of the pitch height (hands stay around chest/shoulder level); hands carry the rest
       let bdT0 = norm3([bd[0], bd[1] + aimDy * 0.95, bd[2] + aimDz * 0.45]);
       let goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
+      // 양손이 어깨에서 0.545m 리치 안에 드는지(그립 후보 g에 대해) — 1이면 여유 있음, <1이면 u만큼 당겨야 한다
+      const reachU = (gx, gy, gz) => {
+        const dGx = gx - hc[0], dGy = gy - hc[1], dGz = gz - hc[2];
+        const a2 = dGx * dGx + dGy * dGy + dGz * dGz;
+        if (a2 < 1e-8) return 1;
+        const gl = Math.sqrt(a2) || 1e-6, gx_ = dGx / gl, gy_ = dGy / gl, gz_ = dGz / gl;
+        let uM = 1;
+        for (let si = 0; si < 2; si++) {
+          const sh = si === 0 ? rig.shL : rig.shR, k = si === 0 ? -0.015 : 0.09;
+          const bx0 = hc[0] + gx_ * k - sh.x, by0 = hc[1] + gy_ * k - sh.y, bz0 = hc[2] + gz_ * k - sh.z;
+          const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - 0.545 * 0.545;
+          if (c2 > 0) { uM = 0; continue; }
+          const b2 = 2 * (bx0 * dGx + by0 * dGy + bz0 * dGz);
+          const r2 = b2 * b2 - 4 * a2 * c2;
+          if (r2 <= 0) { uM = 0; continue; }
+          const uRoot = (-b2 + Math.sqrt(r2)) / (2 * a2);
+          if (uRoot < uM) uM = Math.max(0, uRoot);
+        }
+        return uM;
+      };
+      // ── high pitches: LEVEL swing ── 위쪽 공(aimDy>0)에서는 배트를 위로 치켜들지 않고 지면과 나란히(고도 ≈ +10°) 맞힌다.
+      //    높이 분담은 배트 기울기 대신 손/그립을 함께 올리는 쪽으로 옮긴다. 컨택이 깊으면(공이 홈플레이트 부근, T.z < 스위트스폿 z)
+      //    레벨 스윙 평면을 플레이트 쪽으로 최대 35° 돌려 탑핸드가 어깨에 접히지 않게 하고, 앞손 리치가 모자라면(안쪽·바깥쪽 경계)
+      //    공이 배럴 바깥쪽에 맞도록 그립→공 거리를 0.49→0.70m로 늘린다(배트 선은 그대로 공을 관통). ──
+      const eCap = 10 * Math.PI / 180;
+      const highK = aimDy > 0.04 ? smooth(0.04, 0.20, aimDy) * aimW : 0;
+      if (highK > 0) {
+        const eCur = Math.asin(clamp(bdT0[1], -1, 1));
+        const eNew = lerp(eCur, Math.min(eCur, eCap), highK);
+        const azDeep = clamp((AIM_SWEET0[2] - T[2]) * 120, 0, 35) * Math.PI / 180 * highK;
+        if (eNew < eCur - 1e-6 || azDeep > 0.01) {
+          const az = Math.atan2(bdT0[2], bdT0[0]) + azDeep;
+          bdT0 = [Math.cos(eNew) * Math.cos(az), Math.sin(eNew), Math.cos(eNew) * Math.sin(az)];
+          goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
+          if (reachU(goal[0], goal[1], goal[2]) < 0.999) {
+            for (let dd = 0.535; dd <= 0.705; dd += 0.043) {
+              const g2x = T[0] - bdT0[0] * dd, g2y = T[1] - bdT0[1] * dd, g2z = T[2] - bdT0[2] * dd;
+              if (reachU(g2x, g2y, g2z) >= 0.999) { goal = [g2x, g2y, g2z]; break; }
+            }
+          }
+        }
+      }
       // ── fold guard: a ball at the plate (late contact) makes the naive goal collapse the top hand onto the back
       //    shoulder → the elbow IK flips up above the shoulder (broken chicken-wing arm). When the right arm would fold
       //    too tight, seat the grip on the neutral contact hand slot projected onto the 0.49 m sweet-spot sphere around T,
-      //    so the barrel still meets the ball exactly while the arm keeps a natural V. ──
+      //    so the barrel still meets the ball exactly while the arm keeps a natural V.
+      //    높은 공에서는 문턱을 낮추고(레벨 배치가 이미 ddR을 확보) 앵커 방향도 레벨 고도로 유지해 배트가 다시 위로 꺾이지 않게 한다. ──
       const hrGx = goal[0] + bdT0[0] * 0.09 - rig.shR.x, hrGy = goal[1] + bdT0[1] * 0.09 - rig.shR.y, hrGz = goal[2] + bdT0[2] * 0.09 - rig.shR.z;
       const ddR0 = Math.hypot(hrGx, hrGy, hrGz);
-      const foldK = 1 - smooth(0.31, 0.45, ddR0);
+      const fLo = lerp(0.31, 0.13, highK), fHi = lerp(0.45, 0.24, highK);
+      const foldK = 1 - smooth(fLo, fHi, ddR0);
       if (foldK > 0) {
-        const vx = hc[0] - T[0], vy = hc[1] - T[1], vz = hc[2] - T[2];
-        const vl = Math.hypot(vx, vy, vz) || 1e-6;
-        const ks = 0.49 / vl;
+        let vx = hc[0] - T[0], vy = hc[1] - T[1], vz = hc[2] - T[2];
+        if (highK > 0) {
+          const vh = Math.hypot(vx, vz) || 1e-6;
+          const cA = Math.cos(eCap) * 0.49, sA = -Math.sin(eCap) * 0.49;
+          vx = lerp(vx, vx / vh * cA, highK); vy = lerp(vy, sA, highK); vz = lerp(vz, vz / vh * cA, highK);
+        }
+        const vl2 = Math.hypot(vx, vy, vz) || 1e-6;
+        const ks = 0.49 / vl2;
         goal = [lerp(goal[0], T[0] + vx * ks, foldK), lerp(goal[1], T[1] + vy * ks, foldK), lerp(goal[2], T[2] + vz * ks, foldK)];
         const gx2 = goal[0] - T[0], gy2 = goal[1] - T[1], gz2 = goal[2] - T[2];
         const gl2 = Math.hypot(gx2, gy2, gz2) || 1e-6, k2 = 0.49 / gl2;
