@@ -316,6 +316,86 @@
     .pitch-btn { min-height: 42px; }
     .top-shade { height: 170px; }
   }
+
+  /* ── KBO 캐스터 문자 중계: 하단 도크 맨 위 1줄 티커 + 접었다 펴는 슬림 로그 패널 ── */
+  .comm-wrap { position: relative; display: flex; flex-direction: column; flex: none; }
+  .comm-ticker {
+    --tk-tone: #38bdf8;
+    display: flex; align-items: center; gap: 6px; height: 27px; padding: 0 4px 0 7px;
+    background: linear-gradient(180deg, rgba(11, 24, 41, 0.95), rgba(6, 15, 27, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32); overflow: hidden;
+  }
+  .comm-ticker.pulse { animation: commPulse 0.55s ease-out; }
+  @keyframes commPulse {
+    0% { border-color: var(--tk-tone); box-shadow: 0 0 0 1px var(--tk-tone), 0 4px 14px rgba(0, 0, 0, 0.32); }
+    100% { border-color: rgba(255, 255, 255, 0.15); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32); }
+  }
+  .comm-live {
+    flex: none; display: inline-flex; align-items: center; gap: 3px;
+    font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 10px; font-weight: 800;
+    letter-spacing: 0.06em; color: var(--tk-tone); line-height: 1;
+  }
+  .comm-live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--tk-tone); box-shadow: 0 0 6px var(--tk-tone); }
+  .comm-viewport { flex: 1; min-width: 0; height: 100%; overflow: hidden; display: flex; align-items: center; }
+  .comm-text { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; color: #eaf3fb; letter-spacing: -0.01em; will-change: transform; }
+  .comm-text.scrolling { animation: commMarquee var(--tk-dur, 6s) linear infinite; }
+  @keyframes commMarquee {
+    0%, 8% { transform: translateX(0); }
+    86%, 100% { transform: translateX(calc(-1 * var(--tk-dist, 0px))); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .comm-text.scrolling { animation: none; }
+    .comm-ticker.pulse { animation: none; }
+  }
+  .comm-toggle {
+    flex: none; height: 21px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(56, 189, 248, 0.16); color: #c8e9ff; font-family: inherit; font-size: 10px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 3px; cursor: pointer; line-height: 1;
+  }
+  .comm-toggle.open { background: var(--gold); border-color: var(--gold); color: #1a1203; }
+  .comm-panel {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 30;
+    display: flex; flex-direction: column; max-height: min(58vh, 470px);
+    background: linear-gradient(180deg, rgba(9, 22, 38, 0.97), rgba(5, 14, 25, 0.97));
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); overflow: hidden;
+    animation: commPanelIn 0.16s ease-out;
+  }
+  .comm-panel.hidden { display: none; }
+  @keyframes commPanelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .comm-head {
+    flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10); background: rgba(255, 255, 255, 0.03);
+  }
+  .comm-head-title { flex: none; font-size: 12.5px; font-weight: 900; color: var(--gold); white-space: nowrap; }
+  .comm-pause-chip { flex: none; font-size: 9px; font-weight: 800; color: #1a1203; background: var(--gold); border-radius: 6px; padding: 2px 5px; white-space: nowrap; }
+  .comm-head-meta { flex: 1; min-width: 0; font-size: 10px; font-weight: 700; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .comm-close {
+    flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 12px; cursor: pointer; padding: 0; line-height: 1;
+  }
+  .comm-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 6px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .comm-empty { padding: 18px 8px; text-align: center; font-size: 11.5px; color: var(--muted); }
+  .comm-item {
+    --tone: #93c5fd; padding: 5px 8px 6px; margin-top: 4px;
+    border-left: 2.5px solid var(--tone); background: rgba(255, 255, 255, 0.035); border-radius: 0 8px 8px 0;
+  }
+  .comm-item:first-child { margin-top: 2px; background: rgba(255, 255, 255, 0.07); }
+  .comm-item.tone-info { --tone: #93c5fd; }
+  .comm-item.tone-ball { --tone: #4ade80; }
+  .comm-item.tone-strike { --tone: #ffd166; }
+  .comm-item.tone-out { --tone: #ff6b6b; }
+  .comm-item.tone-hit { --tone: #7dd3fc; }
+  .comm-item.tone-hr { --tone: #ffd166; }
+  .comm-item.tone-relay { --tone: #38bdf8; }
+  .comm-item.tone-score { --tone: #ffd166; }
+  .comm-item.tone-foul { --tone: #c4b5fd; }
+  .comm-meta { display: flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; }
+  .comm-meta .cm-inn { color: #cfe3f3; font-weight: 800; }
+  .comm-meta .cm-cnt { color: #ffd166; font-family: "Barlow Condensed", sans-serif; font-size: 11px; letter-spacing: 0.03em; }
+  .comm-meta .cm-bat { margin-left: auto; color: #b9cde0; overflow: hidden; text-overflow: ellipsis; }
+  .comm-msg { margin-top: 2px; font-size: 12px; font-weight: 700; color: #eef6fd; line-height: 1.38; word-break: keep-all; }
 </style>
 </head>
 <body>
@@ -384,6 +464,22 @@
   </div>
 
   <div class="dock" id="dock-bat">
+    <div class="comm-wrap" id="comm-wrap">
+      <div class="comm-ticker" id="comm-ticker">
+        <span class="comm-live">LIVE</span>
+        <div class="comm-viewport"><span class="comm-text" id="comm-text">KBO 캐스터 중계 — 플레이가 시작되면 실시간으로 전해드립니다!</span></div>
+        <button class="comm-toggle" id="comm-toggle" aria-label="문자 중계 펼치기" aria-expanded="false">중계</button>
+      </div>
+      <div class="comm-panel hidden" id="comm-panel" role="log" aria-label="문자 중계 로그">
+        <div class="comm-head">
+          <span class="comm-head-title">🎙 문자 중계</span>
+          <span class="comm-pause-chip">⏸ 일시정지</span>
+          <span class="comm-head-meta" id="comm-head-meta"></span>
+          <button class="comm-close" id="comm-close" aria-label="문자 중계 닫기">✕</button>
+        </div>
+        <div class="comm-list" id="comm-list"></div>
+      </div>
+    </div>
     <div class="dock-hint" id="bat-hint">투수 릴리스에 맞춰, 공이 존에 들어올 때 스윙!</div>
     <button class="action-btn" id="action-btn">⚾ 스윙!</button>
   </div>
@@ -494,7 +590,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     pauseResumeBtn: $("pause-resume-btn"), pauseRestartBtn: $("pause-restart-btn"),
     pauseBatBtn: $("pause-bat-btn"), pausePitchBtn: $("pause-pitch-btn"),
     fpsChip: $("fps-chip"), qualityToggle: $("quality-toggle"),
-    metrics: $("metrics"), fx: $("fx")
+    metrics: $("metrics"), fx: $("fx"),
+    commWrap: $("comm-wrap"), commTicker: $("comm-ticker"), commText: $("comm-text"),
+    commToggle: $("comm-toggle"), commPanel: $("comm-panel"), commList: $("comm-list"),
+    commHeadMeta: $("comm-head-meta"), commClose: $("comm-close")
   };
 
   // ─────────────────────────────────────────────────────────────
@@ -805,6 +904,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     pitchInfo: null, pendingContact: null, userSwung: false, swingResult: null, whiffPending: false, swingAim: null,
     aiPlan: null, aiExecuted: false, aiApproach: null,
     ball: makeBall(),
+    comm: [],                 // KBO 캐스터 문자 중계 최근 기록 (최신이 뒤)
     play: null,
     toss: null,               // strikeout catcher→pitcher return toss (pitch mode): { t, wind, relK, fly, released, flyT, done, p0, p1 }
     runners: [],
@@ -879,6 +979,139 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function gradeColor(g) {
     return g === "PERFECT" ? "#ffd166" : g === "GREAT" ? "#4ade80" : g === "GOOD" ? "#38bdf8" : (g === "MISS" || g === "헛스윙!") ? "#ff6b6b" : "#fb923c";
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // KBO 캐스터 문자 중계: 콤팩트 1줄 티커 + 접었다 펴는 문자 중계 로그 패널
+  //   · commSay(text, tone[, meta])가 티커를 갱신하고 S.comm에 최근 기록을 쌓는다.
+  //   · 티커는 하단 도크 맨 위(컨트롤과 겹치지 않는 자리)에 붙고, 로그 패널은 기본 닫힘.
+  // ─────────────────────────────────────────────────────────────
+  const COMM_TONE_COLORS = { info: "#93c5fd", ball: "#4ade80", strike: "#ffd166", out: "#ff6b6b", hit: "#7dd3fc", hr: "#ffd166", relay: "#38bdf8", score: "#ffd166", foul: "#c4b5fd" };
+  const COMM_KEEP = 40, COMM_SHOW = 30;
+  let commOpen = false, commPausedByLog = false, commSerial = 0, commPickN = 7;
+  function commPick(arr) {
+    commPickN = (commPickN * 1103515245 + 12345) >>> 0;
+    return arr[commPickN % arr.length];
+  }
+  function commEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function commBatter() { const b = currentBatter(); return b ? "#" + b.num + " " + b.name : ""; }
+  function commPitcher() { const p = pitcherOf(fieldingTeam()); return p ? p.name : "투수"; }
+  function commPitchName() { return (S.pitchInfo && S.pitchInfo.def) ? S.pitchInfo.def.name : "공"; }
+  function commCountPhrase() { return "볼카운트 " + S.balls + "-" + S.strikes; }
+  function commJosa(word, withB, withoutB) {
+    const w = String(word || "");
+    const c = w.charCodeAt(w.length - 1);
+    const hasB = (c >= 0xAC00 && c <= 0xD7A3) ? ((c - 0xAC00) % 28 !== 0) : true;
+    return w + (hasB ? withB : withoutB);
+  }
+  function commPos(idx) { return FIELDER_POS_NAMES[idx] || "야수"; }
+  function commFielder(idx) {
+    if (idx === 7) return "투수 " + commPitcher();
+    const nm = commPos(idx);
+    const ent = lineupEntry(TEAMS[fieldingTeam()], nm);
+    return ent ? nm + " " + ent.name : nm;
+  }
+  function commLayoutTicker() {
+    const el = ui.commText, vp = el ? el.parentElement : null;
+    if (!el || !vp) return;
+    el.classList.remove("scrolling");
+    el.style.removeProperty("--tk-dur"); el.style.removeProperty("--tk-dist");
+    if (el.textContent.length < 22) return;
+    const vw = vp.clientWidth; if (!vw) return;
+    const overflow = Math.ceil(el.scrollWidth - vw + 2);
+    if (overflow > 4) {
+      const dur = clamp(1.6 + overflow / 24, 2.2, 9);
+      el.style.setProperty("--tk-dist", overflow + "px");
+      el.style.setProperty("--tk-dur", dur.toFixed(2) + "s");
+      el.classList.add("scrolling");
+    }
+  }
+  function commPlace(entry) {
+    if (!ui.commTicker || !ui.commText) return;
+    ui.commTicker.style.setProperty("--tk-tone", COMM_TONE_COLORS[entry.tone] || COMM_TONE_COLORS.info);
+    ui.commText.textContent = entry.text;
+    ui.commTicker.classList.remove("pulse");
+    void ui.commTicker.offsetWidth;
+    ui.commTicker.classList.add("pulse");
+    commLayoutTicker();
+  }
+  function commSay(text, tone, meta) {
+    if (!text) return null;
+    tone = tone || "info";
+    const bt = currentBatter();
+    const entry = {
+      id: ++commSerial,
+      inn: (meta && meta.inn != null) ? meta.inn : S.inning,
+      half: (meta && meta.half) ? meta.half : S.half,
+      balls: (meta && meta.balls != null) ? meta.balls : S.balls,
+      strikes: (meta && meta.strikes != null) ? meta.strikes : S.strikes,
+      outs: (meta && meta.outs != null) ? meta.outs : S.outs,
+      batter: (meta && meta.batter != null) ? meta.batter : (bt ? "#" + bt.num + " " + bt.name : ""),
+      text: String(text), tone: tone, t: S.t
+    };
+    if (!S.comm) S.comm = [];
+    S.comm.push(entry);
+    if (S.comm.length > COMM_KEEP) S.comm.shift();
+    commPlace(entry);
+    return entry;
+  }
+  function renderCommLog() {
+    if (!ui.commList) return;
+    const items = (S.comm || []).slice(-COMM_SHOW).reverse();
+    if (!items.length) {
+      ui.commList.innerHTML = '<div class="comm-empty">아직 중계 기록이 없어요. 플레이가 시작되면 여기에 쌓입니다.</div>';
+    } else {
+      ui.commList.innerHTML = items.map((e) => {
+        const cnt = (e.balls != null) ? (e.balls + "-" + e.strikes) : "";
+        const halfTxt = e.half === "bottom" ? "말" : "초";
+        return '<div class="comm-item tone-' + e.tone + '">' +
+          '<div class="comm-meta"><span class="cm-inn">' + e.inn + "회" + halfTxt + "</span>" +
+          '<span class="cm-cnt">' + cnt + '</span><span class="cm-out">' + e.outs + "사</span>" +
+          '<span class="cm-bat">' + commEsc(e.batter) + "</span></div>" +
+          '<div class="comm-msg">' + commEsc(e.text) + "</div></div>";
+      }).join("");
+    }
+    if (ui.commHeadMeta) ui.commHeadMeta.textContent = TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name + " · " + S.inning + "회" + (S.half === "bottom" ? "말" : "초") + " · 최근 " + items.length + "건";
+    ui.commList.scrollTop = 0;
+  }
+  function setCommOpen(open) {
+    open = !!open;
+    if (commOpen === open) return;
+    commOpen = open;
+    if (ui.commPanel) ui.commPanel.classList.toggle("hidden", !open);
+    if (ui.commToggle) {
+      ui.commToggle.classList.toggle("open", open);
+      ui.commToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      ui.commToggle.textContent = open ? "닫기" : "중계";
+      ui.commToggle.setAttribute("aria-label", open ? "문자 중계 접기" : "문자 중계 펼치기");
+    }
+    if (open) {
+      renderCommLog();
+      // 로그를 읽는 동안은 게임을 조용히 멈춘다(일시정지 오버레이 없이) — 패널을 닫으면 이어서 진행
+      if (!S.paused && S.phase !== "over") { commPausedByLog = true; S.paused = true; perf.paused = true; }
+    } else if (commPausedByLog) {
+      commPausedByLog = false;
+      if (S.paused) {
+        S.paused = false; perf.paused = false; perf.frames = 0; perf.winDur = 0; perf.frameAcc = 0;
+        perf.warmUntil = (typeof performance !== "undefined" ? performance.now() : 0) + 1200;
+      }
+    }
+  }
+  function commReset() {
+    S.comm = [];
+    commSerial = 0; commPickN = 7;
+    if (commOpen) setCommOpen(false);
+    commPausedByLog = false;
+    if (ui.commText) { ui.commText.textContent = "KBO 캐스터 중계 — 플레이가 시작되면 실시간으로 전해드립니다!"; ui.commText.classList.remove("scrolling"); }
+    if (ui.commTicker) ui.commTicker.style.setProperty("--tk-tone", "#38bdf8");
+  }
+  function placeCommWrap() {
+    if (!ui.commWrap) return;
+    const target = S.mode === "pitch" ? ui.dockPitch : ui.dockBat;
+    if (target && ui.commWrap.parentNode !== target) {
+      target.insertBefore(ui.commWrap, target.firstChild);
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(function () { commLayoutTicker(); });
+    }
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1020,6 +1253,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       `<span style="font-size:11px;font-weight:700;color:${stamCol};margin-left:3px">${stam01}%</span>` +
       `<span class="sep">|</span>타자 <strong>#${bat.num} ${bat.name}</strong> <span style="opacity:.6">${bat.avg}</span>`;
     // docks
+    placeCommWrap();
     ui.dockBat.classList.toggle("hidden", S.mode !== "bat");
     ui.dockPitch.classList.toggle("hidden", S.mode !== "pitch");
     // action button state
@@ -1241,6 +1475,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   function updateDockVisibility() {
+    placeCommWrap();
     if (ui.dockBat) ui.dockBat.classList.toggle("hidden", S.mode !== "bat");
     if (ui.dockPitch) ui.dockPitch.classList.toggle("hidden", S.mode !== "pitch");
   }
@@ -1264,6 +1499,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.points = 0;
     S.play = null; S.toss = null; S.runners = [];
     S.events = [];
+    commReset();
     S.ball = makeBall();
     S.pitchInfo = null; S.pendingContact = null; S.userSwung = false; S.swingResult = null; S.whiffPending = false; S.swingAim = null;
     S.aiPlan = null; S.aiExecuted = false;
@@ -1277,7 +1513,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.swingToContact = 0; S.swingRate = 0;
     S.hitStreak = 0; S.kStreak = 0;
     S.gameOver = false;
-    S.st = { kBat: 0, kPitch: 0, kBatSwing: 0, kBatLook: 0, kPitchSwing: 0, kPitchLook: 0, bbBat: 0, bbPitch: 0, hardResolve: 0, batted: 0, foulContact: 0, hr: 0, caught: 0, sacFly: 0, batterOut: 0, single: 0, double: 0, triple: 0, infieldSingle: 0, runnerOut: 0, maxExitKmh: 0, maxHrDist: 0, grades: { PERFECT: 0, GREAT: 0, GOOD: 0, EARLY: 0, LATE: 0, MISS: 0 }, swings: 0, swingIn: 0, swingOut: 0, barrel: 0, barrelHR: 0, battedByAI: 0 };
+    S.st = { kBat: 0, kPitch: 0, kBatSwing: 0, kBatLook: 0, kPitchSwing: 0, kPitchLook: 0, bbBat: 0, bbPitch: 0, hardResolve: 0, batted: 0, foulContact: 0, hr: 0, caught: 0, sacFly: 0, batterOut: 0, single: 0, double: 0, triple: 0, infieldSingle: 0, runnerOut: 0, maxExitKmh: 0, maxHrDist: 0, grades: { PERFECT: 0, GREAT: 0, GOOD: 0, EARLY: 0, LATE: 0, MISS: 0 }, swings: 0, swingIn: 0, swingOut: 0, barrel: 0, barrelHR: 0, battedByAI: 0, relays: 0, relayHome: 0, relayThird: 0 };
     S.selectedPitch = pitcherOf("home").arsenal[0];
     S.paused = false; perf.paused = false; perf.frameAcc = 0;
     if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
@@ -1325,6 +1561,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (firstHalf) {
       showCallout(S.mode === "bat" ? `${S.inning}회말 공격` : `${S.inning}회초 수비`, S.mode === "bat" ? "LIONS 타격" : "EAGLES 타격", "#ffd166", 850);
     }
+    const _cb0 = currentBatter();
+    commSay(`${S.inning}회${S.half === "bottom" ? "말" : "초"} ${TEAMS[battingTeam()].kor} 공격 시작! 선두 타자 #${_cb0.num} ${_cb0.name}`, "info");
   }
 
   function beginAtBat() {
@@ -2215,6 +2453,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (S.st) { if (S.mode === "bat") S.st.kBat++; else S.st.kPitch++; if (title.indexOf("헛스윙") >= 0) { if (S.mode === "bat") S.st.kBatSwing++; else S.st.kPitchSwing++; } else { if (S.mode === "bat") S.st.kBatLook++; else S.st.kPitchLook++; } }
       const kToss = S.mode === "pitch";
       showBanner(title + " 삼진 아웃!", (sub ? sub + " · " : "") + `${S.outs}아웃`, kToss ? 1250 : 1150);
+      {
+        const _whiff = title.indexOf("헛스윙") >= 0;
+        const _bn = commBatter(), _pt = commPitcher(), _pn = commPitchName();
+        commSay(_whiff
+          ? commPick([`헛스윙 삼진! ${_bn}, ${_pt}의 ${_pn}에 방망이가 헛돕니다. ${S.outs}아웃.`, `헛스윙 삼진! ${_bn}의 배트가 ${commJosa(_pn, "을", "를")} 놓쳤습니다. ${S.outs}아웃.`])
+          : commPick([`루킹 삼진! ${_bn}, ${commJosa(_pn, "을", "를")} 그대로 지켜보며 ${S.outs}아웃.`, `루킹 삼진! ${_pt}의 ${_pn} 앞에서 ${_bn} 얼어붙었습니다. ${S.outs}아웃.`]), "out");
+      }
       updateHUD();
       if (kToss) {
         // short beat: catcher flips the ball back to the mound, then the next batter steps in (no abrupt dead→bat cut)
@@ -2225,6 +2470,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     } else {
       showBanner(title, (sub ? sub + " · " : "") + `S ${S.strikes}`, 820);
+      {
+        const _pn2 = commPitchName(), _bn2 = commBatter(), _pt2 = commPitcher();
+        if (title.indexOf("헛스윙") >= 0) {
+          commSay(commPick([`헛스윙! ${_pt2}의 ${_pn2}에 방망이가 헛돕니다. ${commCountPhrase()}`, `헛스윙! ${_bn2}, 타이밍을 맞추지 못합니다. ${commCountPhrase()}`]), "strike");
+        } else {
+          commSay(commPick([`스트라이크! ${commJosa(_pn2, "이", "가")} 존을 꿰뚫습니다. ${commCountPhrase()}`, `스트라이크! ${_bn2}, 지켜봅니다. ${commCountPhrase()}`]), "strike");
+        }
+      }
       after(0.85, () => { if (S.phase === "dead") beginAtBat(); });
     }
   }
@@ -2251,6 +2504,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     } else {
       showBanner("볼!", `B ${S.balls} · S ${S.strikes}`, 720);
+      {
+        const _pi = S.pitchInfo;
+        const _where = (_pi && _pi.py > ZONE.yT) ? "높게" : ((_pi && _pi.py < ZONE.yB) ? "낮게" : "존을 벗어나");
+        commSay(commPick([`볼! ${commPitcher()}의 ${commPitchName()}, ${_where} 빠집니다. ${commCountPhrase()}`, `볼! ${commJosa(commPitchName(), "이", "가")} ${_where} 빠집니다. ${commCountPhrase()}`]), "ball");
+      }
       after(0.76, () => { if (S.phase === "dead") beginAtBat(); });
     }
   }
@@ -2275,6 +2533,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.batterLeftBox = true;
     showBanner("볼넷!", on[0] ? "밀어내기 진루" : "1루 출루", 900);
     showCallout("볼넷", "4볼 · 1루 출루", "#4ade80", 700);
+    commSay(on[0] && on[1] && on[2]
+      ? `볼넷! ${commBatter()}, 밀어내기 볼넷으로 1점을 밀어냅니다!`
+      : commPick([`볼넷! ${commBatter()}, ${commPitcher()}에게 4볼을 골라 1루로 걸어 나갑니다.`, `볼넷! ${commBatter()}의 선구안, 볼넷으로 출루합니다.`]), "hit");
     playSound("ball");
     setCameraView(false);
     updateHUD();
@@ -2311,6 +2572,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     return true;
   }
   function onRunnerScores(r) {
+    const _before = { home: S.runs.home, away: S.runs.away };
     S.runs[r.team]++;
     S.runsThisInning[r.team]++;
     const play = S.play;
@@ -2318,6 +2580,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     // 홈런 예고(willHR) 중 펜스를 넘기기 전에 주자가 먼저 홈을 밟아도 '득점!' 콜아웃은 홈런 배너에 맡긴다
     if (!(play && (play.hr || play.willHR))) {
       showCallout("득점!", `${TEAMS[r.team].name} ${S.runs.home} : ${S.runs.away}`, "#ffd166", 650);
+      const _other = r.team === "home" ? "away" : "home";
+      const _bt = _before[r.team], _ot = _before[_other], _at = S.runs[r.team], _ao = S.runs[_other];
+      const _kr = TEAMS[r.team].kor, _ko = TEAMS[_other].kor;
+      const _scLine = `${S.runs.home} : ${S.runs.away}`;
+      if (_bt < _ot && _at > _ao) commSay(`역전! ${_kr} ${_scLine} ${_ko}! ${commBatter()}의 타점으로 경기가 뒤집힙니다!`, "score");
+      else if (_bt === _ot && _at > _ao) commSay(`앞서 나갑니다! ${_kr} ${_scLine} ${_ko}. ${commBatter()} 타점.`, "score");
+      else if (_at === _ao) commSay(`동점! ${_kr} ${_scLine} ${_ko}.`, "score");
+      else commSay(`득점! ${_kr} ${_scLine} ${_ko}.`, "score");
     }
     playSound("cheer");
     updateHUD();
@@ -2511,6 +2781,27 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.chaserIdx = chaser;
       if (isFoulAir) play.foulChaserIdx = chaser;
     }
+    // 컷오프 예고: 외야수가 공을 처리할 상황이고 리드 주자가 3루/홈으로 달리고 있으면
+    // 유격수(좌·중견수) / 2루수(우익수)가 미리 컷오프 자리로 스퍼트해 들어간다
+    let preCut = -1, preCutSpot = null;
+    if (chasing && !isFoulPlay && !play.foul && chaser >= 4 && chaser <= 6) {
+      const _lr = pickLeadThreat();
+      let _ptgt = (_lr && _lr.dest >= 3) ? _lr.dest : 0;
+      if (!_ptgt && play.stage === "air") {
+        // 플라이 태그업 대비: 깊은 타구(낙하 지점 66m+/76m+)에 3루/2루 주자가 있으면 포구 전부터 컷오프 자리로 미리 들어간다
+        const _dep = Math.hypot(px, pz);
+        for (let _ri = 0; _ri < S.runners.length; _ri++) {
+          const _rr = S.runners[_ri];
+          if (_rr.isBatter || _rr.state === "out" || _rr.state === "score") continue;
+          if (_rr.orig === 3 && _dep >= 66) _ptgt = Math.max(_ptgt, 4);
+          else if (_rr.orig === 2 && _dep >= 76) _ptgt = Math.max(_ptgt, 3);
+        }
+      }
+      if (_ptgt >= 3) {
+        preCut = cutoffManFor(chaser);
+        preCutSpot = cutoffSpotFor(_ptgt, px, pz, preCut);
+      }
+    }
     const throwing = play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after");
     // a live forced runner means the cover man has to beat the throw to the bag: he sprints the whole way and
     // brakes only on the base (no 2.2m easy-approach ramp) instead of arriving late and being snapped onto the bag
@@ -2518,14 +2809,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
       f._coverSprint = false;
+      f._cutoffRun = false;
       f._chase = !!chasing && i === chaser;
       f._foulWatch = i === foulWatch;
       if (throwing) {
         if (play.holder === i) { f.tx = f.x; f.tz = f.z; }
-        else if (play.throwTarget === 200 && i === 2) {
-          const hf = getDefender(play.holder);
-          f.tx = hf ? clamp(hf.x * 0.42, -16, 16) : 0;
-          f.tz = hf ? clamp(hf.z * 0.48, 28, 42) : 34;
+        else if (play.throwTarget === 200 && i === (play.cutoffIdx != null ? play.cutoffIdx : 2)) {
+          const cp = play.cutoffPos;
+          if (cp) { f.tx = cp.x; f.tz = cp.z; }
+          else {
+            const hf = getDefender(play.holder);
+            f.tx = hf ? clamp(hf.x * 0.42, -16, 16) : 0;
+            f.tz = hf ? clamp(hf.z * 0.48, 28, 42) : 34;
+          }
+          f._coverSprint = true; f._cutoffRun = true;
         }
         else if (play.throwTarget === 1 && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
         else if (play.throwTarget === 2 && ((play.holder !== 1 && i === 1) || (play.holder === 1 && i === 2))) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = coverThreat; }
@@ -2539,6 +2836,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         continue;
       }
       if (i === chaser) { f.tx = px; f.tz = pz; }
+      else if (preCut === i && preCutSpot) { f.tx = preCutSpot.x; f.tz = preCutSpot.z; f._coverSprint = true; f._cutoffRun = true; }
       else if (isFoulPlay) { f.tx = f.hx; f.tz = f.hz; }   // 파울은 주자가 없어 베이스 커버로 움직이지 않는다
       else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
       else if (i === 1) {
@@ -2593,6 +2891,48 @@ window.addEventListener("unhandledrejection", function(ev) {
     return best;
   }
 
+  // ── 외야 → 내야 컷오프 릴레이 ──
+  // 외야수(좌·중·우)가 3루/홈으로 던질 거리가 45m 이상이고 그쪽으로 뛰는 주자가 있으면
+  // 유격수(좌·중견수 담당) 또는 2루수(우익수 담당)가 컷오프맨으로 들어가 중계 송구를 잇는다.
+  //  · 컷오프 자리: 베이스(홈/3루)에서 외야수의 볼 위치를 잇는 선상, 홈은 42%·3루는 36% 지점(가까이 20m/14m~38m/26m)
+  //  · 수신 → 회전 → 송구 템포: CUTOFF_WINDUP(0.40s) · 송구 계수 1.00 (기존 CF→SS→홈 전용 0.42s·0.98보다 반 박자 빠르게)
+  const CUTOFF_MIN_DIST = 45;
+  const CUTOFF_WINDUP = 0.40;
+  function cutoffManFor(ofIdx) { return ofIdx === 6 ? 1 : 2; }   // 우익수 → 2루수, 좌익수·중견수 → 유격수
+  function cutoffDistFor(target, dist) {
+    if (target === 4) return clamp(dist * 0.42, 20, 38);
+    return clamp(dist * 0.36, 14, 26);
+  }
+  function cutoffSpotFor(target, bx, bz, ci) {
+    const tb = basePos(target);
+    const dx = bx - tb.x, dz = bz - tb.z;
+    const d = Math.max(1, Math.hypot(dx, dz));
+    const dist = cutoffDistFor(target, d);
+    const o = { x: tb.x + dx / d * dist, z: tb.z + dz / d * dist };
+    clampToStadium(o);
+    return o;
+  }
+  // 외야수(4=좌·5=중·6=우)가 3루/홈으로 던지는 장거리(45m+) 송구면 컷오프 릴레이를 배정하고 throwTarget 200(컷오프행)을 돌려준다.
+  // 그 외에는 원래 target을 그대로 돌려준다. (땅볼 처리 · 태그업 송구 공용)
+  function assignOutfieldCutoff(play, idx, target) {
+    play.cutoffToHome = false; play.cutoffPending = false; play.cutoffIdx = -1; play.cutoffTarget = -1; play.cutoffPos = null;
+    play.pickupIdx = idx;
+    if (idx >= 4 && idx <= 6 && target >= 3) {
+      const tbag = basePos(target);
+      const dBag = Math.hypot(tbag.x - S.ball.x, tbag.z - S.ball.z);
+      if (dBag >= CUTOFF_MIN_DIST) {
+        const ci = cutoffManFor(idx);
+        play.cutoffPending = true;
+        play.cutoffIdx = ci;
+        play.cutoffTarget = target;
+        play.cutoffPos = cutoffSpotFor(target, S.ball.x, S.ball.z, ci);
+        play.cutoffToHome = target === 4;
+        return 200;
+      }
+    }
+    return target;
+  }
+
   function beginThrow(idx) {
     const play = S.play, f = getDefender(idx);
     const _diveWas = f.diveT > 0;
@@ -2613,7 +2953,15 @@ window.addEventListener("unhandledrejection", function(ev) {
       const tp = basePos(bag);
       const dd = Math.hypot(tp.x - S.ball.x, tp.z - S.ball.z);
       if (idx <= 3 || idx === 7) return 0.44 + Math.max(0, dd - 1.4) / 30.0;
-      return play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / 27.3) : (0.52 + Math.max(0, dd - 1.4) / 29.5);
+      const direct = play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / 27.3) : (0.52 + Math.max(0, dd - 1.4) / 29.5);
+      // 45m 이상 3루·홈 송구는 컷오프 릴레이를 거친다 — 1차 송구 + 회전·송구(CUTOFF_WINDUP) + 2차 송구 시간으로 계산
+      if (bag >= 3 && dd >= CUTOFF_MIN_DIST) {
+        const cd = cutoffDistFor(bag, dd);
+        const first = (play.wallHit ? 0.56 : 0.52) + Math.max(0, dd - cd - 1.4) / (play.wallHit ? 32.5 * 0.84 : 32.5 * 0.92);
+        const second = CUTOFF_WINDUP + Math.max(0, cd - 1.4) / 31.5;
+        return first + second;
+      }
+      return direct;
     };
     // 앞선 비포스 주자(1·2루)가 3루로 뛰는 경우에도 같은 송구 ETA 승부를 본다 — 송구가 0.30초 이상 빠르면
     // 무리하지 않고 2루에 머물거나(이미 2루를 지났으면) 2루로 되돌아온다. 2루 주자가 포스일 때만 3루까지 가야 한다.
@@ -2666,12 +3014,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     let target = lead.dest;
     if ((idx >= 4 && idx !== 7) || pDepth >= 44) target = Math.max(2, target);
-    play.cutoffToHome = false;
-    if (idx === 5 && target === 4) {
-      // Center fielder throws home via Shortstop (2) cutoff relay!
-      play.cutoffToHome = true;
-      target = 200;
-    }
+    // 장거리(45m+) 3루/홈 송구는 컷오프 중계: 외야수 → 유격수(좌·중)/2루수(우) → 3루/홈
+    target = assignOutfieldCutoff(play, idx, target);
     play.throwTarget = target;
     play.throwFromInfield = idx <= 3 || idx === 7;
 
@@ -2725,8 +3069,15 @@ window.addEventListener("unhandledrejection", function(ev) {
   function diveStopSeatedSp(v) { return clamp((v - DIVE_STOP_DIVE_FRAC) / (1 - DIVE_STOP_DIVE_FRAC), 0, 1.4); }
   function throwDestPos(play) {
     if (play && play.throwTarget === 200) {
-      const ss = S.fielders[2];
-      if (ss) return { x: ss.x, z: ss.z };
+      const ci = (play.cutoffIdx != null) ? play.cutoffIdx : 2;
+      const cf = S.fielders[ci];
+      const cp = play.cutoffPos;
+      if (cf && cp) {
+        // 컷오프수가 아직 자리로 뛰는 중이면 컷오프 자리를, 자리 잡으면 그의 글러브 위치를 겨냥한다
+        if (Math.hypot(cf.x - cp.x, cf.z - cp.z) > 0.8) return cp;
+        return { x: cf.x, z: cf.z };
+      }
+      if (cf) return { x: cf.x, z: cf.z };
     }
     return basePos(play ? play.throwTarget : 1);
   }
@@ -2870,30 +3221,36 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function resolveThrowArrival() {
     const play = S.play; if (!play || play.ended) return;
-    if (play.cutoffToHome && play.throwTarget === 200) {
-      const ss = S.fielders[2];
+    if (play.cutoffPending && play.throwTarget === 200) {
+      // ── 외야 → 유격수/2루수 컷오프 수신 → 회전 → 3루/홈 송구 ──
+      const ci = (play.cutoffIdx != null) ? play.cutoffIdx : 2;
+      const cf = S.fielders[ci];
       const b = S.ball;
       const fromF = play.holder != null ? getDefender(play.holder) : null;
-      if (ss) {
-        ss.catchYaw = Math.atan2((fromF ? fromF.x : b.x) - ss.x, (fromF ? fromF.z : b.z) - ss.z);
-        ss.receiveYaw = ss.catchYaw;
-        ss.receiveT = 0.34;
-        ss.postGazeT = 1.05;
-        ss.postGazeSrc = fromF ? { x: fromF.x, z: fromF.z } : null;
+      const throwerIdx = (play.pickupIdx != null) ? play.pickupIdx : play.holder;
+      if (cf) {
+        cf.catchYaw = Math.atan2((fromF ? fromF.x : b.x) - cf.x, (fromF ? fromF.z : b.z) - cf.z);
+        cf.receiveYaw = cf.catchYaw;
+        cf.receiveT = 0.30;
+        cf.postGazeT = 1.05;
+        cf.postGazeSrc = fromF ? { x: fromF.x, z: fromF.z } : null;
         // catch it in the raised glove (receive_glove hold) instead of body centre — the ball used to jump 0.64m to
         // the glove on the next frame
-        if (ss._gloveW) { b.x = ss._gloveW.x; b.y = ss._gloveW.y; b.z = ss._gloveW.z; }
-        else { b.x = ss.x; b.y = 1.05; b.z = ss.z; }
+        if (cf._gloveW) { b.x = cf._gloveW.x; b.y = cf._gloveW.y; b.z = cf._gloveW.z; }
+        else { b.x = cf.x; b.y = 1.44; b.z = cf.z; }
+        play.cutoffMiss = (play.cutoffPos && cf) ? +Math.hypot(cf.x - play.cutoffPos.x, cf.z - play.cutoffPos.z).toFixed(2) : 0;
       }
       b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
+      const relayTarget = play.cutoffTarget || 4;
+      play.cutoffPending = false;
       play.cutoffToHome = false;
       play.isRelay = true;
-      play.holder = 2;
-      play.throwTarget = 4;
-      play.throwFactor = 0.98;
+      play.holder = ci;
+      play.throwTarget = relayTarget;
+      play.throwFactor = 1.0;
       play.stage = "windup";
-      play.windupDur = 0.42;
-      play.throwTimer = 0.42;
+      play.windupDur = CUTOFF_WINDUP;
+      play.throwTimer = CUTOFF_WINDUP;
       play.stageT = 0;
       play.throwFromInfield = true; play.quickThrow = true;
       // the cutoff man receives it in the glove: blend receive_glove → infield gather over the first windup frames
@@ -2903,7 +3260,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.pickupStart = { x: b.x, y: b.y, z: b.z };
       play.gloveHeld = true;
       S.throwAnim = 0;
-      showCallout("중계 플레이!", "유격수 컷오프 → 홈 송구!", "#38bdf8", 560);
+      if (S.st) {
+        S.st.relays = (S.st.relays || 0) + 1;
+        if (relayTarget === 4) S.st.relayHome = (S.st.relayHome || 0) + 1; else S.st.relayThird = (S.st.relayThird || 0) + 1;
+      }
+      const cutPos = commPos(ci);
+      const ofPos = commPos(throwerIdx);
+      const tgtTxt = (relayTarget === 4) ? "홈" : baseName(relayTarget);
+      const tgtJosa = (relayTarget === 4) ? "으로" : "로";
+      showCallout("중계 플레이!", `${cutPos} 컷오프 → ${tgtTxt} 송구!`, "#38bdf8", 580);
+      commSay(`${ofPos} 잡아 ${cutPos} 컷오프! ${cutPos} ${tgtTxt}${tgtJosa} 레이저 송구!`, "relay");
       playSound("mitt");
       updateHUD();
       return;
@@ -2981,16 +3347,31 @@ window.addEventListener("unhandledrejection", function(ev) {
         play.gloveHeld = true;
         S.throwAnim = 0;
         showCallout("포스 아웃!", baseName(tb) + " 아웃 · 1루 중계!", "#ff6b6b", 520);
+        commSay(`포스 아웃! ${baseName(tb)}에서 잡아 1루로 중계 송구!`, "out");
         playSound("out");
         updateHUD();
         return;
       }
-      const isDP = play.isRelay && (S.outs - play.outsBefore) >= 2;
+      const isDP = play.isRelay && !play.caught && (S.outs - play.outsBefore) >= 2;
       showCallout(isDP ? "병살타!" : "아웃!", isDP ? "더블플레이 완성!" : (baseName(tb) + " 송구 아웃"), "#ff6b6b", isDP ? 900 : 600);
+      if (!outRunner.isBatter) {
+        const _slid = !!outRunner.slideOn && outRunner.slideWp === tb;
+        const _forceOut = outRunner.orig != null && outRunner.orig < tb && !!(play.forcedAtPlay && play.forcedAtPlay[outRunner.orig - 1]);
+        if (tb === 4) {
+          commSay(_slid ? `슬라이딩 태그 아웃! 홈에서 글러브가 먼저 닿았습니다! ${S.outs}아웃.` : `홈 태그 아웃! 송구가 정확했습니다! ${S.outs}아웃.`, "out");
+        } else {
+          commSay(_slid ? `슬라이딩 태그 아웃! ${baseName(tb)}에서 아웃! ${S.outs}아웃.`
+            : (_forceOut ? `포스 아웃! ${baseName(tb)} 아웃! ${S.outs}아웃.` : `태그 아웃! ${baseName(tb)} 송구 아웃! ${S.outs}아웃.`), "out");
+        }
+      }
       playSound("out");
       if (S.mode === "pitch") { S.points += isDP ? 120 : 50; buzz(isDP ? [30, 30, 50] : 25); }
     } else if (safeRunner && (tb >= 2 || safeRunner.isBatter)) {
       showCallout("세이프!", baseName(tb) + " 세이프", "#4ade80", 560);
+      if (!safeRunner.isBatter) {
+        const _slidS = !!safeRunner.slideOn && safeRunner.slideWp === tb;
+        commSay(_slidS ? `세이프! 헤드퍼스트 슬라이딩으로 ${baseName(tb)} 세이프!` : `세이프! ${baseName(tb)}에서 살아남습니다!`, "hit");
+      }
       playSound("safe");
     }
     // 슬라이딩 태그 연출(시각 전용 — 아웃/세이프 판정·기록은 위에서 그대로 끝났다):
@@ -3050,6 +3431,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         // undo premature score if ball was caught in the air
         S.runs[r.team] = Math.max(0, S.runs[r.team] - 1);
         S.runsThisInning[r.team] = Math.max(0, S.runsThisInning[r.team] - 1);
+        commSay(`아, 공중에서 잡히며 득점 취소! ${TEAMS[r.team].kor} ${S.runs.home} : ${S.runs.away}.`, "info");
       }
       r.cur = r.orig;
       if (!play.foulFlyOut && outsBefore < 2 && r.orig === 3 && play.catchDist >= 66) {
@@ -3070,6 +3452,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     updateHUD();
+    if (play.foulFlyOut) {
+      commSay(`파울 플라이 아웃! ${commJosa(commFielder(idx), "이", "가")} 파울 지역에서 잡아냅니다. ${S.outs}아웃.`, "out");
+    } else if (play.diveCatch) {
+      commSay(`호수비! ${commFielder(idx)}, 몸을 날려 다이빙 캐치! ${S.outs}아웃.`, "relay");
+    }
     if (tagDest > 0) {
       f.catchYaw = f.yaw;
       S.throwAnim = 0;
@@ -3080,16 +3467,19 @@ window.addEventListener("unhandledrejection", function(ev) {
         showCallout("플라이 아웃!", "태그업 · 다이빙 캐치!", "#ff8b93", 700);
       } else {
         play.stage = "windup"; play.holder = idx; play.windupDur = 0.42; play.throwTimer = 0.42; play.stageT = 0;
-        play.throwTarget = tagDest; play.throwFromInfield = idx <= 3; play.quickThrow = play.throwFromInfield;
+        play.throwFromInfield = idx <= 3; play.quickThrow = play.throwFromInfield;
+        play.throwTarget = assignOutfieldCutoff(play, idx, tagDest);   // 외야 태그업 장거리 송구도 컷오프 릴레이
         // routine catch: the glove is still up in the wait_catch hold — start the windup from that exact pose and
         // ride the glove down to the chest gather (no 0.78m glove snap on the first windup frame)
         play.catchHold = true;
         play.pickupStart = f._gloveW ? { x: f._gloveW.x, y: f._gloveW.y, z: f._gloveW.z } : { x: S.ball.x, y: S.ball.y, z: S.ball.z };
         play.gloveHeld = true;
         showCallout("플라이 아웃!", "태그업 · " + baseName(tagDest) + " 송구", "#ff8b93", 750);
+        if (!play.foulFlyOut && !play.diveCatch) commSay(`플라이 아웃! ${commJosa(commFielder(idx), "이", "가")} 잡아채고 ${baseName(tagDest)} 주자를 노립니다. ${S.outs}아웃.`, "out");
       }
     } else {
       showCallout("플라이 아웃!", null, "#ff8b93", 550);
+      if (!play.foulFlyOut && !play.diveCatch) commSay(commPick([`플라이 아웃! ${commBatter()}의 타구, ${commJosa(commFielder(idx), "이", "가")} 안정적으로 잡아냅니다. ${S.outs}아웃.`, `플라이 아웃! ${commFielder(idx)}, 자리 잡고 받아냅니다. ${S.outs}아웃.`]), "out");
     }
   }
   function outPlace(r) { r.outT = 0; }
@@ -3113,6 +3503,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!play.batFlip || play.batFlipT >= 1.65) S.batterLeftBox = true;
     showBanner("💥 HOME RUN!", `비거리 ${d.toFixed(1)}m · ${play.hrRBI}점 홈런!`, 1600);
     showCallout("HOME RUN!", `${Math.round(play.exit * 3.6 * 0.8)} km/h · ${d.toFixed(1)}m`, "#ffd166", 1100);
+    {
+      const _bt = battingTeam(), _ot = _bt === "home" ? "away" : "home";
+      const _afterBat = play.runsAtStart + play.hrRBI, _opp = S.runs[_ot];
+      let _hrWord = "홈런!";
+      if (_afterBat > _opp && play.runsAtStart < _opp) _hrWord = "역전 홈런!";
+      else if (_afterBat === _opp && play.runsAtStart < _opp) _hrWord = "동점 홈런!";
+      else if (_afterBat > _opp && play.runsAtStart === _opp) _hrWord = "결승 홈런!";
+      commSay(`${_hrWord} ${commBatter()}의 타구, 비거리 ${d.toFixed(1)}m로 담장을 넘어갑니다! ${play.hrRBI}점 홈런!`, "hr");
+    }
     playSound("hr");
     buzz([60, 40, 90, 40, 140]);
     S.shake = 14;
@@ -3144,6 +3543,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     logEvent("foul " + S.balls + "-" + S.strikes);
     S.runners = []; syncRunnersFromBases();
     showBanner("파울!", S.strikes >= 2 ? "2스트라이크 · 파울" : `스트라이크 ${S.strikes}`, 820);
+    commSay(`파울! ${commBatter()}의 타구가 파울 라인 밖으로 벗어납니다. ${S.strikes >= 2 ? "2스트라이크 파울." : "스트라이크 " + S.strikes + "."}`, "foul");
     playSound("foul");
     updateHUD();
     after(0.92, () => { if (S.phase === "dead") beginAtBat(); });
@@ -3234,6 +3634,33 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.st && play.hr && play.hrDist > (S.st.maxHrDist || 0)) S.st.maxHrDist = play.hrDist;
     S.balls = 0; S.strikes = 0;
     logEvent("end " + title + " " + sub + " | outs " + S.outs);
+    // 캐스터 마무리 멘트 (홈런·파울 플라이·태그 아웃 등 이미 중계한 상황은 건너뛴다)
+    {
+      const bname = commBatter();
+      const sp = play.spray || 0;
+      if (play.hr) { /* onHomeRun에서 이미 중계 */ }
+      else if (play.caught) {
+        if (!play.foulFlyOut && sc > 0) commSay(`희생플라이! ${bname}의 깊은 타구, ${sc}점으로 이어집니다!`, "score");
+      } else if (br && br.state === "out") {
+        const obF = br.outAt || 1;
+        if (outsInPlay >= 2) commSay(`병살타! ${bname}의 타구가 더블플레이로 이어집니다. ${S.outs}아웃.`, "out");
+        else if (obF === 1) commSay(`땅볼 아웃! ${bname}, 1루 송구에 아웃됩니다. ${S.outs}아웃.`, "out");
+        else if (obF >= 2 && br.isBatter) commSay(`${baseName(obF)} 태그 아웃! ${bname}, 욕심이 화가 되었습니다. ${S.outs}아웃.`, "out");
+      } else if (br) {
+        const bdC = br.cur;
+        if (bdC >= 4) commSay(`그라운드 홈런! ${bname}, 내야를 가르고 홈까지 들어옵니다!`, "hr");
+        else if (bdC === 3) commSay(`3루타! ${bname}, ${sp < -8 ? "좌중간" : (sp > 8 ? "우중간" : "중견수 앞")}을 완전히 가르는 대형 타구입니다!`, "hit");
+        else if (bdC === 2) {
+          const dir2 = sp < -8 ? "좌중간" : (sp > 8 ? "우중간" : "중견수 앞");
+          commSay(`${dir2}을 가르는 2루타! ${bname}, 2루 도착!` + (sc > 0 ? ` 그 사이 ${sc}점 홈인.` : ""), "hit");
+        } else {
+          const depth3 = play.pickupDepth != null ? play.pickupDepth : (play.bouncePos ? Math.hypot(play.bouncePos.x, play.bouncePos.z) : 0);
+          const infield3 = play.pickupInfielder && depth3 < 44;
+          if (infield3) commSay(`내야 안타! ${bname}의 빠른 발이 살려냅니다!` + (sc > 0 ? ` 그 사이 ${sc}점 홈인.` : ""), "hit");
+          else commSay(`안타! ${bname}의 ${sp < -8 ? "좌전" : (sp > 8 ? "우전" : "중전")} 안타!` + (sc > 0 ? ` 그 사이 ${sc}점 홈인.` : ""), "hit");
+        }
+      }
+    }
     if (S.st) {
       if (play.hr) { S.st.hr++; if (play.barrel) S.st.barrelHR++; }
       else if (play.caught) { S.st.caught++; if (sc > 0) S.st.sacFly++; }
@@ -3313,6 +3740,7 @@ window.addEventListener("unhandledrejection", function(ev) {
               playSound("crack"); S.shake = Math.max(S.shake, 5.5);
               spawnParticles(b.x, b.y, b.z, "#ffd166", 18);
               showCallout("펜스 직격!", "담장 맞고 튕겨 나옵니다!", "#ffd166", 900);
+              commSay(`펜스 직격! ${commBatter()}의 타구가 담장을 맞고 튕겨 나옵니다!`, "hit");
               goOnHit(b.x, b.z);
             }
           }
@@ -3528,6 +3956,7 @@ window.addEventListener("unhandledrejection", function(ev) {
                 play.divingStop = true;
                 df.seatedThrow = true;
                 showCallout("호수비!", "다이빙으로 막고 앉은 채 송구!", "#38bdf8", 850);
+                commSay(`호수비! ${commJosa(commFielder(diveCand), "이", "가")} 다이빙으로 막아내고 앉은 채로 송구합니다!`, "relay");
                 beginThrow(diveCand);
               }
             }
@@ -3549,7 +3978,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         // infield tag-up = compact quick step (0.44s); outfield tag-up = full crow-hop gather (0.62s)
         const tagWind = tidx <= 3 ? 0.44 : 0.62;
         play.stage = "windup"; play.holder = tidx; play.windupDur = tagWind; play.throwTimer = tagWind; play.stageT = 0;
-        play.throwTarget = td; play.throwFromInfield = tidx <= 3; play.quickThrow = play.throwFromInfield;
+        play.throwFromInfield = tidx <= 3; play.quickThrow = play.throwFromInfield;
+        play.throwTarget = assignOutfieldCutoff(play, tidx, td);   // 외야 태그업 장거리 송구도 컷오프 릴레이
         showCallout("태그업!", baseName(td) + " 송구", "#ff8b93", 700);
         playSound("mitt");
       }
@@ -3617,6 +4047,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       S.hits.away += simHalfHits(oppRuns);
       S.half = "bottom";
       showBanner(`${S.inning}회초 수비`, oppRuns === 0 ? `${TEAMS.away.name} 무득점!` : `${TEAMS.away.name} ${oppRuns}점`, 1300);
+      commSay(`${S.inning}회초 ${TEAMS.away.kor} 공격 · ${oppRuns === 0 ? "무득점" : oppRuns + "점"}! (${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name})`, "info", { half: "top", batter: "" });
       updateHUD();
       after(1.5, () => { if (S.phase === "break") { beginHalf(false); showCallout(`${S.inning}회말 공격`, TEAMS.home.name, "#ffd166", 700); } });
     } else {
@@ -3631,6 +4062,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       S.lineScore.home[S.inning - 1] = homeRuns;
       S.hits.home += simHalfHits(homeRuns);
       showBanner(`${S.inning}회말 공격`, homeRuns === 0 ? `${TEAMS.home.name} 무득점` : `${TEAMS.home.name} ${homeRuns}점!`, 1300);
+      commSay(`${S.inning}회말 ${TEAMS.home.kor} 공격 · ${homeRuns === 0 ? "무득점" : homeRuns + "점"}! (${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name})`, "info", { half: "bottom", batter: "" });
       updateHUD();
       let nextFn = null;
       if (S.inning >= MAX_INNINGS) {
@@ -3684,6 +4116,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (ui.modalBest) ui.modalBest.textContent = String(best);
     if (ui.modal) ui.modal.classList.add("show");
     if (result === "win" || result === "walkoff") { playSound("cheer"); playSound("nice"); }
+    commSay(`경기 종료! ${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name} · ${result === "walkoff" ? "극적인 끝내기 승리!" : result === "win" ? "라이온즈 승리!" : result === "loss" ? "아쉬운 패배" : "무승부"}`, "score");
     setCameraView(false);
     updateHUD();
   }
@@ -6828,7 +7261,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
-        (p.throwTarget === 200 && i === 2) ||
+        (p.throwTarget === 200 && i === (p.cutoffIdx != null ? p.cutoffIdx : 2)) ||
         (p.throwTarget === 1 && i === 0) ||
         (p.throwTarget === 2 && ((p.holder !== 1 && i === 1) || (p.holder === 1 && i === 2))) ||
         (p.throwTarget === 3 && i === 3)
@@ -6924,7 +7357,7 @@ window.addEventListener("unhandledrejection", function(ev) {
             yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
             stride = clamp(moveSpd / 5.5, 0.38, 1.0);
             // 땅볼을 옆으로 쫓아 달릴 때: 몸은 목표 지점(달리는 방향)으로 두고 고개는 공을 계속 따라간다
-            if (f._chase && p && p.kind === "hit" && p.stage === "ground" && !p.foul) {
+            if ((f._chase && p && p.kind === "hit" && p.stage === "ground" && !p.foul) || f._cutoffRun) {
               const ballYaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
               runGaze = Math.atan2(Math.sin(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)), Math.cos(ballYaw - (f.drawYaw != null ? f.drawYaw : yaw)));
             }
@@ -8000,6 +8433,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       fxCanvas.style.width = W + "px"; fxCanvas.style.height = H + "px";
       fxCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
+    if (typeof commLayoutTicker === "function") commLayoutTicker();
   }
   window.addEventListener("resize", resize);
 
@@ -8148,6 +8582,21 @@ window.addEventListener("unhandledrejection", function(ev) {
       el.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); fn(); });
       el.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); });
     };
+    if (ui.commToggle) {
+      ui.commToggle.addEventListener("pointerdown", (e) => { if (e && e.stopPropagation) e.stopPropagation(); });
+      ui.commToggle.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); setCommOpen(!commOpen); });
+    }
+    if (ui.commClose) {
+      ui.commClose.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); setCommOpen(false); });
+    }
+    if (typeof document !== "undefined" && document.addEventListener) {
+      document.addEventListener("pointerdown", function (e) {
+        if (!commOpen) return;
+        const w = ui.commWrap;
+        if (w && e && e.target && w.contains && w.contains(e.target)) return;
+        setCommOpen(false);
+      }, true);
+    }
     bindTap(ui.actionBtn, () => { if (S.mode === "bat") onActionBtn(); });
     bindTap(ui.pitchActionBtn, () => { if (S.mode === "pitch") onActionBtn(); });
     if (typeof document !== "undefined" && document.querySelectorAll) {
@@ -8250,7 +8699,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     perf: perf, QUALITY_CFG: QUALITY_CFG, applyQuality: applyQuality, cycleQuality: cycleQuality,
     setPaused: setPaused, togglePause: togglePause, isPaused: function () { return !!S.paused; },
     _q: { groundSurface: groundSurface, stepGroundBall: stepGroundBall, predictGroundThrough: predictGroundThrough, canSlideToBase: canSlideToBase, isLowLineDrive: isLowLineDrive },
-    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
+    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, syncFielders: syncFielders, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
