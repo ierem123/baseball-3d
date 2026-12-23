@@ -2003,14 +2003,16 @@ window.addEventListener("unhandledrejection", function(ev) {
       exit = 16 + Math.random() * 11;
       launch = -8 + Math.random() * 56;
     } else if (barrel) {
-      // PERFECT/GREAT barrel: ~36% HR on a PERFECT belt-high swing (17% GREAT), doubles off the wall or deep flies otherwise
+      // 배럴 정타: q(배럴 품질)와 발사각이 모두 좋을 때만 담장을 넘긴다 — 약한 배럴·낮은 발사각은 워닝트랙/펜스 직격/2루타로!
+      // (기존엔 PERFECT ~39%·GREAT ~22%가 홈런이라 너무 잦았음 → 400타구 소크에서 전체 홈런 ~50% 감소: PERFECT ~28%, GREAT ~6%)
       const bq = clamp((q - 0.84) / 0.21, 0, 1);
-      exit = 32.0 + Math.pow(Math.random(), 1.7) * 7.0 + bq * 1.8;
-      launch = 16.0 + Math.pow(Math.random(), 1.1) * 12.0 + pbias * 0.8 + (bq - 0.5) * 2.4;
+      exit = 31.6 + Math.pow(Math.random(), 1.65) * 7.0 * (0.62 + 0.38 * bq) + bq * 2.6;
+      launch = 15.3 + Math.pow(Math.random(), 1.4) * 11.0 + pbias * 0.8 + (bq - 0.5) * 2.4;
     } else {
       // GOOD/EARLY/LATE: line drives, grounders and flares — mostly 40–80m in play, not automatic popups
+      // 비배럴 타구는 담장을 넘지 않도록 상한을 살짝 낮춰(구 q=0.8 exit 58.8→56.0) 배럴 정타만 홈런이 되게 한다
       const qc = clamp(q, 0, 1);
-      exit = 27.5 + Math.pow(qc, 0.9) * 12.5;
+      exit = 27.0 + Math.pow(qc, 0.9) * 11.2;
       launch = -1.0 + qc * 17.5 + (Math.random() - 0.5) * 17.0 + pbias;
     }
     if (type === "power") {
@@ -5785,6 +5787,86 @@ window.addEventListener("unhandledrejection", function(ev) {
     return out;
   }
 
+  // ── 스윙 뒤 자연 복귀(역재생 제거) ──
+  // 예전 S.batRecover 구간은 스윙 진행도 swProg를 1→0으로 되감아 컨택 존을 거꾸로 통과하는 '비디오 되감기'였고,
+  // 유진님이 "배트 회수하는게 개웃기네"라고 한 동작이다. 이제 피니시 자세를 0.16초 잡은 뒤,
+  // 피니시(swProg=1) 관절값에서 준비(swProg=0) 관절값으로 최단 경로 보간하되, 중간에 손·배트가
+  // 가슴 앞으로 힘을 빼며 내려왔다가 어깨 위로 툭 얹히는 드롭 아크를 준다(컨택 존 역통과 없음).
+  const BAT_FIN_HC = [-0.22, 1.58, 0.13];
+  const BAT_FIN_BD = norm3([-0.48, 0.34, -0.81]);
+  const BAT_REC_FLOOR = 1 - 0.16 * 1.30;   // 0.16초 피니시 홀드 → 0.792에서 복귀 시작(총 0.77초)
+  function poseBatterRecover(rig, T, opts) {
+    const rr = clamp(S.batRecover, 0, 1);
+    const rec = clamp((BAT_REC_FLOOR - rr) / BAT_REC_FLOOR, 0, 1);   // 0 = 피니시, 1 = 준비 자세
+    const e = rec * rec * (3 - 2 * rec);                              // 몸통·다리 블렌드
+    const rd = (opts && opts.dt) ? Math.min(1, opts.dt * 9) : 0.3;
+    rig._load = rig._load == null ? 0 : rig._load + (0 - rig._load) * rd;  // 복귀 중에는 장전 힘을 뺀다
+    const L = rig._load;
+    const settle = smooth(0.78, 1.0, rec);
+    const wag = (Math.sin(T * 3.9) * 0.055 + Math.sin(T * 2.1 + 0.8) * 0.032) * settle;
+    const sway = (Math.sin(T * 1.85) * 0.5 + Math.sin(T * 3.7 + 0.4) * 0.5) * settle;
+    const drop = Math.sin(Math.PI * e);                              // 중간에 한 번 내려앉는 아크
+
+    // 몸통: 피니시(torsoYaw -1.36, 골반 -1.22) → 준비(torsoYaw +1.48 + 장전)
+    const torsoYaw = lerp(-1.36, 1.48 + 0.10 * L + wag * 0.18, e);
+    const hipsYaw = clamp(torsoYaw + lerp(0.14, -0.04 * L, e), torsoYaw - 0.14, torsoYaw + 0.14);
+    const lean = lerp(-0.08 + 0.05 * L, 0.08 + 0.05 * L, e) + 0.045 * drop;
+    const roll = lerp(-0.081, 0, e);
+    const hipX = lerp(0.03, 0.01, e);
+    const hipZ = lerp(0.14, -0.01, e) - 0.02 * L + sway * 0.008;
+    const hipY = lerp(0.86, 0.85, e) - 0.02 * L - 0.02 * drop + sway * 0.005;
+
+    // 다리: 앞발은 피니시 앞쪽(0.44) → 준비(0.30)로 살짝 들며 한 걸음 물러섬, 뒷발은 까치발(0.86) → 평발
+    const kickLiftR = Math.max(0, Math.sin(clamp(L, 0, 1) * Math.PI * 0.92));
+    const stepLift = 0.05 * Math.sin(Math.PI * clamp(rec * 1.02, 0, 1));
+    const footL = [lerp(-0.04, 0.02, e), lerp(0.085, 0.085 + 0.30 * kickLiftR, e) + stepLift, lerp(0.44, 0.30, e) + 0.08 * L];
+    const footR = [lerp(0.03, 0.02, e), 0.085, -0.32];
+    const footYawL = lerp(0.18, 1.52, e);
+    const footYawR = lerp(-1.08, 1.52, e);
+    const footPitchR = lerp(0.86, 0, e);
+    const footPitchL = 0;
+    const knLX = lerp(-0.55, 1.0, e), knLZ = lerp(1.0, 0.10, e);
+    const knRX = lerp(0.55, 1.0, e), knRZ = lerp(1.0, 0.10, e);
+
+    poseTorso(rig, hipX, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
+    // 시선: 스윙 뒤 필드를 잠깐 보다가(pitch -0.14) 준비 자세처럼 투수/존으로 복귀
+    const headYaw = lerp(-0.06, 0.08, e);
+    const headPitch = lerp(-0.14, -0.08 - 0.03 * L, e);
+    const headX = rig.neckBase.x + 0.025 * Math.sin(headYaw) * -1;
+    poseHeadNeck(rig, headX, rig.neckBase.y + 0.135, rig.neckBase.z + 0.025, headYaw, headPitch, 0);
+    poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw, footL, footR,
+      knLX, 0.15, knLZ, knRX, 0.15, knRZ,
+      footYawL, footYawR, footPitchL, footPitchR, 0.070);
+
+    // 손·배트: 뒤어깨에 감긴 피니시 → 가슴 앞(0.50)으로 힘 빼고 내려왔다가 → 어깨 위 준비 자세로 얹힘
+    const H_READY = [0.31 - 0.03 * L, 1.33 - 0.02 * L + wag * 0.18, -0.02 - 0.10 * L];
+    const D_READY = norm3([-0.06 - 0.04 * L + sway * 0.02, 0.85 - 0.18 * L, 0.52 - 1.18 * L]);
+    const hc = kf(rec, [
+      [0.00, BAT_FIN_HC],
+      [0.26, [0.06, 1.22, 0.34]],
+      [0.50, [0.17, 1.10, 0.33]],
+      [0.76, [0.27, 1.25, 0.13]],
+      [1.00, H_READY]
+    ]);
+    const bd = norm3(kf(rec, [
+      [0.00, BAT_FIN_BD],
+      [0.26, norm3([-0.30, -0.05, 0.35])],
+      [0.50, norm3([0.22, -0.62, 0.75])],
+      [0.76, norm3([0.12, 0.52, 0.85])],
+      [1.00, D_READY]
+    ]));
+    const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
+    placeBat(rig, knob[0], knob[1], knob[2], bd[0], bd[1], bd[2]);
+    rig.batKnob = knob; rig.batDir = bd; rig.batReleased = false;
+    const hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
+    const hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
+    const eHintL = lerpArr([-0.35, -0.60, 0.65], [0.38, -0.88, 0.25], e);
+    const eHintR = lerpArr([0.25, -0.45, 0.80], [0.45, -0.88, -0.25], e);
+    poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2]);
+    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2]);
+    rig.handLocalL = hl; rig.handLocalR = hr;
+  }
+
   // ── BATTER: right-handed stance, load, hip-first swing, follow-through, bat flip swagger ──
   function poseBatter(rig, opts) {
     opts = opts || {};
@@ -5795,16 +5877,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     const FLIP_RELEASE = 0.30; // seconds into the flip when the right hand lets the bat go
     // swing progress 0..1
     const holdFinish = !isFlip && S.phase === "play" && S.play && S.play.kind === "hit" && !S.play.foulContact;
+    // 스윙 종료 후 복귀 구간: 되감기(raw 1→0) 대신 전용 자연 복귀 자세로 (poseBatterRecover)
+    const recovering = !isFlip && S.batSwing <= 0 && S.batRecover > 0;
+    if (recovering) { poseBatterRecover(rig, T, opts); return; }
     let raw = 0;
     if (isFlip) raw = 1;
     else if (S.batSwing > 0) raw = 1 - S.batSwing;
     else if (holdFinish) raw = 1;
-    else if (S.batRecover > 0) {
-      // hold follow-through briefly (~0.19s), then smoothstep back to stance (~0.50s)
-      const rr = S.batRecover;
-      const u = clamp(rr / 0.72, 0, 1);
-      raw = rr >= 0.72 ? 1 : (u * u * (3 - 2 * u));
-    }
     // continuous smooth S-curve easing (no discontinuity at 0.5): slight load → explosive whip → smooth finish
     const swProg = raw <= 0 ? 0 : (raw < 0.5
       ? 2.0 * raw * raw
@@ -5812,9 +5891,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
     const AIM_SWEET0 = [0.727, 0.983, 0.258]; // neutral-swing sweet spot at swProg 0.42 (rig-root local)
     let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0, aimTX = 0, aimTZ = 0;
-    // S.batRecover로 준비 자세로 돌아오는 구간(스윙 종료 후)에는 스윙 때의 투구 조준을 끄고 중립 궤적으로 감아 올린다 —
-    // 켜 둔 채 되돌리면 swProg가 0.64→0.24를 지날 때 배트가 옛 컨택 지점으로 다시 끌려가 튀었다.
-    const recovering = !isFlip && S.batSwing <= 0 && S.batRecover > 0;
+    // 복귀 구간은 위에서 전용 자세로 빠지므로, 여기서는 스윙 중에만 투구 조준을 따른다.
     if (!isFlip && S.swingAim && !recovering) {
       aimW = smooth(0.24, 0.40, swProg) * (1 - smooth(0.44, 0.64, swProg));
       if (aimW > 0) {
@@ -5962,8 +6039,8 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // ── bat path & hands (양팔 0.57m 도달 거리 안쪽 + 가슴 앞쪽 대칭 확장 검증 완료) ──
     // deep full-swing finish (swProg 1.00): hands carry past the helmet toward the back shoulder, barrel wraps behind the back
-    const FIN_HC = [-0.22, 1.58, 0.13];
-    const FIN_BD = norm3([-0.48, 0.34, -0.81]);
+    const FIN_HC = BAT_FIN_HC;
+    const FIN_BD = BAT_FIN_BD;
     const Hkeys = [
       [0.00, [0.31 - loadAmt * 0.03, 1.33 - loadAmt * 0.02 + wag * 0.18, -0.02 - loadAmt * 0.10]], // relaxed spacing away from chest
       [0.14, [0.28, 1.31, -0.12]],  // loose rear-shoulder load (double previous shoulder clearance)
