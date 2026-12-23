@@ -614,6 +614,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   const PLATE_Z = 0.25;
   const ZONE = { xL: -0.25, xR: 0.25, yB: 0.50, yT: 1.30 };
   const BASE_POS = [null, { x: 19.4, z: 19.4 }, { x: 0, z: 38.8 }, { x: -19.4, z: 19.4 }];
+  const SPRINT_2B = 10.8;   // 2루 도전 구간(1B→2B) 전력질주 속도 — 일반 타자 주루 9.3 m/s 대비 약 +16%
+  const SLIDE_2B_ZONE = 3.8; // 2루 베이스까지 이 거리 안으로 들어오면 피트퍼스트 슬라이딩 진입
   const HOME_POS = { x: 0, z: 0.08 };
   const BATTER_BOX = { x: -0.74, z: 0.26 };
   const MAX_INNINGS = 3;
@@ -1891,10 +1893,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (dest < minDest) minDest = dest;
     }
     let bDest = 1;
-    const isGap = Math.abs(play.spray || 0) >= 12 && d >= 66;
-    if (play.wallHit) bDest = d >= 93 ? 3 : 2;
-    else if (d >= 92) bDest = 3;
-    else if (d >= 74 || isGap) bDest = 2;
+    // 공기저항(0.75^dt) 때문에 잘 맞은 타구도 50~60m에서 죽으므로, 기존 74m/92m 기준은 2루타·3루타가 거의 없었다.
+    // 2루타 56m(갭 44m), 3루타 80m(담장 82m)으로 낮춰 정상적인 2루타 빈도로 맞춘다.
+    const isGap = Math.abs(play.spray || 0) >= 10 && d >= 44;
+    if (play.wallHit) bDest = d >= 82 ? 3 : 2;
+    else if (d >= 80) bDest = 3;
+    else if (d >= 56 || isGap) bDest = 2;
     if (minDest < 9) bDest = Math.min(bDest, minDest - 1);
     const br = S.runners.find((r) => r.isBatter);
     if (br && br.state !== "out" && br.state !== "score") {
@@ -2212,7 +2216,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         const tgt = wp === 4 ? HOME_POS : BASE_POS[wp];
         const dx = tgt.x - r.x, dz = tgt.z - r.z; const d = Math.hypot(dx, dz);
         let sp = r.speed;
-        if (r.isBatter && r.cur === 1) sp *= (S.play && S.play.wallHit) ? 1.20 : 0.93;
+        // 2루를 노리는 주자(1B→2B, dest 2 이상)는 이 구간에서만 전력질주 — 평소 1루 주루·타자 기본 속도는 그대로
+        if (r.cur === 1 && r.dest >= 2) sp = Math.max(sp, SPRINT_2B);
+        else if (r.isBatter && r.cur === 1) sp *= (S.play && S.play.wallHit) ? 1.20 : 0.93;
         const step = sp * dt;
         if (d <= step || d < 0.04) {
           r.x = tgt.x; r.z = tgt.z; r.cur = wp;
@@ -2385,19 +2391,36 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (idx >= 4 && idx !== 7) goOnHit(S.ball.x, S.ball.z);
     // save where the ball actually was so the glove-to-hand transfer blends smoothly (no teleport snap)
     play.pickupStart = { x: S.ball.x, y: S.ball.y, z: S.ball.z };
-    // don't send the batter blindly into 2B on shallow outfield singles —
-    // ALWAYS let wall hits & deep gap shots stretch cleanly into doubles!
+    // 2·3루 추가 진루는 정적 거리 컷이 아니라 실제 승부(주자 ETA vs 송구 ETA)로 정한다.
+    // 기존에는 pDepth<70(갭 62) 밖이면 무조건 2루로 뛰게 해서, 잡히는 타구도 2루에서 아웃되는 경우가 많았고
+    // 반대로 잡기 쉬운 타구는 2루타가 아예 없었다. 이제 goOnHit가 적극적으로 2루/3루를 찍어도,
+    // 송구가 주자보다 0.32초 이상 빨리 도착하면 무리하지 않고 직전 베이스에 머문다(타자는 1루, 3루 도전 중이면 2루).
+    // 송구 ETA는 releaseThrow의 실제 구속모델(아웃필드 32.5×0.85, 담장타 0.84, 인필드 31.5×0.96)과 준비동작 시간을 반영한다.
+    const throwEtaTo = (bag) => {
+      const tp = basePos(bag);
+      const dd = Math.hypot(tp.x - S.ball.x, tp.z - S.ball.z);
+      if (idx <= 3 || idx === 7) return 0.44 + Math.max(0, dd - 1.4) / 30.0;
+      return play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / 27.3) : (0.52 + Math.max(0, dd - 1.4) / 29.5);
+    };
     const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
-    const isGapShot = Math.abs(play.spray || 0) >= 12 && pDepth >= 62;
-    if (br && !play.wallHit && pDepth < 70 && !isGapShot && br.dest >= 2 && br.cur <= 1) {
-      const dTo2B = Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
-      const throwD2 = Math.hypot(BASE_POS[2].x - S.ball.x, BASE_POS[2].z - S.ball.z);
-      const runnerEta = dTo2B / (br.speed || 9.3);
-      const throwEta = (throwD2 / 38.0) + 0.38;
-      if (br.cur === 0 || runnerEta > throwEta - 0.32) {
+    // 앞선 주자가 더 먼 베이스로 뛰고 있으면 송구는 그쪽(3루/홈)으로 간다 — 그 타구의 배터 2루는 승부 대상이 아니므로
+    // 브레이크 없이 그대로 달려 2루타를 노린다(예전 동작과 동일).
+    const brIsLead = br && !S.runners.some((r) => r !== br && r.state !== "out" && r.state !== "score" && r.dest >= br.dest && r.cur < r.dest);
+    if (br && brIsLead && br.state === "run" && br.cur <= 1 && br.dest >= 2) {
+      const dTo1B = Math.hypot(BASE_POS[1].x - br.x, BASE_POS[1].z - br.z);
+      const dTo2B = br.cur === 0 ? dTo1B + 27.4 : Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
+      const eta2B = br.cur === 0 ? dTo1B / (br.speed || 9.3) + 27.4 / SPRINT_2B
+                                 : dTo2B / Math.max(br.speed || 9.3, SPRINT_2B);
+      if (br.cur === 0 || eta2B > throwEtaTo(2) - 0.32) {
         br.dest = 1;
         if (br.cur === 1) br.state = "retreat";
+      } else if (br.dest >= 3) {
+        const eta3B = eta2B + 27.4 / (br.speed || 9.3);
+        if (eta3B > throwEtaTo(3) - 0.32) br.dest = 2;
       }
+    } else if (br && brIsLead && br.state === "run" && br.cur === 2 && br.dest >= 3) {
+      const eta3B = Math.hypot(BASE_POS[3].x - br.x, BASE_POS[3].z - br.z) / (br.speed || 9.3);
+      if (eta3B > throwEtaTo(3) - 0.32) { br.dest = 2; br.state = "retreat"; }
     }
     const lead = pickLeadThreat();
     if (!lead) {
@@ -5362,11 +5385,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       // athletic walk / jog / sprint scaled by real speed (no ice-skating or frantic slow-speed sprinting)
       const ph = (opts.runPhase != null ? opts.runPhase : (T * 12.5 + seed));
       const strideAmp = opts.stride != null ? clamp(opts.stride, 0.35, 1.0) : 1.0;
+      const sprintK = opts.sprint ? clamp(opts.sprint, 0, 1) : 0;   // 2루 도전 전력질주: 몸을 더 앞으로 기울이고 보폭·팔스윙을 키운다
       const sinP = Math.sin(ph);
       const bounce = 0.5 - 0.5 * Math.cos(2 * ph);
       hipY = lerp(0.92, 0.895, strideAmp) + bounce * (0.014 + 0.028 * strideAmp);
       hipZ = 0.02 * strideAmp;
-      lean = lerp(0.10, 0.34, strideAmp);
+      lean = lerp(0.10, 0.34, strideAmp) + 0.13 * sprintK;
       torsoYaw = -sinP * (0.10 + 0.14 * strideAmp);
       hipsYaw = sinP * (0.06 + 0.10 * strideAmp);
       roll = (0.012 + 0.016 * strideAmp) * Math.cos(ph + 0.4);
@@ -5374,7 +5398,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const s = Math.sin(theta), c = Math.cos(theta);
         const lift = Math.max(0, c);
         const back = Math.max(0, -s);
-        const z = (0.18 + 0.16 * strideAmp) * s;
+        const z = (0.18 + 0.16 * strideAmp) * s * (1 + 0.14 * sprintK);
         const y = 0.085 + lift * ((0.06 + 0.06 * strideAmp) + (0.08 + 0.16 * strideAmp) * back);
         const pitch = lift * ((0.14 + 0.16 * strideAmp) + (0.18 + 0.32 * strideAmp) * back);
         return [y, z, pitch];
@@ -5385,7 +5409,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       footPitchL = Lg[2]; footPitchR = Rg[2];
       footYawL = 0.08; footYawR = -0.08;
       hintL = [-0.22, 0.15, 1.0]; hintR = [0.22, 0.15, 1.0];
-      const armSwing = 0.40 + 0.55 * strideAmp;
+      const armSwing = 0.40 + 0.55 * strideAmp + 0.10 * sprintK;
       const armPose = (side, u) => {
         const phi = lerp(-armSwing, armSwing, u);
         const shx = side * 0.175, shy = hipY + 0.44, shz = hipZ + 0.14;
@@ -5583,6 +5607,73 @@ window.addEventListener("unhandledrejection", function(ev) {
         gloveRot = [lerp(-0.745, -0.35, te), lerp(0.102, 0.15, te), lerp(0.023, 0.1, te)];
         headPitch = lerp(-0.18, -0.06, te);
         headYaw = lerp(0.0, -0.015, te);
+      }
+    } else if (pose === "slide") {
+      // 클래식 피트퍼스트 4자(figure-4) 슬라이딩 (2루 슬라이딩):
+      //   0.00 전력질주 끝 진입 → 0.28 착지/낮은 힙 → 0.72 베이스 향해 쭉 미끄러짐 → 1.00 베이스 터치 정지
+      // 몸은 힙을 원점에 두고 만든 뒤 `shift`로 뒤로 밀어, 루트(주자 좌표)가 2루에 닿을 때 리드 레그 발이 베이스에 닿게 한다.
+      const sp = clamp(opts.slide != null ? opts.slide : 0.6, 0, 1.0);
+      hipY = kf(sp, [[0.00, 0.70], [0.15, 0.44], [0.28, 0.27], [0.72, 0.25], [1.00, 0.24]]);
+      hipZ = kf(sp, [[0.00, 0.02], [0.28, 0.02], [0.72, 0.03], [1.00, 0.02]]);
+      lean = kf(sp, [[0.00, 0.28], [0.14, 0.05], [0.28, -0.42], [0.72, -0.70], [1.00, -0.78]]);
+      torsoYaw = kf(sp, [[0.00, 0.10], [0.28, -0.08], [1.00, -0.14]]);
+      roll = kf(sp, [[0.00, 0.0], [0.28, -0.06], [1.00, -0.10]]);
+      // 왼다리(리드 레그): 베이스를 향해 앞으로 쭉 뻗고 발끝을 위로 든다
+      footL = kf(sp, [
+        [0.00, [-0.10, 0.22, 0.30]],
+        [0.14, [-0.10, 0.17, 0.46]],
+        [0.28, [-0.10, 0.145, 0.58]],
+        [0.72, [-0.10, 0.14, 0.71]],
+        [1.00, [-0.10, 0.145, 0.72]]
+      ]);
+      // 오른다리(트레일 레그): 왼 허벅지 아래로 접고 무릎을 바깥으로 벌린 4자 형태
+      footR = kf(sp, [
+        [0.00, [0.12, 0.16, -0.26]],
+        [0.14, [0.14, 0.16, -0.12]],
+        [0.28, [0.18, 0.15, 0.00]],
+        [0.72, [0.18, 0.155, 0.02]],
+        [1.00, [0.18, 0.155, 0.02]]
+      ]);
+      footPitchL = kf(sp, [[0.00, 0.25], [0.14, -0.05], [0.28, -0.30], [1.00, -0.36]]);
+      footPitchR = kf(sp, [[0.00, 0.30], [0.28, 0.26], [1.00, 0.22]]);
+      footYawL = kf(sp, [[0.00, 0.06], [1.00, -0.10]]);
+      footYawR = kf(sp, [[0.00, -0.06], [1.00, -0.45]]);
+      hintL = kf(sp, [[0.00, [-0.22, 0.15, 1.0]], [0.28, [-0.18, 0.75, 0.60]], [1.00, [-0.14, 0.85, 0.52]]]);
+      hintR = kf(sp, [[0.00, [0.22, 0.15, 1.0]], [0.28, [1.0, 0.10, 0.15]], [1.00, [1.0, 0.02, 0.20]]]);
+      // 양팔: 뒤·옆으로 뻗어 균형 유지 (글러브는 showGlove:false로 숨김)
+      handL = kf(sp, [[0.00, [-0.34, 0.58, 0.10]], [0.28, [-0.42, 0.34, -0.16]], [0.72, [-0.46, 0.28, -0.34]], [1.00, [-0.44, 0.26, -0.36]]]);
+      handR = kf(sp, [[0.00, [0.34, 0.58, -0.04]], [0.28, [0.44, 0.32, -0.22]], [0.72, [0.48, 0.26, -0.38]], [1.00, [0.46, 0.24, -0.40]]]);
+      eHintL = kf(sp, [[0.00, [-0.8, -0.4, -0.5]], [0.28, [-0.9, 0.10, -0.35]], [1.00, [-0.92, 0.12, -0.35]]]);
+      eHintR = kf(sp, [[0.00, [0.8, -0.4, -0.5]], [0.28, [0.9, 0.10, -0.35]], [1.00, [0.92, 0.12, -0.35]]]);
+      headYaw = 0;
+      headPitch = kf(sp, [[0.00, -0.06], [0.28, 0.14], [0.72, 0.34], [1.00, 0.30]]);
+      hipsYaw = torsoYaw * 0.45;
+      // kf가 키프레임 배열 참조를 돌려줄 수 있으므로 복사 후 뒤로 민다
+      const shift = kf(sp, [[0.00, 0.0], [0.14, -0.14], [0.28, -0.30], [0.72, -0.56], [1.00, -0.62]]);
+      hipZ += shift;
+      footL = [footL[0], footL[1], footL[2] + shift];
+      footR = [footR[0], footR[1], footR[2] + shift];
+      handL = [handL[0], handL[1], handL[2] + shift];
+      handR = [handR[0], handR[1], handR[2] + shift];
+      hintL = hintL.slice(); hintR = hintR.slice(); eHintL = eHintL.slice(); eHintR = eHintR.slice();
+      // 베이스 터치 후 잠시 유지했다가 0.25초에 걸쳐 서 있는 idle 자세로 부드럽게 기립
+      const rw = clamp(opts.rise != null ? opts.rise : 0, 0, 1);
+      if (rw > 0) {
+        const e = rw * rw * (3 - 2 * rw);
+        hipY = lerp(hipY, 0.94, e); hipZ = lerp(hipZ, 0, e); lean = lerp(lean, 0.09, e);
+        torsoYaw = lerp(torsoYaw, 0, e); hipsYaw = lerp(hipsYaw, 0, e); roll = lerp(roll, 0, e);
+        const iFL = [-0.125, 0.085, 0.03], iFR = [0.125, 0.085, 0.03];
+        const iHL = [-0.27, 0.86, 0.09], iHR = [0.27, 0.86, 0.11];
+        const iEL = [-0.8, -0.4, -0.5], iER = [0.8, -0.4, -0.5], iHLn = [-0.45, 0.1, 1.0], iHRn = [0.45, 0.1, 1.0];
+        for (let k = 0; k < 3; k++) {
+          footL[k] = lerp(footL[k], iFL[k], e); footR[k] = lerp(footR[k], iFR[k], e);
+          handL[k] = lerp(handL[k], iHL[k], e); handR[k] = lerp(handR[k], iHR[k], e);
+          eHintL[k] = lerp(eHintL[k], iEL[k], e); eHintR[k] = lerp(eHintR[k], iER[k], e);
+          hintL[k] = lerp(hintL[k], iHLn[k], e); hintR[k] = lerp(hintR[k], iHRn[k], e);
+        }
+        footPitchL = lerp(footPitchL, 0, e); footPitchR = lerp(footPitchR, 0, e);
+        footYawL = lerp(footYawL, 0.12, e); footYawR = lerp(footYawR, -0.12, e);
+        headPitch = lerp(headPitch, -0.04, e);
       }
     }
 
@@ -6341,14 +6432,28 @@ window.addEventListener("unhandledrejection", function(ev) {
       const team = TEAMS[r.team];
       const ent = team.lineup[(r.isBatter ? S.orderIdx[r.team] : (r.orig * 3)) % 9];
       if (rig.teamKey !== team.key + ":" + ent.num + ":" + ent.name) dressRig(rig, team, ent.num, ent.name);
-      let pose = "idle", yaw = Math.PI, runPhase = null;
+      let pose = "idle", yaw = Math.PI, runPhase = null, slideVal = null, slideRise = 0, sprintVal = 0;
       if (r.state === "run") {
         pose = "run";
         const wp = r.cur + 1; const tgt = wp === 4 ? HOME_POS : BASE_POS[wp];
         yaw = Math.atan2(tgt.x - r.x, tgt.z - r.z);
+        // 2루 도전 구간(1B→2B, dest 2 이상)은 전력질주 리듬(12.2)으로 달리고, 베이스 3.8m 전부터 슬라이딩 진입
+        const to2B = wp === 2 && r.dest >= 2;
         // time-accumulated stride phase (distance-based (x+z) froze on the 1B→2B diagonal)
-        r.runPh = (r.runPh || 0) + (dt || 0.016) * 10.4;
+        r.runPh = (r.runPh || 0) + (dt || 0.016) * (to2B ? 12.2 : 10.4);
         runPhase = r.runPh + i * 1.7;
+        if (to2B) {
+          const d2B = Math.hypot(tgt.x - r.x, tgt.z - r.z);
+          if (!r.slideOn && d2B <= SLIDE_2B_ZONE) r.slideOn = true;
+          if (r.slideOn) {
+            r.slideT = clamp((SLIDE_2B_ZONE - d2B) / SLIDE_2B_ZONE, 0, 1);
+            if (!r.slideDust) {
+              r.slideDust = true;
+              spawnParticles(r.x, 0.12, r.z, "#c9a06a", 12);   // 슬라이딩 시작 순간 흙먼지 1회
+            }
+            pose = "slide"; slideVal = r.slideT; runPhase = null;
+          } else sprintVal = 1;
+        }
       } else if (r.state === "retreat") {
         pose = "run"; const bp = BASE_POS[r.cur]; yaw = Math.atan2(bp.x - r.x, bp.z - r.z);
         r.runPh = (r.runPh || 0) + (dt || 0.016) * 9.8;
@@ -6357,14 +6462,39 @@ window.addEventListener("unhandledrejection", function(ev) {
         const nb2 = r.cur === 3 ? HOME_POS : BASE_POS[r.cur + 1];
         yaw = Math.atan2(nb2.x - r.x, nb2.z - r.z);
         pose = "ready";
+      } else if (r.state === "hold" && r.slideOn && r.cur === 2) {
+        // 2루 슬라이딩 도착: 베이스 터치 자세(sp=1.0)를 0.50초 유지했다가 0.25초에 걸쳐 일어선다
+        if (r.slideHoldT == null) r.slideHoldT = 0.50;
+        r.slideHoldT -= (dt || 0.016);
+        const slideYaw = Math.atan2(BASE_POS[2].x - BASE_POS[1].x, BASE_POS[2].z - BASE_POS[1].z);
+        if (r.slideHoldT > 0) {
+          pose = "slide"; slideVal = 1.0; yaw = slideYaw;
+        } else {
+          r.slideRiseT = (r.slideRiseT || 0) + (dt || 0.016);
+          const w = clamp(r.slideRiseT / 0.25, 0, 1);
+          if (w >= 1) {
+            r.slideOn = false; r.slideDust = false; r.slideT = 0; r.slideHoldT = null; r.slideRiseT = 0;
+            pose = "idle"; yaw = Math.PI;
+          } else {
+            pose = "slide"; slideVal = 1.0; slideRise = w; runPhase = null;
+            const dyaw = Math.atan2(Math.sin(Math.PI - slideYaw), Math.cos(Math.PI - slideYaw));
+            yaw = slideYaw + dyaw * (w * w * (3 - 2 * w));
+          }
+        }
       } else if (r.state === "out") {
-        yaw = r.outAt != null ? Math.atan2(-r.x, -r.z) : Math.PI; pose = "idle";
+        if (r.slideOn && r.outAt === 2) {
+          // 2루에서 태그 아웃: 슬라이딩 자세 그대로 태그 당하는 모습 유지
+          pose = "slide"; slideVal = 1.0;
+          yaw = Math.atan2(BASE_POS[2].x - BASE_POS[1].x, BASE_POS[2].z - BASE_POS[1].z);
+        } else {
+          yaw = r.outAt != null ? Math.atan2(-r.x, -r.z) : Math.PI; pose = "idle";
+        }
       }
       rig.root.position.set(r.x, 0, r.z);
       rig.root.rotation.set(0, yaw, 0);
       rig.root.scale.setScalar(1);
       rig.root.visible = true;
-      poseFielder(rig, pose, { now: now, seed: i * 2.3, runPhase: runPhase, dt: dt, showGlove: false, carryLoose: true });
+      poseFielder(rig, pose, { now: now, seed: i * 2.3, runPhase: runPhase, dt: dt, showGlove: false, carryLoose: true, slide: slideVal, rise: slideRise, sprint: sprintVal });
       hideGlove(rig);
       if (rig.glove) rig.glove.visible = false;
       if (r.state === "run" || r.state === "lead" || r.state === "retreat") {
