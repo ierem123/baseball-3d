@@ -2308,7 +2308,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!RIGS.catcher || !RIGS.catcher.root.visible || !RIGS.catcher._gloveW) return;
     // the ball leaves the leather with the hand — without this the held-mitt ball snaps back into the glove after the toss lands
     if (S.mitt) S.mitt.hold = false;
-    S.toss = { t: 0, wind: 0.62, relK: 0.70, fly: 0.42, released: false, flyT: 0, done: false, p0: null, p1: null };
+    S.toss = { t: 0, wind: 0.56, relK: 0.70, fly: 0.52, released: false, flyT: 0, done: false, p0: null, p1: null };
   }
   function updateToss(dt) {
     const ts = S.toss; if (!ts || ts.done) return;
@@ -3474,6 +3474,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         play.cutoffMiss = (play.cutoffPos && cf) ? +Math.hypot(cf.x - play.cutoffPos.x, cf.z - play.cutoffPos.z).toFixed(2) : 0;
       }
       b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
+      // 태그업(플라이 포구→송구)으로 시작된 컷오프 릴레이: 외야수의 catchHold(플라이 wait_catch 유지)를 여기서 끈다.
+      // 남겨 두면 컷오프수가 포구 순간 wait_catch 자세(글러브 1.8m)로 튀고 catchRetime/CATCH_WARP로 잘못 재타이밍된다.
+      play.catchHold = false; play._catchEl0 = null;
       const relayTarget = play.cutoffTarget || 4;
       play.cutoffPending = false;
       play.cutoffToHome = false;
@@ -6652,13 +6655,13 @@ window.addEventListener("unhandledrejection", function(ev) {
         const e = m.ct;
         const rp = e < 0.11 ? Math.sin(Math.min(1, e / 0.11) * Math.PI * 0.5) : 1;
         recoil = rp * Math.exp(-Math.max(0, e - 0.11) * 8.5);
-        pullK = smooth(0.08, 0.40, e);
+        pullK = smooth(0.05, 0.24, e);   // 0.19초 동안 존 쪽으로 당기고(e 0.05→0.24) 그 자리에 멈춰 선다(프레이밍 스틱)
         gx = m.tx; gy = m.ty;
         if (m.state === "done") relax = clamp((e - 0.64) / 0.24, 0, 1);
       }
       if (m.state !== "fly") {
         // framing pull: ease the glove (and the ball held in it) toward the middle of the strike zone
-        const fx = m.tx * 0.84, fy = m.ty + (0.92 - m.ty) * 0.10;
+        const fx = m.tx * 0.74, fy = m.ty + (0.90 - m.ty) * 0.22;   // 코너존 쪽으로 약 26% 안쪽·존 중앙 높이 쪽으로 22% 당긴다
         gx = lerp(gx, fx, pullK); gy = lerp(gy, fy, pullK);
         // recoil: driven back & slightly down into the pocket for a beat
         gz -= recoil * 0.055; gy -= recoil * 0.045;
@@ -6712,7 +6715,17 @@ window.addEventListener("unhandledrejection", function(ev) {
     const headZ = cHipZ + 0.185 + hiP * 0.03;
     // 파울 타구 추적 시선: 날아가는 공 쪽으로 고개를 돌린다 (시각 전용)
     const watchYaw = clamp(opts.watchYaw || 0, -1.15, 1.15);
-    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2) + foulSide * 0.24 * foulK + watchYaw, -0.10 + hiP * 0.26 - 0.40 * foulK, 0);
+    // 공 되돌려주기 시선(toss): 미트에서 공을 빼는 동안은 오른손 쪽(아래·오른쪽)을 흘긋 보고,
+    // 릴리스 무렵에는 투수 쪽(정면·살짝 위)으로 시선을 든다 (시각 전용)
+    let tossHY = 0, tossHP = 0;
+    if (opts.toss != null) {
+      const tkG = clamp(opts.toss, 0, 1.15);
+      const lookDown = smooth(0.08, 0.40, tkG) * (1 - smooth(0.66, 0.90, tkG));
+      const lookOut = smooth(0.62, 0.92, tkG);
+      tossHY = lookDown * 0.16 * (tossArm ? clamp(tossArm[0] - sh * 0.6, -0.3, 0.45) : 0.2) + lookOut * (-(sh * 0.8));
+      tossHP = lookDown * 0.17 + lookOut * (-0.06);
+    }
+    poseHeadNeck(rig, sh * 0.8 + gx * 0.12, headY, headZ, clamp(gx * 0.25, -0.2, 0.2) + foulSide * 0.24 * foulK + watchYaw + tossHY, -0.10 + hiP * 0.26 - 0.40 * foulK + tossHP, 0);
     // deep squat: feet shuffle with the hips and the knee on the glove side drops toward the target
     const fw = 0.33, fz = 0.24;
     const kDrop = Math.min(0.14, Math.abs(step) * 1.1);
@@ -7980,8 +7993,17 @@ window.addEventListener("unhandledrejection", function(ev) {
         const _bYaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
         if (i === (p.cutoffIdx != null ? p.cutoffIdx : 2)) {
           // 컷오프수: 몸은 목표(홈/3루) 쪽으로 열어 두고(최대 ±CUTOFF_OPEN) 고개만 뒤로 공을 본다 — 포구 후 회전이 55°면 끝
-          yaw = cutoffStanceYaw(f.x, f.z, S.ball.x, S.ball.z, p.cutoffTarget || 4);
-          runGaze = Math.atan2(Math.sin(_bYaw - (f.drawYaw != null ? f.drawYaw : yaw)), Math.cos(_bYaw - (f.drawYaw != null ? f.drawYaw : yaw)));
+          // 오픈 스탠스 방향은 포구 순간(resolveThrowArrival)과 같이 '던진 외야수' 위치로 계산한다. 공 위치로 계산하면
+          // 공이 바로 뒤에서 오는 태그업 릴레이에서 좌/우 부호가 포구 프레임에 뒤집혀 몸이 109° 홱 돌아 버린다.
+          const _th = (p.holder != null && p.holder >= 0 && p.holder < 7) ? S.fielders[p.holder] : null;
+          yaw = cutoffStanceYaw(f.x, f.z, _th ? _th.x : S.ball.x, _th ? _th.z : S.ball.z, p.cutoffTarget || 4);
+          const _gRaw = Math.atan2(Math.sin(_bYaw - (f.drawYaw != null ? f.drawYaw : yaw)), Math.cos(_bYaw - (f.drawYaw != null ? f.drawYaw : yaw)));
+          // 공이 글러브 앞으로 들어오는 마지막 1~3m에서는 고개를 공 쪽(뒤)에서 글러브/가슴 앞(0.08)으로 미리 돌려
+          // 포구 프레임(receive_glove hold: headYaw 0.08)과 연속으로 잇는다 (기존 1.05→0.08 한 프레임 스냅 제거)
+          const _bDist = Math.hypot(S.ball.x - f.x, S.ball.z - f.z);
+          const _gw = smooth(1.4, 6.5, _bDist);
+          runGaze = _gRaw * _gw + 0.08 * (1 - _gw);
+          runGazeLim = 1.05;
         } else yaw = _bYaw;
       }
       else if (f.throwFollowT > 0) {
@@ -8526,7 +8548,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
         const u = clamp(ts0.flyT / ts0.fly, 0, 1);
         bx = lerp(ts0.p0.x, ts0.p1.x, u); bz = lerp(ts0.p0.z, ts0.p1.z, u);
-        by = lerp(ts0.p0.y, ts0.p1.y, u) + 4 * 0.55 * u * (1 - u);
+        by = lerp(ts0.p0.y, ts0.p1.y, u) + 4 * 0.36 * u * (1 - u);
       } else if (RIGS.catcher && RIGS.catcher._handW && RIGS.catcher._gloveW) {
         const kk = clamp(ts0.t / (ts0.wind * ts0.relK), 0, 1);
         const hr = RIGS.catcher._handW, gl = RIGS.catcher._gloveW, e = smooth(0, 0.45, kk);
