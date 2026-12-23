@@ -5233,6 +5233,38 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { x: BAT_WALK_DX * dist, z: BAT_WALK_DZ * dist, dist: dist, yaw: Math.PI / 4 * smooth(0.30, 0.88, batFlipT) };
   }
 
+  // pick the top-hand (right) elbow pole for the 0.30/0.27 arm so the elbow sits BELOW the shoulder–hand line,
+  // tucked toward the ribs (never flipped up above the shoulder like a snapped chicken wing)
+  const _EH_TMP = [0, 0, 0];
+  function elbowPoleLow(sx, sy, sz, hx, hy, hz, out) {
+    let ux = hx - sx, uy = hy - sy, uz = hz - sz;
+    const rawD = Math.hypot(ux, uy, uz) || 1e-4;
+    ux /= rawD; uy /= rawD; uz /= rawD;
+    const dd = Math.max(0.05, Math.min(0.565, rawD));
+    const a = (0.09 - 0.0729 + dd * dd) / (2 * dd);
+    const h = Math.sqrt(Math.max(0, 0.09 - a * a));
+    const mx = sx + ux * a, my = sy + uy * a, mz = sz + uz * a;
+    // e1: horizontal axis ⟂ shoulder→hand line (falls back to +x when the line is vertical), e2: completes the circle plane
+    let e1x = -uz, e1y = 0, e1z = ux;
+    let e1l = Math.hypot(e1x, e1y, e1z);
+    if (e1l < 0.15) { e1x = 1; e1y = 0; e1z = 0; e1l = 1; }
+    e1x /= e1l; e1y /= e1l; e1z /= e1l;
+    const e2x = uy * e1z - uz * e1y, e2y = uz * e1x - ux * e1z, e2z = ux * e1y - uy * e1x;
+    let best = -1e9, bx = 0, by = 0, bz = 0;
+    for (let i = 0; i < 24; i++) {
+      const th = (i / 24) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+      const ex = mx + h * (c * e1x + s * e2x), ey = my + h * (c * e1y + s * e2y), ez = mz + h * (c * e1z + s * e2z);
+      let sc = -ey * 2.6;                                           // lower elbow is better (below the shoulder–hand line)
+      sc -= Math.max(0, ey - (sy - 0.05)) * 16;                     // never above shoulder height
+      sc += clamp(ex - 0.33, 0, 0.12) * 1.8;                        // outward toward the plate, clear of the ribcage
+      sc -= Math.max(0, 0.33 - ex) * 3.0;                           // don't cut through the torso
+      sc -= Math.abs(ez - 0.10) * 0.9;                              // near the side/front of the ribs
+      if (sc > best) { best = sc; bx = ex; by = ey; bz = ez; }
+    }
+    out[0] = bx - mx; out[1] = by - my; out[2] = bz - mz;
+    return out;
+  }
+
   // ── BATTER: right-handed stance, load, hip-first swing, follow-through, bat flip swagger ──
   function poseBatter(rig, opts) {
     opts = opts || {};
@@ -5316,8 +5348,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (aimW > 0) {
       const lowK = smooth(0, 0.42, -aimDy) * aimW;
       const highK = smooth(0, 0.26, aimDy) * aimW;
-      hipY += -0.10 * lowK + 0.05 * highK;
-      lean += 0.10 * lowK - 0.05 * highK;
+      hipY += -0.10 * lowK + 0.075 * highK;
+      lean += 0.10 * lowK - 0.085 * highK;
     }
     // feet: BOTH feet parallel facing right; REAL Kim Do-yeong swing3 high leg kick → WIDE athletic stride landing!
     const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
@@ -5422,9 +5454,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       // sweet spot carried by the neutral arc here, then steered onto the pitch target
       const s0 = [hc[0] + bd[0] * 0.49, hc[1] + bd[1] * 0.49, hc[2] + bd[2] * 0.49];
       const T = [AIM_SWEET0[0] + aimDx, AIM_SWEET0[1] + aimDy, AIM_SWEET0[2] + aimDz];
-      // bat tilts partway to the pitch height/forward; hands carry the rest
-      const bdT0 = norm3([bd[0], bd[1] + aimDy * 0.80, bd[2] + aimDz * 0.45]);
-      const goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
+      // bat tilts to take more of the pitch height (hands stay around chest/shoulder level); hands carry the rest
+      let bdT0 = norm3([bd[0], bd[1] + aimDy * 0.95, bd[2] + aimDz * 0.45]);
+      let goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
+      // ── fold guard: a ball at the plate (late contact) makes the naive goal collapse the top hand onto the back
+      //    shoulder → the elbow IK flips up above the shoulder (broken chicken-wing arm). When the right arm would fold
+      //    too tight, seat the grip on the neutral contact hand slot projected onto the 0.49 m sweet-spot sphere around T,
+      //    so the barrel still meets the ball exactly while the arm keeps a natural V. ──
+      const hrGx = goal[0] + bdT0[0] * 0.09 - rig.shR.x, hrGy = goal[1] + bdT0[1] * 0.09 - rig.shR.y, hrGz = goal[2] + bdT0[2] * 0.09 - rig.shR.z;
+      const ddR0 = Math.hypot(hrGx, hrGy, hrGz);
+      const foldK = 1 - smooth(0.31, 0.45, ddR0);
+      if (foldK > 0) {
+        const vx = hc[0] - T[0], vy = hc[1] - T[1], vz = hc[2] - T[2];
+        const vl = Math.hypot(vx, vy, vz) || 1e-6;
+        const ks = 0.49 / vl;
+        goal = [lerp(goal[0], T[0] + vx * ks, foldK), lerp(goal[1], T[1] + vy * ks, foldK), lerp(goal[2], T[2] + vz * ks, foldK)];
+        const gx2 = goal[0] - T[0], gy2 = goal[1] - T[1], gz2 = goal[2] - T[2];
+        const gl2 = Math.hypot(gx2, gy2, gz2) || 1e-6, k2 = 0.49 / gl2;
+        goal = [T[0] + gx2 * k2, T[1] + gy2 * k2, T[2] + gz2 * k2];
+        bdT0 = norm3([T[0] - goal[0], T[1] - goal[1], T[2] - goal[2]]);
+      }
       const dG = [goal[0] - hc[0], goal[1] - hc[1], goal[2] - hc[2]];
       const gLen = Math.hypot(dG[0], dG[1], dG[2]) || 1e-6;
       const gDir = [dG[0] / gLen, dG[1] / gLen, dG[2] / gLen];
@@ -5501,6 +5550,11 @@ window.addEventListener("unhandledrejection", function(ev) {
         hr = [lerp(upHand[0], restHand[0], lower), lerp(upHand[1], restHand[1], lower), lerp(upHand[2], restHand[2], lower)];
         eHintR = [0.85, 0.18 - 0.55 * lower, -0.35];
       }
+    }
+    if (!isFlip && aimW > 0.02) {
+      // contact window: lower the top-hand elbow toward the ribs — pick the IK-circle elbow below the shoulder–hand line
+      const ep = elbowPoleLow(rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], _EH_TMP);
+      eHintR = [lerp(eHintR[0], ep[0], aimW), lerp(eHintR[1], ep[1], aimW), lerp(eHintR[2], ep[2], aimW)];
     }
     poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2]);
     poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2]);
