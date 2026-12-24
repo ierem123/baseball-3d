@@ -6127,13 +6127,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     const drop = Math.sin(Math.PI * e);                              // 중간에 한 번 내려앉는 아크
 
     // 몸통: 피니시(torsoYaw -1.36, 골반 -1.22) → 준비(torsoYaw +1.48 + 장전)
-    const torsoYaw = lerp(-1.36, 1.48 + 0.10 * L + wag * 0.18, e);
+    // 끝자세(e=1)는 poseBatter의 장전 대기 자세(힙 힌지·코일·고개 숙임)와 정확히 이어져야 복귀 종료 순간에 몸이 튀지 않는다
+    const torsoYaw = lerp(-1.36, 1.48 + 0.14 * L + wag * 0.18, e);
     const hipsYaw = clamp(torsoYaw + lerp(0.14, -0.04 * L, e), torsoYaw - 0.14, torsoYaw + 0.14);
-    const lean = lerp(-0.08 + 0.05 * L, 0.08 + 0.05 * L, e) + 0.045 * drop;
-    const roll = lerp(-0.081, 0, e);
+    const lean = lerp(-0.084, 0.114 + 0.04 * L, e) + 0.045 * drop;
+    const roll = lerp(-0.081, 0.16, e);
     const hipX = lerp(0.03, 0.01, e);
-    const hipZ = lerp(0.14, -0.01, e) - 0.02 * L + sway * 0.008;
-    const hipY = lerp(0.86, 0.85, e) - 0.02 * L - 0.02 * drop + sway * 0.005;
+    const hipZ = lerp(0.141, -0.119, e) + sway * 0.008;
+    const hipY = lerp(0.86, 0.8375, e) - 0.02 * drop + sway * 0.005;
 
     // 다리: 앞발은 피니시 앞쪽(0.44) → 준비(0.30)로 살짝 들며 한 걸음 물러섬, 뒷발은 까치발(0.86) → 평발
     const kickLiftR = Math.max(0, Math.sin(clamp(L, 0, 1) * Math.PI * 0.92));
@@ -6150,7 +6151,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     poseTorso(rig, hipX, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
     // 시선: 스윙 뒤 필드를 잠깐 보다가(pitch -0.14) 준비 자세처럼 투수/존으로 복귀
     const headYaw = lerp(-0.06, 0.08, e);
-    const headPitch = lerp(-0.14, -0.08 - 0.03 * L, e);
+    const headPitch = lerp(-0.14, 0.26 + 0.05 * L, e);
     const headX = rig.neckBase.x + 0.025 * Math.sin(headYaw) * -1;
     poseHeadNeck(rig, headX, rig.neckBase.y + 0.135, rig.neckBase.z + 0.025, headYaw, headPitch, 0);
     poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw, footL, footR,
@@ -6283,8 +6284,8 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     // ── rotational chain (김도영 영상 프레임 기준, 좌우 어깨-손 도달 거리 및 정면 확장 완전 일치) ──
     const HIPS_YAW_K = [
-      [0.00, 1.48 + loadAmt * 0.06],
-      [0.14, 1.54],
+      [0.00, 1.48 + loadAmt * 0.04],
+      [0.14, 1.52],
       [0.28, 0.62],
       [0.40, 0.10],
       [0.52, -0.16],
@@ -6292,9 +6293,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, -1.08]
     ];
     const TORSO_YAW_K = [
-      [0.00, 1.48 + loadAmt * 0.10 + wag * 0.18],
-      [0.14, 1.58],
-      [0.28, 0.98],
+      [0.00, 1.48 + loadAmt * 0.14 + wag * 0.18],
+      [0.14, 1.62],
+      [0.28, 1.00],
       [0.40, 0.28],
       [0.52, -0.06],
       [0.68, -0.70],
@@ -6305,12 +6306,47 @@ window.addEventListener("unhandledrejection", function(ev) {
     const fin = smooth(0.62, 1.0, swProg);
     let hipsYaw = kf(swProg, HIPS_YAW_K);
     let torsoYaw = kf(swProg, TORSO_YAW_K);
-    let lean = 0.08 + 0.05 * loadAmt + 0.12 * Math.sin(Math.min(1, swProg / 0.72) * Math.PI) - 0.16 * fin;
-    let roll = -0.18 * smooth(0.28, 0.58, swProg) * (1 - 0.55 * fin);
+    // ── 김도영 영상(ref4/vid2) 기준 전신 자세: 힙 힌지(엉덩이 뒤로·상체 투수 쪽 숙임)·깊은 무릎 굽힘·코일 ──
+    // 몸통 기울기를 두 물리 축으로 분해한다: leanX = 가슴 방향(스탠스에서 플레이트 쪽), leanZ = 투수(+Z) 쪽.
+    // Euler YXZ에서 화면에 보이는 +Z 기울임은 pitch = leanX + leanZ·cos(yaw), roll = leanZ·sin(yaw) 로 들어간다.
+    const leanX = kf(swProg, [
+      [0.00, 0.10 + 0.04 * loadAmt],
+      [0.14, 0.14],
+      [0.28, 0.18],
+      [0.42, 0.10],
+      [0.56, 0.03],
+      [0.72, -0.03],
+      [1.00, -0.084]
+    ]);
+    const leanZ = kf(swProg, [
+      [0.00, 0.16],
+      [0.14, 0.29],
+      [0.28, 0.27],
+      [0.42, 0.22],
+      [0.56, 0.10],
+      [0.72, 0.03],
+      [1.00, 0.00]
+    ]);
+    let lean = leanX + leanZ * Math.cos(torsoYaw);
+    let roll = leanZ * Math.sin(torsoYaw) - 0.18 * smooth(0.28, 0.58, swProg) * (1 - 0.55 * fin);
     // athletic stance & weight shift: centered over back leg during leg kick, drive forward into braced front leg
     let hipX = 0.01 + 0.02 * torSw;
-    let hipZ = -0.01 - 0.02 * loadAmt + 0.15 * smooth(0.08, 0.48, swProg) + sway * 0.008;
-    let hipY = 0.85 - 0.02 * loadAmt - 0.03 * smooth(0.10, 0.44, swProg) + 0.04 * fin + sway * 0.005;
+    let hipZ = kf(swProg, [
+      [0.00, -0.119 + sway * 0.008],
+      [0.14, -0.175],
+      [0.28, -0.077],
+      [0.42, 0.103 + sway * 0.008],
+      [0.52, 0.125],
+      [1.00, 0.141]
+    ]);
+    let hipY = kf(swProg, [
+      [0.00, 0.8375 + sway * 0.005],
+      [0.14, 0.855],
+      [0.28, 0.863],
+      [0.42, 0.835 + sway * 0.005],
+      [0.52, 0.845],
+      [1.00, 0.86]
+    ]);
     // body answers the pitch height as the swing nears contact: crouch & bend into low pitches, stand taller for high ones
     if (aimW > 0) {
       const lowK = smooth(0, 0.42, -aimDy) * aimW;
@@ -6325,9 +6361,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     // feet: BOTH feet parallel facing right; REAL Kim Do-yeong swing3 high leg kick → WIDE athletic stride landing!
-    const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.92)) * (swProg <= 0.02 ? 1 : 0);
+    const kickLift = Math.max(0, Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.875)) * (swProg <= 0.02 ? 1 : 0);
     const stride = smooth(0.0, 0.22, swProg);
-    let footL = [lerp(0.02, -0.04, torSw), 0.085 + 0.30 * kickLift, 0.30 + 0.08 * loadAmt + 0.16 * stride - 0.02 * fin];
+    let footL = [lerp(0.02, -0.04, torSw), 0.085 + 0.30 * kickLift, 0.30 + 0.08 * loadAmt + 0.11 * stride - 0.02 * fin];
     let footR = [lerp(0.02, 0.03, torSw), 0.085, -0.32];
     let footYawL = lerp(1.52, 0.18, torSw);
     let footYawR = lerp(1.52, hipsYaw, hipSw);
@@ -6384,7 +6420,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       // keep chin tucked & eyes glued to the ball — only release head gently after ball leaves the bat
       const postWatch = smooth(0.56, 0.92, swProg);
       headYaw = lerp(0.08, -0.06, postWatch);
-      headPitch = lerp(-0.08 - 0.03 * loadAmt, -0.14, postWatch);
+      // 고개는 수평이 아니라 투수 쪽으로 살짝 숙여 날카롭게 응시(김도영 영상 기준), 스윙 뒤 공을 쫓으며 들어 올린다
+      const headDown = kf(swProg, [[0.00, 0.26 + 0.05 * loadAmt], [0.14, 0.32], [0.28, 0.28], [0.42, 0.20], [0.56, 0.06]]);
+      headPitch = lerp(headDown, -0.14, postWatch);
     }
     const headX = rig.neckBase.x + 0.025 * Math.sin(headYaw) * -1;
     const headYv = rig.neckBase.y + 0.135 + headBob;
@@ -6605,8 +6643,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, [-0.10, -0.58, -0.81]] // fix5: 피니시 왼팔꿈치가 왼쪽·아래로 넓게 열림
     ];
     const EH_R = [
-      [0.00, [0.45, -0.88, -0.25]], // natural relaxed V below hand height (no inverted-V snapped elbow!)
-      [0.28, [0.58, -0.78, -0.12]], // slots back elbow tight inside ribs
+      [0.00, [-0.10, -0.30, -0.95]], // 장전: 뒷팔꿈치를 뒤(-z)·어깨 높이로 내밀어 젖힌다(김도영 영상 실루엣)
+      [0.28, [0.30, -0.62, -0.72]], // 슬롯: 뒷팔꿈치가 뒤·아래로 젖힌 채 갈비뼈 옆에 붙는다
       [0.42, [0.72, -0.52, 0.12]],
       [0.56, [0.62, -0.56, 0.44]],
       [0.68, [0.52, -0.62, 0.42]],
