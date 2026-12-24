@@ -2640,9 +2640,10 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   // ── 지면(흙/잔디) 마찰: updatePlay의 실제 굴러가는 공 물리와 computeGroundChaser·predictGroundThrough의
   //    예측이 '같은 함수'를 쓰도록 한 곳에 모은다. (예전엔 실제 구름 0.55^dt·바운드 0.85, 예측은 공중 0.84까지 섞여 달랐다)
-  //    내야 흙(반경 32m 안)은 바운드 수평 0.80·구름 0.35/s, 외야 잔디는 조금 더 강하게 0.76·0.31/s.
-  const GROUND_DIRT = { bounce: 0.80, roll: 0.35 };
-  const GROUND_GRASS = { bounce: 0.76, roll: 0.31 };
+  //    내야 흙(반경 32m 안)은 바운드 수평 0.80·구름 0.39/s, 외야 잔디는 조금 더 강하게 0.76·0.35/s.
+  //    (구름 roll은 1초 뒤 남는 속도 비율 → 클수록 감속이 작다. 0.35→0.39·0.31→0.35로 구름 마찰 감속을 약 10% 줄여 땅볼이 덜 뚝 서고 자연스럽게 굴러간다)
+  const GROUND_DIRT = { bounce: 0.80, roll: 0.39 };
+  const GROUND_GRASS = { bounce: 0.76, roll: 0.35 };
   function groundSurface(x, z) { return Math.hypot(x, z) < 32 ? GROUND_DIRT : GROUND_GRASS; }
   function stepGroundBall(b, h) {
     // b = { x, y, z, vx, vy, vz } — updatePlay ground 단계와 같은 적분·바운드·마찰. 바운드하면 true.
@@ -4029,7 +4030,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         play.foulTimer -= dt;
         if (play.foulTimer <= 0) { resolveFoulBallInPlay(); return; }
       } else {
-        // 지면 물리(바운드 수평 감속 0.76~0.80 · 구름 마찰 0.31~0.35/s)는 computeGroundChaser 예측과 같은 stepGroundBall
+        // 지면 물리(바운드 수평 감속 0.76~0.80 · 구름 마찰 0.35~0.39/s)는 computeGroundChaser 예측과 같은 stepGroundBall
         const bounced = stepGroundBall(b, dt);
         pushTrail(b, 14);
         const dNow = Math.hypot(b.x, b.z);
@@ -6145,13 +6146,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     // 다리: 앞발은 피니시 앞쪽(0.44) → 준비(0.30)로 살짝 들며 한 걸음 물러섬, 뒷발은 까치발(0.86) → 평발
     const kickLiftR = Math.sin(clamp(L, 0, 1) * Math.PI * 0.5);   // 장전(load)에 맞춘 레그킥 — poseBatter와 같은 식
     const stepLift = 0.05 * Math.sin(Math.PI * clamp(rec * 1.02, 0, 1));
-    const footL = [lerp(-0.04, 0.02, e), lerp(0.085, 0.085 + 0.210 * kickLiftR, e) + stepLift, lerp(0.44, 0.30 - 0.04 * kickLiftR, e)];
+    const footL = [lerp(-0.04, 0.02, e), lerp(0.085, 0.085 + 0.120 * kickLiftR, e) + stepLift, lerp(0.44, 0.30 - 0.09 * kickLiftR, e)];
     const footR = [lerp(0.03, 0.02, e), 0.085 + 0.036 * wb, -0.32];
     const footYawL = lerp(0.18, 1.52, e);
     const footYawR = lerp(-1.22, 1.52, e);          // 피니시의 pivoted back foot(-1.22)에서 그대로 이어 받는다
     const footPitchR = lerp(0.86, 0, e) + 0.100 * wb;
     const footPitchL = 0;
-    const knLX = lerp(-0.55, lerp(1.0, 0.20, kickLiftR), e), knLZ = lerp(1.0, lerp(0.10, 0.95, kickLiftR), e);
+    const knLX = lerp(-0.55, lerp(1.0, 0.90, kickLiftR), e), knLZ = lerp(1.0, lerp(0.10, 0.05, kickLiftR), e);
     const knRX = lerp(0.55, 1.0, e), knRZ = lerp(1.0, 0.10, e);
 
     poseTorso(rig, hipX, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
@@ -6161,7 +6162,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const headX = rig.neckBase.x + 0.025 * Math.sin(headYaw) * -1;
     poseHeadNeck(rig, headX, rig.neckBase.y + 0.135, rig.neckBase.z + 0.025, headYaw, headPitch, 0);
     poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw, footL, footR,
-      knLX, 0.15 + 0.60 * kickLiftR * e, knLZ, knRX, 0.15, knRZ,
+      knLX, 0.15 + 0.30 * kickLiftR * e, knLZ, knRX, 0.15, knRZ,
       footYawL, footYawR, footPitchL, footPitchR, 0.070);
 
     // ── 손·배트: 몸통 기준(torso-local) 좌표로 복귀 경로를 짠다 ──
@@ -6369,12 +6370,12 @@ window.addEventListener("unhandledrejection", function(ev) {
         hipZ += -0.06 * (1 - smooth(0.56, 0.72, aimTX)) * hiK;
       }
     }
-    // feet: BOTH feet parallel facing right; REAL Kim Do-yeong high leg kick (앞무릎이 골반 높이까지 들리고 발은 무릎 아래로 매달림) → 앞으로 강한 스트라이드 착지!
-    const kickLift = Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.5);   // load 1.0에서 레그킥 최고(앞허벅지 수평·정강이 매달림)
+    // feet: BOTH feet parallel facing right; REAL Kim Do-yeong athletic leg kick (어슬레틱 앞허벅지 ~61°·무릎은 옆(플레이트 쪽)으로 감겨 발이 무릎 아래로 내려오는 낮은 레그킥) → 앞으로 스트라이드 착지!
+    const kickLift = Math.sin(clamp(loadAmt, 0, 1) * Math.PI * 0.5);   // load 1.0에서 레그킥 최고(어슬레틱 앞허벅지 ~61°·무릎은 옆(플레이트 쪽)으로 열려 발이 무릎 아래로 내려온다)
     let footL = [
       lerp(0.02, -0.04, torSw),
-      kf(swProg, [[0.00, 0.085 + 0.210 * kickLift], [0.14, 0.135], [0.20, 0.085]]),
-      kf(swProg, [[0.00, 0.30 - 0.04 * kickLift], [0.14, 0.405], [0.22, 0.44], [0.42, 0.415], [0.52, 0.43], [1.00, 0.44]])
+      kf(swProg, [[0.00, 0.085 + 0.120 * kickLift], [0.14, 0.135], [0.20, 0.085]]),
+      kf(swProg, [[0.00, 0.30 - 0.09 * kickLift], [0.14, 0.405], [0.22, 0.44], [0.42, 0.415], [0.52, 0.43], [1.00, 0.44]])
     ];
     let footR = [lerp(0.02, 0.03, torSw), 0.085, -0.32];
     let footYawL = lerp(1.52, 0.18, torSw);
@@ -6453,12 +6454,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     const headYv = rig.neckBase.y + 0.135 + headBob;
     const headZ = rig.neckBase.z + 0.025;
     poseHeadNeck(rig, headX, headYv, headZ, headYaw, headPitch, 0);
-    // 레그킥 중에는 무릎이 투수 쪽(+z)으로 먼저 나오게 하고(김도영 레그킥), 발이 내려오면 준비 자세의 무릎 방향(+x)으로 돌아간다
-    const knLX = lerp(lerp(1.0, 0.20, kickLift), -0.55, hipSw), knLZ = lerp(lerp(0.10, 0.95, kickLift), 1.0, hipSw);
+    // 앞무릎 폴: 장전 내내 무릎이 투수 쪽(+Z)을 보지 않고 옆(플레이트 쪽 +X)으로 감겨 있다가, 발을 내리며(hipSw) 스트라이드 방향으로 풀린다
+    const knLX = lerp(lerp(1.0, 0.90, kickLift), -0.55, hipSw), knLZ = lerp(lerp(0.10, 0.05, kickLift), 1.0, hipSw);
     const knRX = lerp(1.0, 0.55, hipSw), knRZ = lerp(0.10, 1.0, hipSw);
     poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw,
       footL, footR,
-      knLX, 0.15 + 0.60 * kickLift, knLZ, knRX, 0.15, knRZ,
+      knLX, 0.15 + 0.30 * kickLift, knLZ, knRX, 0.15, knRZ,
       footYawL, footYawR, footPitchL, footPitchR, 0.070);
 
     // ── bat path & hands (양팔 0.57m 도달 거리 안쪽 + 가슴 앞쪽 대칭 확장 검증 완료) ──
