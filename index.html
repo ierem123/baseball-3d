@@ -6159,10 +6159,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     // 준비 자세의 손·배트(루트 좌표)를 현재 몸통 좌표로 옮겨 rec=1 앵커로 쓴다(장전·흔들림 포함 정확히 일치).
     const tq = rig.torsoGroup.quaternion;
     _BQR.copy(tq).invert();
-    _BV1.set(0.31 - 0.03 * L, 1.33 - 0.02 * L + wag * 0.18, -0.02 - 0.10 * L)
+    const loadT = Math.min(1, L * 2);
+    _BV1.set(0.31 - 0.03 * loadT, 1.33 + 0.25 * loadT + wag * 0.18, -0.02 - 0.15 * loadT)
       .sub(rig.torsoGroup.position).applyQuaternion(_BQR);
     const hcR_l = [_BV1.x, _BV1.y, _BV1.z];
-    _BV1.set(-0.06 + 0.02 * L + sway * 0.02, 0.85 - 0.21 * L, 0.52 + 0.25 * L)
+    _BV1.set(-0.06 - 0.24 * loadT + sway * 0.02, 0.85 - 0.28 * loadT, 0.52 + 0.28 * loadT)
       .normalize().applyQuaternion(_BQR);
     const bdR_l = [_BV1.x, _BV1.y, _BV1.z];
     // 손 중심: 스카이하이 피니시(머리 위 0.98) → 높은 채로 머리 위를 지나며 가슴 앞으로 → 준비(0.50). 아래로 처지지 않는다.
@@ -6243,7 +6244,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0, aimTX = 0, aimTZ = 0;
     // 복귀 구간은 위에서 전용 자세로 빠지므로, 여기서는 스윙 중에만 투구 조준을 따른다.
     if (!isFlip && S.swingAim && !recovering) {
-      aimW = smooth(0.24, 0.40, swProg) * (1 - smooth(0.44, 0.64, swProg));
+      aimW = smooth(0.285, 0.42, swProg) * (1 - smooth(0.44, 0.64, swProg));  // 슬롯(0.28)까지는 중립 래그 포즈를 그대로 보이고 그 뒤부터 공으로 조준
       if (aimW > 0) {
         const TX = clamp(S.swingAim.x - BATTER_BOX.x, 0.40, 1.06);
         const TY = clamp(S.swingAim.y, 0.46, 1.36);
@@ -6380,7 +6381,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const headYv = rig.neckBase.y + 0.135 + headBob;
     const headZ = rig.neckBase.z + 0.025;
     poseHeadNeck(rig, headX, headYv, headZ, headYaw, headPitch, 0);
-    const knLX = lerp(1.0, -0.55, hipSw), knLZ = lerp(0.10, 1.0, hipSw);
+    // 레그킥 중에는 무릎이 투수 쪽(+z)으로 먼저 나오게 하고(김도영 레그킥), 발이 내려오면 준비 자세의 무릎 방향(+x)으로 돌아간다
+    const knLX = lerp(lerp(1.0, 0.42, kickLift), -0.55, hipSw), knLZ = lerp(lerp(0.10, 0.90, kickLift), 1.0, hipSw);
     const knRX = lerp(1.0, 0.55, hipSw), knRZ = lerp(0.10, 1.0, hipSw);
     poseHipsAndLegs(rig, hipX, hipY - 0.02, hipZ, hipsYaw,
       footL, footR,
@@ -6391,10 +6393,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     // deep full-swing finish (swProg 1.00): hands carry past the helmet toward the back shoulder, barrel wraps behind the back
     const FIN_HC = BAT_FIN_HC;
     const FIN_BD = BAT_FIN_BD;
+    // 장전(레그킥 ~0.5에서 손이 귀/뒷어깨 높이까지 올라가고 배트는 머리 뒤로 감겨 머리 위로 기울며 멈춘다. 0.5 이후 피칭 구간에도 그대로 유지)
+    const loadT = Math.min(1, loadAmt * 2);
     const Hkeys = [
-      [0.00, [0.31 - loadAmt * 0.03, 1.33 - loadAmt * 0.02 + wag * 0.18, -0.02 - loadAmt * 0.10]], // relaxed spacing away from chest
-      [0.14, [0.28, 1.31, -0.12]],  // loose rear-shoulder load (double previous shoulder clearance)
-      [0.28, [0.31, 1.16, 0.12]],   // athletic slot cleanly outside ribs
+      [0.00, [0.31 - 0.03 * loadT, 1.33 + 0.25 * loadT + wag * 0.18, -0.02 - 0.15 * loadT]], // stance → 장전: 손이 귀 높이 뒤로 올라감 (loadAmt 0.5에서 최고)
+      [0.14, [0.26, 1.55, -0.22]],  // 장전 유지: 손은 귀/뒷어깨 높이, 배트는 머리 뒤에서 위로 기울어 있음
+      [0.28, [0.08, 1.50, -0.19]],  // 슬롯: 손이 뒷어깨~귀 높이 뒤에 머물고 배트가 뒤(-x)로 눕고 살짝 앞(+z)·위로 기울인 래그 → 0.40 컨택에서 크게 돌아 들어감
+      [0.34, [0.33, 1.08, 0.27]],   // 런치: 손이 가슴 앞으로 빠르게 내려오며 배트가 세로로 서고(오른팔이 몸에 접히지 않게 앞으로 실어냄)
       [0.40, [0.26, 0.99, 0.34]],   // square entry sweeping sweet spot across (+0.05, 0.97)!
       [0.52, [0.08, 1.10, 0.54]],   // symmetrical TWO-HAND extension toward pitcher
       [0.68, [-0.06, 1.38, 0.40]],  // sweeping cleanly across chest into rising follow-through
@@ -6402,9 +6407,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       [1.00, FIN_HC]                // full finish: both arms up above the helmet, bat overhead (Kim Do-yeong vid2)
     ];
     const Dkeys = [
-      [0.00, norm3([-0.06 + loadAmt * 0.02 + sway * 0.02, 0.85 - loadAmt * 0.21, 0.52 + loadAmt * 0.25])], // stance UP-FORWARD(+Z) → 레그킥/치기 직전엔 배트 머리만 투수 쪽 앞(+Z)으로 꾸벅 숙여지는 전방 팁(준비 loadAmt=0 그대로)
-      [0.14, norm3([-0.03, 0.58, 0.81])],   // 전방 팁 유지·조금 더 숙여짐 (배트 머리 투수 쪽 +Z, 손은 뒤에서 출발)
-      [0.28, norm3([0.30, 0.62, 0.72])],    // 손이 슬롯으로 내려오며 배트가 앞-오른쪽으로 열리는 래그 → 0.40 컨택에서 채찍처럼 돌아 들어감
+      [0.00, norm3([-0.06 - 0.24 * loadT + sway * 0.02, 0.85 - 0.28 * loadT, 0.52 + 0.28 * loadT])], // stance(위-앞 58°) → 장전: 배트 머리가 머리 뒤(-x)·위(+y)·살짝 앞(+z) 35°로 기울어짐 (측면 35°·포수 뒤 왼쪽)
+      [0.14, norm3([-0.50, 0.52, 0.69])],   // 장전 유지에서 점점 뒤(-x)로 감김
+      [0.28, norm3([-0.68, 0.44, 0.59])],   // 슬롯 래그: 배트가 뒤(-x, 왼쪽)·위로 눕고 앞쪽 성분은 살짝 → 뒤에서 앞으로 큰 휘두름 시작
       [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
       [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
