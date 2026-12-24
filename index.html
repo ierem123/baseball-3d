@@ -1914,7 +1914,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     // swing clock: reach the flush-contact keyframe (raw 0.458 → swProg 0.42) exactly when the bat meets the ball
     const contactDelay = Math.max(0, tRem - 0.012);
     S.swingToContact = contactDelay > 0.012 ? contactDelay : 0;
-    S.swingRate = S.swingToContact > 0 ? (0.458 / S.swingToContact) : 2.45;
+    // 큰 풀스윙 보장: 가깝게/늦게 누른 탭에서도 스윙이 1~2프레임에 증발하지 않게 속도를 [1.15, 2.4]/s로 제한한다.
+    // (임팩트 순간 startBattedBall이 배트를 컨택 키프레임 0.542로 스냅하고 판정은 tRem으로 따로 하므로 컨택 정확도와 무관)
+    S.swingRate = S.swingToContact > 0 ? clamp(0.458 / S.swingToContact, 1.15, 2.4) : 2.4;
     // remember where this pitch will be when the barrel reaches the contact keyframe, so the swing is aimed at that ball
     S.swingAim = {
       x: b.x + b.vx * contactDelay + 0.5 * b.ax * contactDelay * contactDelay,
@@ -4383,9 +4385,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (hitStop > 0) { hitStop -= dt; updateCamera(dt); updateLiveHUD(); return; }
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 26);
     if (S.batSwing > 0) {
-      // swing clock: pre-contact rate is tuned so the barrel reaches the flush-contact keyframe exactly on impact;
-      // after contact it eases through extension & finish at 2.45/s
-      const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 2.45;
+      // swing clock: pre-contact rate reaches the flush-contact keyframe near impact (clamped 1.15~2.4/s so the swing stays big);
+      // after contact it eases through extension & the high finish at 1.9/s (0.285s tail — visible full arc)
+      const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 1.9;
       if (S.swingToContact > 0) S.swingToContact = Math.max(0, S.swingToContact - dt);
       S.batSwing = Math.max(0, S.batSwing - dt * rate);
       if (S.batSwing === 0) S.batRecover = 1.0;
@@ -5912,8 +5914,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     return eulerQ;
   }
 
-  // pose an arm: shoulder S -> hand H, hint = elbow pole direction
-  function poseArm(rig, side, sx, sy, sz, hx, hy, hz, hintX, hintY, hintZ) {
+  // pose an arm: shoulder S -> hand H, hint = elbow pole direction; optional (ox,oy,oz) orients the hand mesh (e.g. along the bat grip)
+  function poseArm(rig, side, sx, sy, sz, hx, hy, hz, hintX, hintY, hintZ, ox, oy, oz) {
     const A = side > 0 ? rig.armR : rig.armL;
     const el = ik2(sx, sy, sz, hx, hy, hz, 0.30, 0.27, hintX, hintY, hintZ, _IK1);
     // short jersey sleeve with a trim cuff, then the dark compression undershirt down to the elbow
@@ -5928,9 +5930,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (side > 0) { placeLimb(A.band, el.x, el.y, el.z, hx, hy, hz, 0.70, 0.90, 0.0445); A.band.visible = true; }
       if (side < 0) { placeBall(A.guard, el.x, el.y, el.z + 0.006, 0.050, 0.064, 0.050); A.guard.visible = true; }
     }
-    // hand
+    // hand (Y = long axis: along the bat handle while gripping, otherwise along the forearm)
     A.hand.position.set(hx, hy, hz);
-    _V2.set(hx - el.x, hy - el.y, hz - el.z); if (_V2.lengthSq() < 1e-8) _V2.set(0, -1, 0); _V2.normalize();
+    if (ox != null) _V2.set(ox, oy, oz); else _V2.set(hx - el.x, hy - el.y, hz - el.z);
+    if (_V2.lengthSq() < 1e-8) _V2.set(0, -1, 0); _V2.normalize();
     _Q1.setFromUnitVectors(UPV, _V2);
     A.hand.quaternion.copy(_Q1);
     A.hand.scale.set(0.040, 0.052, 0.032);
@@ -6089,15 +6092,17 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 복귀의 손·배트는 '몸통(torso) 기준 좌표'로 설계한다: 피니시는 torsoYaw -1.36(가슴이 -X), 준비는 +1.48(가슴이 +X)이라
   // 루트 좌표에 손 키를 고정하면 몸통이 풀리는 동안 팔이 가슴을 가로질러 엇갈리고 배트가 전완을 관통하는 것처럼 보인다.
   // torso-local(+x=선수 오른쪽, +y=위, +z=가슴 앞)에서 보면 복귀는 단순하다:
-  //   왼손(바텀핸드)이 먼저 가슴 앞으로 빠져 내려오며 배트 머리가 왼쪽 어깨 위에서 살짝 처졌다가 왼쪽 위로 섰고,
-  //   오른팔꿈치를 몸 옆·아래에 편하게 붙인 채 가슴 앞에서 손이 어깨 높이로 내려앉으며 준비 자세로 이어진다.
-  const BAT_FIN_HC = [-0.22, 1.58, 0.13];
-  const BAT_FIN_BD = norm3([-0.48, 0.34, -0.81]);
+  //   양손이 머리 위(헬멧 위 0.15m) 높이를 유지한 채 몸통이 풀리면서 앞으로 나오고, 배트는 수평(로컬 +10°)에서
+  //   위로 차며 서서(+33°→+53°→+69°) 준비 자세(왼쪽 위 58°)로 정착한다 — 배트가 아래로 처지는 큰 회전 없이 "위로 회수".
+  //   (컴비영상 "회수할땐 배트를 위로 회수해" / 김도영 vid2 스카이하이 피니시 기준)
+  // 컴비영상(vid2) 스카이하이 피니시: 양팔을 머리 위로 뻗어 배트를 머리 위 수평(15°)으로 올린다
+  const BAT_FIN_HC = [0.07, 1.84, 0.20];
+  const BAT_FIN_BD = norm3([-0.74, 0.28, -0.61]);
   const BAT_REC_FLOOR = 1 - 0.16 * 1.30;   // 0.16초 피니시 홀드(1.0→0.792) 뒤 복귀 시작(홀드 0.16s + 복귀 0.53s = 총 0.69초)
-  // torso-local 앵커: 피니시(swProg=1)·준비(swProg=0) 자세를 몸통 좌표로 옮긴 값(복귀 전용)
+  // torso-local 앵커: 스카이하이 피니시(swProg=1)·준비(swProg=0) 자세를 몸통 좌표로 옮긴 값(복귀 전용)
   const BAT_REC_TL = {
-    hc0: [-0.1184, 0.6910, 0.2991],   // 피니시 손 중심 (가슴 앞 0.30m · 어깨 위 0.23m · 왼쪽 0.12m)
-    bd0: [-0.9141, 0.2414, 0.3258],   // 피니시 배트 방향 (왼쪽 어깨 위로 감김)
+    hc0: [-0.0124, 0.9812, 0.0518],   // 피니시 손 중심 (머리 바로 위 · 헬멧 위 0.15m)
+    bd0: [-0.7683, 0.1701, 0.6170],   // 피니시 배트 방향 (머리 위 수평, 왼쪽 뒤로)
     ehL0: [0.612, -0.5887, 0.4288],   // 피니시 팔꿈치 폴(로컬)
     ehR0: [0.8677, -0.3734, -0.1128],
     ehL1: [-0.2145, -0.8451, 0.4701], // 준비 팔꿈치 폴(로컬)
@@ -6157,35 +6162,49 @@ window.addEventListener("unhandledrejection", function(ev) {
     _BV1.set(0.31 - 0.03 * L, 1.33 - 0.02 * L + wag * 0.18, -0.02 - 0.10 * L)
       .sub(rig.torsoGroup.position).applyQuaternion(_BQR);
     const hcR_l = [_BV1.x, _BV1.y, _BV1.z];
-    _BV1.set(-0.06 - 0.04 * L + sway * 0.02, 0.85 - 0.18 * L, 0.52 - 1.18 * L)
+    _BV1.set(-0.06 + 0.02 * L + sway * 0.02, 0.85 - 0.21 * L, 0.52 + 0.25 * L)
       .normalize().applyQuaternion(_BQR);
     const bdR_l = [_BV1.x, _BV1.y, _BV1.z];
-    // 손 중심: 피니시(어깨 위 0.69 · 가슴 앞 0.30) → 살짝 앞으로 빠지며 내려앉음(0.48: 가슴 앞 0.34 · 어깨 높이) → 준비
+    // 손 중심: 스카이하이 피니시(머리 위 0.98) → 높은 채로 머리 위를 지나며 가슴 앞으로 → 준비(0.50). 아래로 처지지 않는다.
     const hc_l = kf(rec, [
       [0.00, BAT_REC_TL.hc0],
-      [0.22, [-0.100, 0.600, 0.315]],
-      [0.48, [-0.030, 0.505, 0.335]],
-      [0.72, [0.020, 0.470, 0.305]],
+      [0.20, [-0.020, 0.975, 0.120]],
+      [0.45, [-0.005, 0.860, 0.225]],
+      [0.70, [0.020, 0.675, 0.255]],
       [1.00, hcR_l]
     ]);
-    // 배트 방향: 감긴 왼쪽(+15°) → 살짝 처짐(+8°) → 왼쪽 위로 서며(+28° → +47°) → 준비(왼쪽 위 58°)
+    // 배트 방향: 머리 위 수평(로컬 고도 +10°) → 위로 차으며 서고(+33° → +53° → +69°) → 준비(왼쪽 위 58°). 단조 상승 후 정착.
     const bd_l = norm3(kf(rec, [
       [0.00, BAT_REC_TL.bd0],
-      [0.22, [-0.945, 0.140, 0.295]],
-      [0.50, [-0.870, 0.420, 0.180]],
-      [0.75, [-0.670, 0.720, 0.040]],
+      [0.25, [-0.64, 0.54, 0.50]],
+      [0.50, [-0.48, 0.82, 0.30]],
+      [0.75, [-0.38, 0.92, 0.08]],
       [1.00, bdR_l]
     ]));
     // torso-local → root-local
     _BV2.set(hc_l[0], hc_l[1], hc_l[2]).applyQuaternion(tq);
-    const hc = [rig.torsoGroup.position.x + _BV2.x, rig.torsoGroup.position.y + _BV2.y, rig.torsoGroup.position.z + _BV2.z];
+    let hc = [rig.torsoGroup.position.x + _BV2.x, rig.torsoGroup.position.y + _BV2.y, rig.torsoGroup.position.z + _BV2.z];
     _BV2.set(bd_l[0], bd_l[1], bd_l[2]).applyQuaternion(tq).normalize();
     const bd = [_BV2.x, _BV2.y, _BV2.z];
+    // 그립: 바텀핸드(왼)는 노브 끝(0.05), 톱핸드(오른)는 그 위에 겹쳐 쥔다(0.125)
+    let hl = [hc[0] - bd[0] * 0.080, hc[1] - bd[1] * 0.080, hc[2] - bd[2] * 0.080];
+    let hr = [hc[0] - bd[0] * 0.005, hc[1] - bd[1] * 0.005, hc[2] - bd[2] * 0.005];
+    // 안전 리치 클램프: 어깨에서 0.56m 안쪽으로 배트·양손을 통째로 당긴다(손-배트 오차 0.000m 유지)
+    for (let it = 0; it < 3; it++) {
+      let worst = 0, ux = 0, uy = 0, uz = 0;
+      for (let si = 0; si < 2; si++) {
+        const hnd = si === 0 ? hl : hr, sh = si === 0 ? rig.shL : rig.shR;
+        const dx = hnd[0] - sh.x, dy = hnd[1] - sh.y, dz = hnd[2] - sh.z, dd = Math.hypot(dx, dy, dz) || 1e-6;
+        if (dd - 0.56 > worst) { worst = dd - 0.56; ux = dx / dd; uy = dy / dd; uz = dz / dd; }
+      }
+      if (worst <= 0) break;
+      hc = [hc[0] - ux * worst, hc[1] - uy * worst, hc[2] - uz * worst];
+      hl = [hl[0] - ux * worst, hl[1] - uy * worst, hl[2] - uz * worst];
+      hr = [hr[0] - ux * worst, hr[1] - uy * worst, hr[2] - uz * worst];
+    }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     placeBat(rig, knob[0], knob[1], knob[2], bd[0], bd[1], bd[2]);
     rig.batKnob = knob; rig.batDir = bd; rig.batReleased = false;
-    const hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
-    const hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
     // 팔꿈치 폴도 몸통 기준으로 보간한다(몸이 풀리는 동안 팔꿈치가 몸 옆·아래에 편하게 붙어 있도록).
     const hL_l = lerpArr(BAT_REC_TL.ehL0, BAT_REC_TL.ehL1, e);
     const hR_l = lerpArr(BAT_REC_TL.ehR0, BAT_REC_TL.ehR1, e);
@@ -6193,8 +6212,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const eHintL = [_BV2.x, _BV2.y, _BV2.z];
     _BV2.set(hR_l[0], hR_l[1], hR_l[2]).applyQuaternion(tq);
     const eHintR = [_BV2.x, _BV2.y, _BV2.z];
-    poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2]);
-    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2]);
+    poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2], bd[0], bd[1], bd[2]);
+    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2], bd[0], bd[1], bd[2]);
     rig.handLocalL = hl; rig.handLocalR = hr;
   }
 
@@ -6215,10 +6234,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (isFlip) raw = 1;
     else if (S.batSwing > 0) raw = 1 - S.batSwing;
     else if (holdFinish) raw = 1;
-    // continuous smooth S-curve easing (no discontinuity at 0.5): slight load → explosive whip → smooth finish
-    const swProg = raw <= 0 ? 0 : (raw < 0.5
-      ? 2.0 * raw * raw
-      : 1 - Math.pow(-2 * raw + 2, 2) / 2);
+    // continuous easing through the contact keyframe (raw 0.458 → swProg 0.42):
+    // pre-contact follows a near-linear power curve (u^1.35) so the body/bat visibly turn through the whole swing instead of
+    // barely moving then flashing past; after contact it eases out through extension & the high finish.
+    const swProg = raw <= 0 ? 0 : (raw < 0.458 ? 0.42 * Math.pow(raw / 0.458, 1.35) : 0.42 + 0.58 * (1 - Math.pow(1 - (raw - 0.458) / 0.542, 2)));
     // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
     const AIM_SWEET0 = [0.727, 0.983, 0.258]; // neutral-swing sweet spot at swProg 0.42 (rig-root local)
     let aimW = 0, aimDx = 0, aimDy = 0, aimDz = 0, aimTX = 0, aimTZ = 0;
@@ -6379,8 +6398,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, [0.26, 0.99, 0.34]],   // square entry sweeping sweet spot across (+0.05, 0.97)!
       [0.52, [0.08, 1.10, 0.54]],   // symmetrical TWO-HAND extension toward pitcher
       [0.68, [-0.06, 1.38, 0.40]],  // sweeping cleanly across chest into rising follow-through
-      [0.82, [-0.14, 1.54, 0.22]],  // rising into the wrap past the lead shoulder
-      [1.00, FIN_HC]                // full finish: hands carried past the helmet toward the back shoulder
+      [0.82, [-0.02, 1.66, 0.42]],   // rising into the wrap past the lead shoulder (sky-high)
+      [1.00, FIN_HC]                // full finish: both arms up above the helmet, bat overhead (Kim Do-yeong vid2)
     ];
     const Dkeys = [
       [0.00, norm3([-0.06 + loadAmt * 0.02 + sway * 0.02, 0.85 - loadAmt * 0.21, 0.52 + loadAmt * 0.25])], // stance UP-FORWARD(+Z) → 레그킥/치기 직전엔 배트 머리만 투수 쪽 앞(+Z)으로 꾸벅 숙여지는 전방 팁(준비 loadAmt=0 그대로)
@@ -6389,8 +6408,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       [0.40, norm3([0.96, -0.04, -0.26])],  // sweet spot crossing dead center (x=-0.03, y=0.96)!
       [0.52, norm3([0.62, 0.12, 0.77])],    // level extension out toward pitcher/left-center
       [0.68, norm3([-0.18, 0.48, 0.84])],   // sweeping follow-through whip
-      [0.82, norm3([-0.66, 0.50, -0.56])],  // barrel whipping around behind the shoulder
-      [1.00, FIN_BD]                        // power-hitter finish: bat wrapped behind the back/shoulder
+      [0.82, norm3([-0.60, 0.56, -0.57])],  // barrel whipping up and around over the shoulder
+      [1.00, FIN_BD]                        // sky-high finish: bat held across overhead
     ];
     let hc = kf(swProg, Hkeys);
     let bd = norm3(kf(swProg, Dkeys));
@@ -6409,7 +6428,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const gl = Math.sqrt(a2) || 1e-6, gx_ = dGx / gl, gy_ = dGy / gl, gz_ = dGz / gl;
         let uM = 1;
         for (let si = 0; si < 2; si++) {
-          const sh = si === 0 ? rig.shL : rig.shR, k = si === 0 ? -0.015 : 0.09;
+          const sh = si === 0 ? rig.shL : rig.shR, k = si === 0 ? -0.080 : -0.005;
           const bx0 = hc[0] + gx_ * k - sh.x, by0 = hc[1] + gy_ * k - sh.y, bz0 = hc[2] + gz_ * k - sh.z;
           const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - 0.545 * 0.545;
           if (c2 > 0) { uM = 0; continue; }
@@ -6454,7 +6473,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       //    too tight, seat the grip on the neutral contact hand slot projected onto the 0.49 m sweet-spot sphere around T,
       //    so the barrel still meets the ball exactly while the arm keeps a natural V.
       //    높은 공에서는 문턱을 낮추고(레벨 배치가 이미 ddR을 확보) 앵커 방향도 레벨 고도로 유지해 배트가 다시 위로 꺾이지 않게 한다. ──
-      const hrGx = goal[0] + bdT0[0] * 0.09 - rig.shR.x, hrGy = goal[1] + bdT0[1] * 0.09 - rig.shR.y, hrGz = goal[2] + bdT0[2] * 0.09 - rig.shR.z;
+      const hrGx = goal[0] + bdT0[0] * -0.005 - rig.shR.x, hrGy = goal[1] + bdT0[1] * -0.005 - rig.shR.y, hrGz = goal[2] + bdT0[2] * -0.005 - rig.shR.z;
       const ddR0 = Math.hypot(hrGx, hrGy, hrGz);
       const fLo = lerp(0.31, 0.13, highK), fHi = lerp(0.45, 0.24, highK);
       const foldK = 1 - smooth(fLo, fHi, ddR0);
@@ -6476,9 +6495,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dG = [goal[0] - hc[0], goal[1] - hc[1], goal[2] - hc[2]];
       const gLen = Math.hypot(dG[0], dG[1], dG[2]) || 1e-6;
       const gDir = [dG[0] / gLen, dG[1] / gLen, dG[2] / gLen];
-      // both hands ride the grip (left 0.015 behind the grip centre, right 0.09 ahead along the barrel); keep each inside 0.57m arm reach
-      const oL = [-gDir[0] * 0.015, -gDir[1] * 0.015, -gDir[2] * 0.015];
-      const oR = [gDir[0] * 0.09, gDir[1] * 0.09, gDir[2] * 0.09];
+      // both hands ride the grip (left 0.08 behind the grip centre at the knob, right 0.005 behind it — stacked grip); keep each inside 0.57m arm reach
+      const oL = [-gDir[0] * 0.080, -gDir[1] * 0.080, -gDir[2] * 0.080];
+      const oR = [-gDir[0] * 0.005, -gDir[1] * 0.005, -gDir[2] * 0.005];
       const a2 = dG[0] * dG[0] + dG[1] * dG[1] + dG[2] * dG[2];
       const REACH2 = 0.545 * 0.545;
       let uMax = 1;
@@ -6504,16 +6523,29 @@ window.addEventListener("unhandledrejection", function(ev) {
       hc = [lerp(FIN_HC[0], 0.34, up), lerp(FIN_HC[1], 1.94, up), lerp(FIN_HC[2], 0.32, up)];
       bd = norm3([lerp(FIN_BD[0], 0.14, up), lerp(FIN_BD[1], 0.96, up), lerp(FIN_BD[2], 0.24, up)]);
     }
+    // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left at the knob (0.05), top (power) hand = right stacked right above it (0.125).
+    // (예전 0.115/0.22는 핸들·노브가 바텀핸드 밑으로 8cm 넘게 튀어나와 배트가 손/전완을 뚫는 것처럼 보였다 — 김도영 영상 그립처럼 두 손을 노브 끝에 붙인다)
+    let hl = [hc[0] - bd[0] * 0.080, hc[1] - bd[1] * 0.080, hc[2] - bd[2] * 0.080];
+    let hr = [hc[0] - bd[0] * 0.005, hc[1] - bd[1] * 0.005, hc[2] - bd[2] * 0.005];
+    // 안전 리치 클램프: 어떤 코스·타이밍에서도 양손이 어깨에서 0.56m 안쪽 (배트·양손을 통째로 당겨 손-배트 오차 0.000m 유지)
+    for (let it = 0; it < 3; it++) {
+      let worst = 0, ux = 0, uy = 0, uz = 0;
+      for (let si = 0; si < 2; si++) {
+        const hnd = si === 0 ? hl : hr, sh = si === 0 ? rig.shL : rig.shR;
+        const dx = hnd[0] - sh.x, dy = hnd[1] - sh.y, dz = hnd[2] - sh.z, dd = Math.hypot(dx, dy, dz) || 1e-6;
+        if (dd - 0.56 > worst) { worst = dd - 0.56; ux = dx / dd; uy = dy / dd; uz = dz / dd; }
+      }
+      if (worst <= 0) break;
+      hc = [hc[0] - ux * worst, hc[1] - uy * worst, hc[2] - uz * worst];
+      hl = [hl[0] - ux * worst, hl[1] - uy * worst, hl[2] - uz * worst];
+      hr = [hr[0] - ux * worst, hr[1] - uy * worst, hr[2] - uz * worst];
+    }
     const knob = [hc[0] - bd[0] * 0.13, hc[1] - bd[1] * 0.13, hc[2] - bd[2] * 0.13];
     const batReleased = isFlip && ft >= FLIP_RELEASE;
     if (!batReleased) {
       placeBat(rig, knob[0], knob[1], knob[2], bd[0], bd[1], bd[2]);
     } else hideBat(rig);
     rig.batKnob = knob; rig.batDir = bd; rig.batReleased = batReleased;
-
-    // hands on the grip for a RIGHT-handed batter: bottom (lead) hand = left, top (power) hand = right
-    let hl = [knob[0] + bd[0] * 0.115, knob[1] + bd[1] * 0.115, knob[2] + bd[2] * 0.115];
-    let hr = [knob[0] + bd[0] * 0.22, knob[1] + bd[1] * 0.22, knob[2] + bd[2] * 0.22];
     // dynamic elbow hints: keep BOTH elbows naturally BELOW hand height in an athletic V (never bent upward above shoulders!)
     const EH_L = [
       [0.00, [0.38, -0.88, 0.25]],
@@ -6555,8 +6587,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const ep = elbowPoleLow(rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], _EH_TMP);
       eHintR = [lerp(eHintR[0], ep[0], aimW), lerp(eHintR[1], ep[1], aimW), lerp(eHintR[2], ep[2], aimW)];
     }
-    poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2]);
-    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2]);
+    poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2], bd[0], bd[1], bd[2]);
+    poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2], bd[0], bd[1], bd[2]);
     rig.handLocalL = hl; rig.handLocalR = hr;
   }
 
