@@ -1914,9 +1914,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     // swing clock: reach the flush-contact keyframe (raw 0.458 → swProg 0.42) exactly when the bat meets the ball
     const contactDelay = Math.max(0, tRem - 0.012);
     S.swingToContact = contactDelay > 0.012 ? contactDelay : 0;
-    // 큰 풀스윙 보장: 가깝게/늦게 누른 탭에서도 스윙이 1~2프레임에 증발하지 않게 속도를 [1.15, 2.4]/s로 제한한다.
+    // 경쾌한 스윙 템포: 컨택 전 속도를 [1.9, 3.6]/s로 제한해 컨택까지 0.13~0.24초(실제 야구 스윙 템포)로 빠르게 휘두른다.
     // (임팩트 순간 startBattedBall이 배트를 컨택 키프레임 0.542로 스냅하고 판정은 tRem으로 따로 하므로 컨택 정확도와 무관)
-    S.swingRate = S.swingToContact > 0 ? clamp(0.458 / S.swingToContact, 1.15, 2.4) : 2.4;
+    S.swingRate = S.swingToContact > 0 ? clamp(0.458 / S.swingToContact, 1.9, 3.6) : 3.6;
     // remember where this pitch will be when the barrel reaches the contact keyframe, so the swing is aimed at that ball
     S.swingAim = {
       x: b.x + b.vx * contactDelay + 0.5 * b.ax * contactDelay * contactDelay,
@@ -4385,15 +4385,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (hitStop > 0) { hitStop -= dt; updateCamera(dt); updateLiveHUD(); return; }
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 26);
     if (S.batSwing > 0) {
-      // swing clock: pre-contact rate reaches the flush-contact keyframe near impact (clamped 1.15~2.4/s so the swing stays big);
-      // after contact it eases through extension & the high finish at 1.9/s (0.285s tail — visible full arc)
-      const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 1.9;
+      // swing clock: pre-contact rate reaches the flush-contact keyframe near impact (clamped 1.9~3.6/s — brisk real-ball swing tempo);
+      // after contact it eases through extension & the high finish at 2.75/s (0.197s tail — total swing 0.33~0.44s)
+      const rate = (S.swingRate > 0 && S.swingToContact > 0) ? S.swingRate : 2.75;
       if (S.swingToContact > 0) S.swingToContact = Math.max(0, S.swingToContact - dt);
       S.batSwing = Math.max(0, S.batSwing - dt * rate);
       if (S.batSwing === 0) S.batRecover = 1.0;
     } else if (S.batRecover > 0) {
-      // brief finish hold, then smooth return to ready stance (no snap back)
-      S.batRecover = Math.max(0, S.batRecover - dt * 1.30);
+      // brief finish hold, then smooth return to ready stance (no snap back) — brisk 0.51s recovery
+      S.batRecover = Math.max(0, S.batRecover - dt * 1.95);
     }
 
     if (S.phase === "pre") {
@@ -6428,7 +6428,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     ];
     const Dkeys = [
       [0.00, norm3([-0.06 - 0.24 * loadT + sway * 0.02, 0.85 - 0.28 * loadT, 0.52 + 0.28 * loadT])], // stance(위-앞 58°) → 장전: 배트 머리가 머리 뒤(-x)·위(+y)·살짝 앞(+z) 35°로 기울어짐
-      [0.14, norm3([-0.50, 0.52, 0.69])],   // 장전 유지에서 점점 뒤(-x)로 감김
+      [0.14, norm3([-0.195, 0.342, 0.919])], // 발 내려오는 타이밍(sw014) 전방 팁: 장전 방향에서 투수 쪽(+Z)으로 16° 인사하듯 꾸벅(방위각 102°, 고도 20°)
+      [0.18, norm3([-0.346, 0.616, 0.708])], // 팁에서 슬롯으로 감길 때 배트가 헬멧을 타고 넘어가게(방위각 116°, 고도 38° — 헬멧 클리어 ≥0.127m)
       [0.28, norm3([-0.68, 0.44, 0.59])],   // 슬롯 래그(fix4 유지): 방위각 139°, 고도 26°
       [0.31, norm3([-0.863, 0.500, -0.075])], // fix5: 배트 방위각 139°→185° (한 방향으로만 회전: 뒤→왼쪽→앞)
       [0.34, norm3([-0.549, 0.454, -0.702])], // fix5: 232° — 배트가 몸 뒤-왼쪽에 늦게 따라오며(lag) 내려온다
