@@ -6428,8 +6428,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       P = batterPoseAt(sw, loadAmt);
       // 회수 중간(rec 0.5)에만 손을 더 넓게·낮게, 배트를 더 아래로: sin(π·rec) 종모양 오프셋(시작·끝 0 → 경계 연속)
       const bell = Math.sin(Math.PI * rec);
-      P.hc = [P.hc[0], P.hc[1] - 0.06 * bell, P.hc[2] + 0.09 * bell];
-      P.bd = norm3([P.bd[0], P.bd[1] - 0.45 * bell, P.bd[2]]);
+      P.hc = [P.hc[0], P.hc[1] - 0.14 * bell, P.hc[2] + 0.16 * bell];
+      P.bd = norm3([P.bd[0], P.bd[1] - 0.80 * bell, P.bd[2]]);
     } else {
       P = batterPoseAt(swProg, loadAmt);
     }
