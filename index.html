@@ -6092,7 +6092,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   // sw 0→0.42(준비→컨택), 0.42→1.00(컨택→팔로스루)로 곧장 보간한다(수평 기본 스윙 1번).
   // 회수(rec 0→1)는 팔로스루→준비 자세를 같은 자세 값으로 smoothstep 보간하는 것뿐이다(별도 궤적 없음).
   const BAT_REC_FLOOR = 1 - 0.16 * 1.30;   // 0.16초 피니시 홀드(1.0→0.792) 뒤 복귀 시작(홀드 0.16s + 복귀 0.35s)
-  const TL_READY_HC = [0.0138, 0.532, 0.2489], TL_READY_BD = norm3([-0.3826, 0.9176, -0.1077]);
+  // 준비 자세: 평소 우타자 자세 그대로 두되 손을 어깨선 아래(1.19m)·배트를 45°로 조금 더 눕혀, 스윙 내내 수평선(y≈1.0~1.2)에 가깝게 통과한다
+  const TL_READY_HC = [-0.007, 0.4008, 0.2645], TL_READY_BD = norm3([-0.5871, 0.8039, -0.095]);
   const TL_READY_HL = norm3([-0.72, 0.22, 0.66]), TL_READY_HR = norm3([0.66, -0.53, 0.54]);
   const BAT_READY = {
     torsoYaw: 1.48, hipsYaw: 1.48, lean: 0.114, roll: 0.159, hipX: 0.01, hipY: 0.828, hipZ: -0.08,
@@ -6109,12 +6110,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     hc: [0.1573, 0.2644, 0.2683], bd: norm3([0.9988, 0.0117, 0.0477]),
     hl: norm3([-0.60, 0.10, 0.78]), hr: norm3([0.86, -0.45, -0.20])
   };
-  // 팔로스루(sw 1.00): 가슴 앞을 지나 왼쪽 어깨 앞~옆에서 깔끔하게 멈춘다(머리 위 만세·등 뒤 랩 없음)
+  // 팔로스루(sw 1.00): 가슴~허리 위 높이에서 배트를 수평에 가깝게(고도 10°) 왼쪽으로 가로질러 깔끔하게 멈춘다
+  // (손 world (-0.04, 1.08, 0.40) · 배트 방향 elev 10° az 160° → 배트 끝 (-0.72, 1.21, 0.65): 들어올리지 않는 평평한 피니시)
   const BAT_FINISH = {
     torsoYaw: -0.35, hipsYaw: -0.32, lean: 0.05, roll: -0.05, hipX: 0.03, hipY: 0.83, hipZ: 0.11,
     footL: [0.02, 0.085, 0.38], footR: [0.02, 0.085, -0.32], footYawL: 1.52, footYawR: -0.32, footPitchR: 0.45,
     knLX: -0.55, knLZ: 1.0, knRX: 0.55, knRZ: 1.0, headYaw: -0.06, headPitch: -0.08,
-    hc: [-0.10, 0.46, 0.28], bd: norm3([-0.50, 0.62, 0.60]),
+    hc: [0.0204, 0.2659, 0.2836], bd: norm3([-0.7631, 0.1672, 0.6243]),
     hl: norm3([-0.65, -0.30, 0.70]), hr: norm3([0.35, -0.45, 0.82])
   };
   function batMix(A, B, u) {
@@ -6136,15 +6138,29 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 팔로스루 자세의 루트 좌표 — 홈런 배트플립 시작이 이 피니시에서 끊김 없이 이어지도록
   const _BAT_FIN_Q = T3 ? new T3.Quaternion().setFromEuler(new T3.Euler(BAT_FINISH.lean, BAT_FINISH.torsoYaw, BAT_FINISH.roll, "YXZ")) : null;
   const BAT_FIN_HC = (() => {
-    if (!T3) return [0, 1.28, 0.37];
+    if (!T3) return [-0.04, 1.08, 0.40];
     const v = new T3.Vector3(BAT_FINISH.hc[0], BAT_FINISH.hc[1], BAT_FINISH.hc[2]).applyQuaternion(_BAT_FIN_Q);
     return [BAT_FINISH.hipX + v.x, BAT_FINISH.hipY + v.y, BAT_FINISH.hipZ + v.z];
   })();
   const BAT_FIN_BD = (() => {
-    if (!T3) return norm3([-0.658, 0.615, 0.434]);
+    if (!T3) return norm3([-0.9254, 0.1736, 0.3368]);
     const v = new T3.Vector3(BAT_FINISH.bd[0], BAT_FINISH.bd[1], BAT_FINISH.bd[2]).applyQuaternion(_BAT_FIN_Q).normalize();
     return [v.x, v.y, v.z];
   })();
+  // 루트 좌표(배터 원점) 기준 준비·컨택 자세의 손 중심과 배트 방향 — 수평 스윙 평면 보정용
+  const _batRootPose = (p, fbHc, fbBd) => {
+    if (!T3) return { hc: fbHc, bd: fbBd };
+    const q = new T3.Quaternion().setFromEuler(new T3.Euler(p.lean, p.torsoYaw, p.roll, "YXZ"));
+    const v = new T3.Vector3(p.hc[0], p.hc[1], p.hc[2]).applyQuaternion(q);
+    const d = new T3.Vector3(p.bd[0], p.bd[1], p.bd[2]).applyQuaternion(q).normalize();
+    return { hc: [p.hipX + v.x, p.hipY + v.y, p.hipZ + v.z], bd: [d.x, d.y, d.z] };
+  };
+  const BAT_RD_ROOT = _batRootPose(BAT_READY, [0.310, 1.19, 0.018], [-0.0787, 0.7071, 0.7027]);
+  const BAT_CT_ROOT = _batRootPose(BAT_CONTACT, [0.244, 0.983, 0.341], [0.988, 0.010, -0.161]);
+  const BAT_RD_EL = Math.asin(clamp(BAT_RD_ROOT.bd[1], -1, 1));
+  const BAT_RD_AZ = Math.atan2(BAT_RD_ROOT.bd[2], BAT_RD_ROOT.bd[0]);
+  const BAT_CT_EL = Math.asin(clamp(BAT_CT_ROOT.bd[1], -1, 1));
+  const BAT_CT_AZ = Math.atan2(BAT_CT_ROOT.bd[2], BAT_CT_ROOT.bd[0]);
   const _BV1 = T3 ? new T3.Vector3() : null;
   const _WQ = T3 ? new T3.Quaternion() : null;
   const _WE = T3 ? new T3.Euler() : null;
@@ -6177,7 +6193,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     let torsoYaw = P.torsoYaw, hipsYaw = P.hipsYaw, lean = P.lean, roll = P.roll;
     let hipX = P.hipX, hipY = P.hipY, hipZ = P.hipZ;
-    const footL = P.footL, footR = P.footR, footYawL = P.footYawL, footYawR = P.footYawR, footPitchR = P.footPitchR;
+    let footL = P.footL, footR = P.footR, footYawL = P.footYawL, footYawR = P.footYawR, footPitchR = P.footPitchR;
     const knLX = P.knLX, knLZ = P.knLZ, knRX = P.knRX, knRZ = P.knRZ;
 
     // ── pitch-aimed bat path: carry the barrel through where THIS pitch actually is at the contact keyframe (swProg ≈ 0.42) ──
@@ -6249,6 +6265,22 @@ window.addEventListener("unhandledrejection", function(ev) {
     let hc = [hipX + _BV1.x, hipY + _BV1.y, hipZ + _BV1.z];
     _BV1.set(P.bd[0], P.bd[1], P.bd[2]).applyQuaternion(_WQ);
     let bd = norm3([_BV1.x, _BV1.y, _BV1.z]);
+
+    // ── 수평 스윙 평면: 준비→컨택은 배트 방향(고도·방위)을 루트 좌표에서 바로 보간해 고도가 단조롭게 45°→0°로 눕고,
+    //    손은 높이(y)를 앞당겨 내려 수평선을 타고, 앞(z)은 앞당겨 내민다(배트가 몸통을 스치지 않게).
+    //    컨택→피니시는 손을 루트 좌표 직선으로 옮기며 몸 앞을 가로지를 때 손만 살짝 앞으로(0.05m) — 배트 각도는 batMix(컨택→피니시) 그대로. ──
+    if (!isFlip && !recovering) {
+      if (swProg <= 0.42) {
+        const u = clamp(swProg / 0.42, 0, 1), uy = 1 - Math.pow(1 - u, 2.2), uz = 1 - Math.pow(1 - u, 1.6);
+        hc = [lerp(BAT_RD_ROOT.hc[0], BAT_CT_ROOT.hc[0], u), lerp(BAT_RD_ROOT.hc[1], BAT_CT_ROOT.hc[1], uy), lerp(BAT_RD_ROOT.hc[2], BAT_CT_ROOT.hc[2], uz)];
+        const el = BAT_RD_EL * Math.pow(1 - u, 3.2) + BAT_CT_EL * u;
+        const az = BAT_RD_AZ + (BAT_CT_AZ - BAT_RD_AZ) * u;
+        bd = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      } else {
+        const u = clamp((swProg - 0.42) / 0.58, 0, 1);
+        hc = [lerp(BAT_CT_ROOT.hc[0], BAT_FIN_HC[0], u), lerp(BAT_CT_ROOT.hc[1], BAT_FIN_HC[1], u), lerp(BAT_CT_ROOT.hc[2], BAT_FIN_HC[2], u) + 0.05 * Math.sin(Math.PI * u)];
+      }
+    }
 
     if (aimW > 0) {
       // ── fix5 warp: 조준 자세는 '접촉 키프레임(swProg 0.42)'에서만 계산하고, 중립 경로를 그 차이만큼 aimW로 민다.
