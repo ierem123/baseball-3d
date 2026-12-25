@@ -4396,7 +4396,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (S.batSwing === 0) S.batRecover = 1.0;
     } else if (S.batRecover > 0) {
       // brief finish hold, then smooth return to ready stance (no snap back) — brisk 0.51s recovery
-      S.batRecover = Math.max(0, S.batRecover - dt * 0.525);
+      S.batRecover = Math.max(0, S.batRecover - dt * 1.05);
     }
 
     if (S.phase === "pre") {
