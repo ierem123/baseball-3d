@@ -6422,14 +6422,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (recovering) {
       const rr = clamp(S.batRecover, 0, 1);
       const rec = clamp((BAT_REC_FLOOR - rr) / (BAT_REC_FLOOR - 0.10), 0, 1);   // 0 = 피니시, 1 = 준비 자세
-      // 회수 시간 곡선: 피니시에서 힘이 빠지며 느리게 출발 → 가슴 앞을 부드럽게 지나 준비 자세에 0속도로 안착 (smootherstep × rec^1.15)
-      const eR = recEase(rec);
-      P = mixBatterPose(BAT_FIN_POSE, BAT_RDY_POSE, eR);
-      // 손·배트·엘보 폴은 회수 전용 키(REC_*_K)로: 양손은 그립(0.110m)에 그대로 붙은 채(REC_HC_K·REC_BD_K가 같은 축) 배트가 손과 함께 아래로 떨어졌다가 대기 자세로 올라간다
-      P.hc = kfS(eR, REC_HC_K);
-      P.bd = norm3(kfS(eR, REC_BD_K));
-      P.hl = norm3(kfS(eR, REC_HL_K));
-      P.hr = norm3(kfS(eR, REC_HR_K));
+      // 회수 = 방금 친 스윙을 그대로 역재생: 피니시(sw 1.00) → 컨택(0.42) → 장전·대기(0.00)
+      //   몸통·골반·하체·hip·손·배트·엘보 폴 모두 스윙 키를 그대로 되감아 스윙과 한 몸으로 이어진다
+      const sw = 1 - recEase(rec);
+      P = batterPoseAt(sw, loadAmt);
     } else {
       P = batterPoseAt(swProg, loadAmt);
     }
