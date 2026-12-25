@@ -6142,8 +6142,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 회수 시간 곡선: smootherstep(u^1.15) — 느린 출발(피니시 여운) → 빠른 중반 → 0속도 안착
   function recEase(u) { const w = Math.pow(clamp(u, 0, 1), 1.15); return w * w * w * (w * (w * 6 - 15) + 10); }
   const BAT_REC_FLOOR = 1 - 0.16 * 1.30;   // 0.16초 피니시 홀드(1.0→0.792) 뒤 복귀 시작(홀드 0.16s + 복귀 0.35s)
-  // 준비(대기) 자세 = 장전 전 스탠스: 손 어깨~턱 높이·배트 45° 위 (스윙이 시작되지 않았을 때 loadAmt로 장전 자세와 블렌드)
-  const TL_READY_HC = [0.1224, 0.5544, 0.2512], TL_READY_BD = norm3([0.4989, 0.5592, -0.6621]);
+  // 준비(대기) 자세 = 장전 전 스탠스: 손 어깨~턱 높이, 배트는 뒤에서 이미 내려가 있음(루트 +30°) — 스윙 시작(장전 끝)엔 +17.5° (loadAmt로 블렌드)
+  const TL_READY_HC = [0.1224, 0.5544, 0.2512], TL_READY_BD = norm3([0.5810, 0.2605, -0.7711]);
   const TL_READY_HL = norm3([-0.4513, -0.5336, 0.7153]), TL_READY_HR = norm3([0.3120, -0.7389, 0.5972]);
   // 컴프야 V26 스탠스: READY(load 0) − LOADED(load 1) 보정값 — 프리로드에서 살짝 앉아 코일하고 손이 뒤·위로 뚜렷하게(약 15.8cm) 당겨지며, 대기 땐 왼발(앞발)이 살짝 들려 있다가 장전하며 내려 디딘다
   const STANCE = { torso: -0.1030, hips: -0.0770, lean: 0.0340, roll: 0.0300, hipY: 0.0180, hipZ: 0.0280, knLX: -0.0750, knLZ: -0.0500, headPitch: -0.0350, footLY: 0.0700 };
@@ -6189,13 +6189,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     [1.000, [-0.1050, 0.6500, 0.1300]]
   ];
   const SWING_BD_K = [
-    [0.000, [0.5856, 0.6157, -0.5273]],
-    [0.140, [0.6080, 0.6361, -0.4751]],
-    [0.220, [0.6257, 0.6561, -0.4220]],
-    [0.280, [0.6334, 0.6820, -0.3657]],
-    [0.305, [0.6465, 0.6947, -0.3153]],
-    [0.320, [0.7687, 0.5592, -0.3106]],
-    [0.330, [0.9240, 0.2756, -0.2650]],
+    [0.000, [0.7403, 0.0872, -0.6666]],
+    [0.140, [0.7880, 0.0087, -0.6156]],
+    [0.220, [0.8286, -0.0314, -0.5589]],
+    [0.280, [0.8646, -0.0576, -0.4992]],
+    [0.305, [0.8971, -0.0610, -0.4376]],
+    [0.320, [0.9229, -0.0958, -0.3729]],
+    [0.330, [0.9452, -0.1822, -0.2710]],
     [0.360, [0.9118, -0.3420, -0.2273]],
     [0.390, [0.9727, -0.1736, -0.1541]],
     [0.420, [0.9885, 0.1332, 0.0715]],
@@ -6402,20 +6402,19 @@ window.addEventListener("unhandledrejection", function(ev) {
         aimDx = TX - AIM_SWEET0[0]; aimDy = TY - AIM_SWEET0[1]; aimDz = TZ - AIM_SWEET0[2];
       }
     }
-    // high pitch (upper zone) contact placement: how strongly this contact is high (aimDy) and deep at the plate (aimTZ)
-    const highK = aimDy > 0.03 ? smooth(0.03, 0.16, aimDy) * aimW : 0;
-    const hiDeep = 1 - smooth(0.26, 0.42, aimTZ);
-    const hiK = highK * hiDeep;
-    // body answers the pitch height as the swing nears contact: crouch & bend into low pitches, stand taller for high ones
+    // high pitch (upper zone) contact placement: how strongly this contact is high (aimDy); bodyK = the height/reach answer ramps in a touch sooner
+    const highK = aimDy > 0.03 ? smooth(0.03, 0.12, aimDy) * aimW : 0;
+    const bodyK = aimDy > 0.03 ? smooth(0.03, 0.07, aimDy) * aimW : 0;
+    // body answers the pitch height as the swing nears contact: crouch & bend into low pitches, stand taller for high ones,
+    // and for high OUTSIDE pitches shift the hips / close the torso a little so the level bat can still reach the ball
     if (aimW > 0) {
       const lowK = smooth(0, 0.42, -aimDy) * aimW;
-      hipY += -0.10 * lowK + 0.075 * highK;
-      lean += 0.10 * lowK - 0.085 * highK;
-      if (hiK > 0) {
-        torsoYaw += 0.50 * hiK;
-        hipX += lerp(-0.05, 0.05, smooth(0.72, 0.94, aimTX)) * hiK;
-        hipZ += -0.06 * (1 - smooth(0.56, 0.72, aimTX)) * hiK;
-      }
+      const outK = smooth(0.66, 0.94, aimTX), farK = smooth(0.92, 1.06, aimTX);
+      hipY += -0.10 * lowK + 0.075 * bodyK;
+      lean += 0.10 * lowK + (-0.085 + 0.16 * outK + 0.06 * farK) * bodyK;
+      torsoYaw += (0.40 * outK + 0.15 * farK) * bodyK;
+      hipX += (0.17 * outK + 0.06 * farK) * bodyK;
+      hipZ += (0.09 * outK + 0.04 * farK) * bodyK;
     }
     // ── HOME RUN bat flip: finish → one-handed upward flick → watch it fly → slow swagger to 1B ──
     let flipStepPhase = 0, flipWBlend = 0, flipSw = 0;
@@ -6473,48 +6472,39 @@ window.addEventListener("unhandledrejection", function(ev) {
       // bat tilts to take more of the pitch height (hands stay around chest/shoulder level); hands carry the rest
       let bdT0 = norm3([bdC0[0], bdC0[1] + aimDy * 0.95, bdC0[2] + aimDz * 0.45]);
       let goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
-      // 양손이 어깨에서 0.545m 리치 안에 드는지(그립 후보 g에 대해) — 1이면 여유 있음, <1이면 u만큼 당겨야 한다
-      const reachU = (gx, gy, gz) => {
-        const dGx = gx - hcC0[0], dGy = gy - hcC0[1], dGz = gz - hcC0[2];
-        const a2 = dGx * dGx + dGy * dGy + dGz * dGz;
-        if (a2 < 1e-8) return 1;
-        const gl = Math.sqrt(a2) || 1e-6, gx_ = dGx / gl, gy_ = dGy / gl, gz_ = dGz / gl;
-        let uM = 1;
-        for (let si = 0; si < 2; si++) {
-          const sh = si === 0 ? rig.shL : rig.shR, k = si === 0 ? -0.110 : -0.005;
-          const bx0 = hcC0[0] + gx_ * k - sh.x, by0 = hcC0[1] + gy_ * k - sh.y, bz0 = hcC0[2] + gz_ * k - sh.z;
-          const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - 0.545 * 0.545;
-          if (c2 > 0) { uM = 0; continue; }
-          const b2 = 2 * (bx0 * dGx + by0 * dGy + bz0 * dGz);
-          const r2 = b2 * b2 - 4 * a2 * c2;
-          if (r2 <= 0) { uM = 0; continue; }
-          const uRoot = (-b2 + Math.sqrt(r2)) / (2 * a2);
-          if (uRoot < uM) uM = Math.max(0, uRoot);
-        }
-        return uM;
-      };
-      // ── high pitches: LEVEL swing ── 위쪽 공(aimDy>0)에서는 배트를 위로 치켜들지 않고 지면과 나란히(고도 ≈ +10°) 맞힌다. ──
+      // ── high pitches: LEVEL swing ── 위쪽 공(aimDy>0)에서는 배트를 위로 세우지 않고 가로(고도 ≤ +10°)로 맞힌다.
+      //    손은 공 높이까지 들어 올려지고, 양손이 어깨 리치(0.545m) 안에 들도록 배트 방위각을 고르고 수평 고도를 지킨다. ──
       const eCap = 10 * Math.PI / 180;
       if (highK > 0) {
         const eCur = Math.asin(clamp(bdT0[1], -1, 1));
-        const eNew = lerp(eCur, Math.min(eCur, eCap), highK);
-        const baseAz = Math.atan2(bdT0[2], bdT0[0]);
-        const origDeepAz = clamp((AIM_SWEET0[2] - T[2]) * 120, 0, 35) * Math.PI / 180;
-        // desired level-plane azimuth (deg): center-deep −50°, inside +70°/m toward −62°, outside toward −33°, plus 110°/m as the ball moves out front
-        const levelAz = -50 + 70 * (aimTX - 0.70) + 110 * clamp(aimTZ + 0.01, 0, 1);
-        const newDeepAz = levelAz * Math.PI / 180 - baseAz;
-        const azDeep = lerp(origDeepAz, newDeepAz, hiDeep) * highK;
-        if (eNew < eCur - 1e-6 || Math.abs(azDeep) > 0.001) {
-          const az = Math.atan2(bdT0[2], bdT0[0]) + azDeep;
-          bdT0 = [Math.cos(eNew) * Math.cos(az), Math.sin(eNew), Math.cos(eNew) * Math.sin(az)];
-          goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
-          if (reachU(goal[0], goal[1], goal[2]) < 0.999) {
-            for (let dd = 0.535; dd <= 0.705; dd += 0.043) {
-              const g2x = T[0] - bdT0[0] * dd, g2y = T[1] - bdT0[1] * dd, g2z = T[2] - bdT0[2] * dd;
-              if (reachU(g2x, g2y, g2z) >= 0.999) { goal = [g2x, g2y, g2z]; break; }
+        const azNat = Math.atan2(bdT0[2], bdT0[0]);
+        const reachRc = (e, az) => {
+          const ce = Math.cos(e), se = Math.sin(e), ca = Math.cos(az), sa = Math.sin(az);
+          const bx = ce * ca, by = se, bz = ce * sa;
+          const gx = T[0] - bx * 0.49, gy = T[1] - by * 0.49, gz = T[2] - bz * 0.49;
+          const dL = Math.hypot(gx - bx * 0.110 - rig.shL.x, gy - by * 0.110 - rig.shL.y, gz - bz * 0.110 - rig.shL.z);
+          const dR = Math.hypot(gx - bx * 0.005 - rig.shR.x, gy - by * 0.005 - rig.shR.y, gz - bz * 0.005 - rig.shR.z);
+          return Math.max(dL, dR);
+        };
+        // level-plane azimuth preference (deg): center-deep −50°, inside toward −62°, outside toward −33°, plus 110°/m as the ball moves out front
+        const azPref = (-50 + 70 * (aimTX - 0.70) + 110 * clamp(aimTZ + 0.01, 0, 1)) * Math.PI / 180;
+        let eF = eCur + (Math.min(eCur, eCap) - eCur) * highK;
+        let azF = azNat + (azPref - azNat) * highK;
+        if (reachRc(eF, azF) > 0.545) {
+          // 팔이 닿지 않으면 가장 가까운 닿는 방위각으로 옮기고, 그래도 안 되면 배트를 더 눕힌다(손이 어깨 쪽으로 올라가 리치가 생김)
+          let found = false;
+          for (let ei = 0; ei <= 10 && !found; ei++) {
+            const eTry = eF - ei * 3 * Math.PI / 180;
+            for (let dd = 1; dd <= 60 && !found; dd++) {
+              for (let sg = 0; sg < 2; sg++) {
+                const azTry = azF + (sg === 0 ? dd : -dd) * 2 * Math.PI / 180;
+                if (reachRc(eTry, azTry) <= 0.545) { eF = eTry; azF = azTry; found = true; break; }
+              }
             }
           }
         }
+        bdT0 = [Math.cos(eF) * Math.cos(azF), Math.sin(eF), Math.cos(eF) * Math.sin(azF)];
+        goal = [T[0] - bdT0[0] * 0.49, T[1] - bdT0[1] * 0.49, T[2] - bdT0[2] * 0.49];
       }
       // ── fold guard: a ball at the plate (late contact) makes the naive goal collapse the top hand onto the back
       //    shoulder → the elbow IK flips up above the shoulder (broken chicken-wing arm). When the right arm would fold
@@ -6550,18 +6540,32 @@ window.addEventListener("unhandledrejection", function(ev) {
       let uMax = 1;
       for (let si = 0; si < 2; si++) {
         const sh = si === 0 ? rig.shL : rig.shR, o = si === 0 ? oL : oR;
-        const bx0 = hcC0[0] + o[0] - sh.x, by0 = hcC0[1] + o[1] - sh.y, bz0 = hcC0[2] + o[2] - sh.z;
-        const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - REACH2;
-        if (c2 > 0 || a2 < 1e-8) { if (c2 > 0) uMax = 0; continue; }
-        const b2 = 2 * (bx0 * dG[0] + by0 * dG[1] + bz0 * dG[2]);
-        const r2 = b2 * b2 - 4 * a2 * c2;
-        if (r2 <= 0) { uMax = 0; continue; }
-        const uRoot = (-b2 + Math.sqrt(r2)) / (2 * a2);
-        if (uRoot < uMax) uMax = Math.max(0, uRoot);
+        if (highK > 0) {
+          // 높은 공: 손 오프셋은 배트 방향(bdT0) 기준이고, 시작점이 리치 밖이어도 dG를 따라 들어가며 닿는다 → 나가는 쪽 근(uExit)을 쓴다
+          const kk = si === 0 ? -0.110 : -0.005;
+          if (a2 < 1e-8) continue;
+          const bx0 = hcC0[0] + bdT0[0] * kk - sh.x, by0 = hcC0[1] + bdT0[1] * kk - sh.y, bz0 = hcC0[2] + bdT0[2] * kk - sh.z;
+          const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - REACH2;
+          const b2 = 2 * (bx0 * dG[0] + by0 * dG[1] + bz0 * dG[2]);
+          const r2 = b2 * b2 - 4 * a2 * c2;
+          const uExit = r2 > 0 ? (-b2 + Math.sqrt(r2)) / (2 * a2) : 0;
+          const uSide = clamp(uExit, 0, 1);
+          if (uSide < uMax) uMax = uSide;
+        } else {
+          const bx0 = hcC0[0] + o[0] - sh.x, by0 = hcC0[1] + o[1] - sh.y, bz0 = hcC0[2] + o[2] - sh.z;
+          const c2 = bx0 * bx0 + by0 * by0 + bz0 * bz0 - REACH2;
+          if (c2 > 0 || a2 < 1e-8) { if (c2 > 0) uMax = 0; continue; }
+          const b2 = 2 * (bx0 * dG[0] + by0 * dG[1] + bz0 * dG[2]);
+          const r2 = b2 * b2 - 4 * a2 * c2;
+          if (r2 <= 0) { uMax = 0; continue; }
+          const uRoot = (-b2 + Math.sqrt(r2)) / (2 * a2);
+          if (uRoot < uMax) uMax = Math.max(0, uRoot);
+        }
       }
       const u = Math.max(0, Math.min(1, uMax));
       const hcStar = [hcC0[0] + dG[0] * u, hcC0[1] + dG[1] * u, hcC0[2] + dG[2] * u];
-      const bdStar = norm3([s0C[0] + aimDx - hcStar[0], s0C[1] + aimDy - hcStar[1], s0C[2] + aimDz - hcStar[2]]);
+      const swT = highK > 0 ? T : [s0C[0] + aimDx, s0C[1] + aimDy, s0C[2] + aimDz];
+      const bdStar = norm3([swT[0] - hcStar[0], swT[1] - hcStar[1], swT[2] - hcStar[2]]);
       // 중립 경로 + (조준된 접촉 자세 − 중립 접촉 자세) * aimW
       hc = [hcN[0] + (hcStar[0] - hcC0[0]) * aimW, hcN[1] + (hcStar[1] - hcC0[1]) * aimW, hcN[2] + (hcStar[2] - hcC0[2]) * aimW];
       bd = norm3([bdN[0] + (bdStar[0] - bdC0[0]) * aimW, bdN[1] + (bdStar[1] - bdC0[1]) * aimW, bdN[2] + (bdStar[2] - bdC0[2]) * aimW]);
