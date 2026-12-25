@@ -6424,7 +6424,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const rec = clamp((BAT_REC_FLOOR - rr) / (BAT_REC_FLOOR - 0.10), 0, 1);   // 0 = 피니시, 1 = 준비 자세
       // 회수 = 방금 친 스윙을 그대로 역재생: 피니시(sw 1.00) → 컨택(0.42) → 장전·대기(0.00)
       //   몸통·골반·하체·hip·손·배트·엘보 폴 모두 스윙 키를 그대로 되감아 스윙과 한 몸으로 이어진다
-      const sw = 1 - recEase(rec);
+      const sw = 1 - rec;
       P = batterPoseAt(sw, loadAmt);
     } else {
       P = batterPoseAt(swProg, loadAmt);
