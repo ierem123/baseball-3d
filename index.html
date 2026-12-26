@@ -500,6 +500,42 @@
     .rtts-throw-grid { grid-template-columns: repeat(2, 54px); grid-template-rows: repeat(2, 46px); gap: 5px; }
     .rtts-dive { width: 60px; height: 98px; }
   }
+  /* ── RTTS 2차 폴리시: 눌림 피드백 · 도루 펄스 · 시뮬레이션 칩 · 세로 컴팩트 컨트롤 · 가로 콜아웃 정리 ── */
+  .rtts-btn.press { transform: translateY(2px) scale(.93); filter: brightness(1.22); }
+  .rtts-throw.steal-pulse { animation: rttsStealPulse .40s ease-in-out infinite alternate; border-color: #ffd166; color: #ffd166; }
+  @keyframes rttsStealPulse {
+    from { background: rgba(6,17,30,.78); box-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 0 rgba(255,209,102,0); }
+    to { background: rgba(255,209,102,.30); box-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 18px 4px rgba(255,209,102,.85); }
+  }
+  .rtts-sim {
+    position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%) scale(.94);
+    z-index: 21; pointer-events: none; opacity: 0; transition: opacity .12s ease, transform .14s ease;
+    background: rgba(4,13,24,.86); border: 1px solid rgba(125,211,252,.45); border-radius: 999px;
+    padding: 5px 14px; font-size: 12.5px; font-weight: 800; color: #cfe9ff; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  }
+  .rtts-sim.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  /* 세로 폰: 조이스틱·송구·다이빙 컴팩트 + 양쪽 가장자리로 벌려 가운데 선수 전신이 버튼 사이에 보이게 */
+  @media (max-width: 520px) and (orientation: portrait) {
+    .rtts-pad { padding: 0 8px calc(env(safe-area-inset-bottom, 0px) + 8px); }
+    .rtts-joy { width: 96px; height: 96px; }
+    .rtts-joy-knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+    .rtts-btns { gap: 4px; }
+    .rtts-throw-grid { grid-template-columns: repeat(2, 50px); grid-template-rows: repeat(2, 46px); gap: 5px; }
+    .rtts-dive { width: 48px; height: 97px; font-size: 12px; border-radius: 12px; }
+    .rtts-btn { font-size: 12px; border-radius: 12px; }
+  }
+  /* 가로 폰(짧은 화면): 콜아웃·배너·토스트를 상단 HUD·포지션 칩과 안 겹치는 밴드로 내린다 */
+  @media (max-height: 460px) {
+    body.rtts-mode .callout { top: 52% !important; }
+    body.rtts-mode .callout-title { font-size: 28px; }
+    body.rtts-mode .callout-sub { font-size: 11.5px; }
+    body.rtts-mode .banner { top: 56% !important; }
+    body.rtts-mode .banner-title { font-size: 28px; }
+    body.rtts-mode .rtts-toast { top: 38%; }
+    body.rtts-mode .rtts-sim { top: 68%; }
+    body.rtts-mode .rtts-skip { top: 44%; }
+  }
 </style>
 </head>
 <body>
@@ -568,6 +604,7 @@
 
   <button class="rtts-skip hidden" id="rtts-skip">다음 플레이 ⏭</button>
   <div class="rtts-toast" id="rtts-toast"></div>
+  <div class="rtts-sim" id="rtts-sim"></div>
 
   <div class="rtts-pad hidden" id="rtts-pad">
     <div class="rtts-joy" id="rtts-joy"><div class="rtts-joy-knob" id="rtts-joy-knob"></div></div>
@@ -733,7 +770,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     commToggle: $("comm-toggle"), commPanel: $("comm-panel"), commList: $("comm-list"),
     commHeadMeta: $("comm-head-meta"), commClose: $("comm-close"),
     rttsBar: $("rtts-bar"), rttsPosRow: $("rtts-pos-row"), rttsStat: $("rtts-stat"),
-    rttsSkip: $("rtts-skip"), rttsToast: $("rtts-toast"), rttsPad: $("rtts-pad"),
+    rttsSkip: $("rtts-skip"), rttsToast: $("rtts-toast"), rttsPad: $("rtts-pad"), rttsSim: $("rtts-sim"),
     rttsJoy: $("rtts-joy"), rttsJoyKnob: $("rtts-joy-knob"), rttsDive: $("rtts-dive"),
     pauseRttsBtn: $("pause-rtts-btn"), modalRttsBtn: $("modal-rtts-btn")
   };
@@ -1456,7 +1493,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     document.documentElement.style.setProperty("--callout-left", _pitchUI ? "42%" : "50%");
     document.documentElement.style.setProperty("--banner-top", _ban);
     if (S.mode === "rtts" && !_pitchUI) {
-      document.documentElement.style.setProperty("--callout-top", "max(30%, 148px)");
+      document.documentElement.style.setProperty("--callout-top", "max(31%, 168px)");
       document.documentElement.style.setProperty("--callout-left", "50%");
       document.documentElement.style.setProperty("--banner-top", "max(41%, 180px)");
     }
@@ -1660,7 +1697,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.rttsPending = 0; S.rttsPendingUntil = 0; S.rttsDiveCd = 0; S.rttsStats = { chances: 0, errors: 0, dp: 0 };
     S.rttsKeys = {}; S.rttsJoy.x = 0; S.rttsJoy.y = 0;
     rttsResetCat();
-    rttsHudPrev = { skip: null, pend: -1, dp: null, cool: null, toast: "" };
+    rttsHudPrev = { skip: null, pend: -1, dp: null, cool: null, toast: "", stealPulse: 0 };
+    S.rttsChance = null; S.rttsChanceUsed = null; S.rttsSteal = null; S.rttsWasDiving = false;
+    if (ui.rttsSim && ui.rttsSim.classList) ui.rttsSim.classList.remove("show");
     S.outs = 0; S.balls = 0; S.strikes = 0;
     S.bases = [false, false, false];
     S.runs = { home: 0, away: 0 };
@@ -1742,6 +1781,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   function beginAtBat() {
+    if (S.mode === "rtts" && !isRttsP() && !rttsAtBatPlan()) return;
     S.phase = (S.mode === "pitch" || isRttsP()) ? "aim" : "pre";
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; S.rttsPendingUntil = 0; }
     S.userSwung = false; S.swingResult = null; S.pendingContact = null; S.whiffPending = false;
@@ -2587,6 +2627,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (S.mitt && b.z <= MITT_Z) {
         mittCatch();
         const mt = S.mitt, v = mt.verdict; mt.verdict = null;
+        if (S.mode === "rtts" && S.rttsSteal) { rttsStealOnCatch(mt, v); return; }
         if (v === "strike") resolveStrike(mt.vTitle || "스트라이크!", mt.vSub || null);
         else if (v === "ball") resolveBall();
         return;
@@ -8520,6 +8561,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     ENG.rttsMarker = new T3.Mesh(new T3.RingGeometry(0.82, 1.02, 40), new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: T3.DoubleSide, fog: false }));
     ENG.rttsMarker.rotation.x = -Math.PI / 2; ENG.rttsMarker.visible = false; ENG.rttsMarker.renderOrder = 4;
     worldGroup.add(ENG.rttsMarker);
+    // RTTS 내 선수 발밑 식별 링 — 얇은 골드 링 1메시(수비 모드에서만 표시, 드로우콜 +1)
+    ENG.rttsSelfRing = new T3.Mesh(new T3.RingGeometry(0.44, 0.50, 36), new T3.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.5, depthWrite: false, side: T3.DoubleSide, fog: false }));
+    ENG.rttsSelfRing.rotation.x = -Math.PI / 2; ENG.rttsSelfRing.visible = false; ENG.rttsSelfRing.renderOrder = 4;
+    worldGroup.add(ENG.rttsSelfRing);
   }
 
   function buildZoneGroup(thick, thin) {
@@ -8950,6 +8995,10 @@ window.addEventListener("unhandledrejection", function(ev) {
           diveT = clamp(prog0 / DIVE_STOP_DIVE_FRAC, 0, 1) * DIVE_STOP_DP_END;
         }
       }
+      else if (S.mode === "rtts" && (f._rttsGetUp || 0) > 0 && !(p && p.kind === "hit" && p.holder === i)) {
+        // RTTS 내 선수: 다이빙 종료 후 1.00(kneel)→1.35(stand) 기상 동작을 이어서 매끈하게 일어선다 (타이머는 rttsDiveRecoverTick이 감소)
+        pose = "dive"; yaw = f.diveYaw != null ? f.diveYaw : yaw; diveT = 1.0 + (1 - clamp(f._rttsGetUp / 0.34, 0, 1)) * 0.35;
+      }
       else if (p && p.kind === "hit" && p.caughtBy === i && p.diveCatch && (f._diveRecover || 0) < 1 &&
                (p.stage === "caught" || (p.stage === "windup" && p.holder === i))) {
         // air-dive catch: after the dive ends, continue dp 1.0→1.35 — push up off the knee and stand into the
@@ -9364,6 +9413,8 @@ window.addEventListener("unhandledrejection", function(ev) {
           poseCrouch(cat, "catcher", { now: now, dt: dt, mitt: S.mitt, aim: aimTgt, toss: tossP, foulT: foulOn ? pl.t : null, foulSide: foulOn ? (pl.spray >= 0 ? 1 : -1) : 0, watchYaw: foulWatchYaw });
           catSnap(cat, cat._snapB);
           catSnapBlend(cat, 1 - hpW);
+        } else if (S.mode === "rtts" && rttsStealCatcherPose(now, dtc, cat)) {
+          // 포수(내 선수) 도루 저지 송구 포즈 — rttsStealCatcherPose가 cat을 직접 구동
         } else {
           cat.root.position.set(0, 0, CATCHER_Z);
           cat.root.rotation.set(0, 0, 0);
@@ -9589,7 +9640,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         if (S.fielders[0] && S.fielders[0]._gloveW) _afterHeld = S.fielders[0]._gloveW;
       }
     }
-    if (tossOn) {
+    const _stealVis = (S.mode === "rtts" && S.rttsSteal && S.rttsSteal.ballShow) ? S.rttsSteal : null;
+    if (_stealVis) { bx = _stealVis.bx; by = _stealVis.by; bz = _stealVis.bz; show = true; }
+    else if (tossOn) {
       if (ts0.released) {
         if (ts0.p0Pending) {
           // the catcher has just been posed for this frame — take the release point from the live hand, not last frame's cache
@@ -9960,7 +10013,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     // hide the in-field ball stat when nothing visible
     if (!ENG.ball.visible && !metricsState.show) { /* noop */ }
     if (S.mode === "rtts") syncRttsWorld(now, dt);
-    else if (ENG.rttsMarker && ENG.rttsMarker.visible) ENG.rttsMarker.visible = false;
+    else {
+      if (ENG.rttsMarker && ENG.rttsMarker.visible) ENG.rttsMarker.visible = false;
+      if (ENG.rttsSelfRing && ENG.rttsSelfRing.visible) ENG.rttsSelfRing.visible = false;
+    }
   }
 
   function syncSparks() {
@@ -10291,7 +10347,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     // reset dynamic caches for a clean rebuild
     scoreboardCanvas = null; scoreboardTex = null; lastScoreKey = "";
     RIGS.fielders = []; RIGS.pitcher = null; RIGS.catcher = null; RIGS.ump = null; RIGS.batter = null; RIGS.runners = []; RIGS.numTex = {}; RIGS.backTex = {}; RIGS.frontTex = {};
-    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.rttsMarker = null; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null; ENG.sparkList = []; ENG.camPunch = null; ENG.blobs = [];
+    ENG.aimDots = []; ENG.rings = []; ENG.flipState = null; ENG.fovKick = 0; ENG.rttsMarker = null; ENG.rttsSelfRing = null; ENG.trailCount = 0; ENG.swingPts = []; ENG.flashState = null; ENG.sparkList = []; ENG.camPunch = null; ENG.blobs = [];
     RIG_MAT_CACHE = {}; TEAM_MAT_CACHE = {}; rigPoolReset();
 
     initSharedGeo();
@@ -10602,10 +10658,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       document.querySelectorAll(".rtts-throw").forEach((b) => {
         const base = Number(b.dataset && b.dataset.base) || 1;
         rttsThrowBtns[base] = b;
-        if (b && b.addEventListener) b.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); rttsThrowInput(base); });
+        if (b && b.addEventListener) b.addEventListener("pointerdown", (e) => {
+          if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation();
+          rttsBtnPressFx(b); rttsThrowInput(base);
+        });
       });
     }
-    if (ui.rttsDive && ui.rttsDive.addEventListener) ui.rttsDive.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); rttsDive(); });
+    if (ui.rttsDive && ui.rttsDive.addEventListener) ui.rttsDive.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); rttsBtnPressFx(ui.rttsDive); rttsDive(); });
     if (ui.rttsSkip && ui.rttsSkip.addEventListener) ui.rttsSkip.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); rttsSkip(); });
     // 가상 터치 조이스틱 — pointerId 분리로 다른 손가락의 송구/다이빙과 동시 입력 가능
     const joy = ui.rttsJoy, knob = ui.rttsJoyKnob;
@@ -10652,6 +10711,14 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   // ── AI 타구 분포: 수비 모드에서만 내 구역으로 오는 타구를 ~46%로 편향 ──
   function rttsBiasHit(exit, launch, spray, q, barrel) {
+    if (S.mode === "rtts" && S.rttsPos !== "P") {
+      const ch = S.rttsChance;
+      if (!ch || ch.kind === "steal") return { exit: exit, launch: launch, spray: spray };
+      S.rttsChanceUsed = ch; S.rttsChance = null;
+      const c = rttsChanceBall(ch);
+      if (c) return c;
+      // 폴백: 찬스를 못 만들면 기존 편향 확률로
+    }
     const prob = barrel ? 0.22 : 0.46;
     if (Math.random() >= prob) return { exit: exit, launch: launch, spray: spray };
     const pos = S.rttsPos;
@@ -10728,6 +10795,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - 4.5);
     S.aiExecuted = false; S.swingAim = null; S.userSwung = false;
     S.aiPlan = decideAiBatter(S.pitchInfo);
+    if (S.mode === "rtts") rttsChanceOverridePlan();
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h`;
     playSound("whoosh");
     updateHUD();
@@ -10738,6 +10806,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (RTTS_POS_KEYS.indexOf(pos) < 0) return;
     if (S.rttsPos === pos) { syncRttsPosUI(); return; }
     const prev = S.rttsPos;
+    if (S.mode === "rtts" && S.rttsSteal) rttsStealAbort();
+    S.rttsChance = null; S.rttsChanceUsed = null;
     S.rttsPos = pos; RTTS_POS = pos;
     S.rttsPending = 0; rttsClearKeys();
     if (S.mode === "rtts") {
@@ -10804,10 +10874,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (rttsHudPrev.dp !== dp) { const b2 = rttsThrowBtns[2]; if (b2 && b2.classList) b2.classList.toggle("dp-hint", dp && pend !== 2); rttsHudPrev.dp = dp; }
     const cool = S.t < (S.rttsDiveCd || 0);
     if (rttsHudPrev.cool !== cool) { if (ui.rttsDive) ui.rttsDive.classList.toggle("cool", cool); rttsHudPrev.cool = cool; }
+    const stl = S.rttsSteal;
+    const pulse = (stl && (stl.phase === "run" || stl.phase === "ready")) ? stl.base : 0;
+    if (rttsHudPrev.stealPulse !== pulse) {
+      for (const k in rttsThrowBtns) { const b = rttsThrowBtns[k]; if (b && b.classList) b.classList.toggle("steal-pulse", Number(k) === pulse); }
+      rttsHudPrev.stealPulse = pulse;
+    }
   }
   function rttsTick(dt) {
     if (S.mode !== "rtts") return;
     if (S.rttsCat && S.rttsCat.throwFollowT > 0) S.rttsCat.throwFollowT = Math.max(0, S.rttsCat.throwFollowT - dt);
+    // 포수 찬스: 공이 투수 손을 떠난 순간(투구 중 실시간) 주자가 도루 스타트
+    if (S.rttsPos === "C" && S.phase === "pitch" && S.rttsChance && S.rttsChance.kind === "steal" && !S.rttsSteal && S.ball.visible) rttsStealBegin();
+    rttsDiveRecoverTick(dt);
+    if (S.rttsSteal) rttsStealTick(dt);
     rttsUpdateDynamicHUD();
   }
 
@@ -10912,7 +10992,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     const dur = 0.66;
-    ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz);
+    ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz); ent._rttsGetUp = 0; ent._diveRecover = null; S.rttsWasDiving = false;
     const lunge = idx >= 4 && idx <= 6 ? 9.2 : 9.6;
     ent.diveVx = dx * lunge; ent.diveVz = dz * lunge;
     ent._rttsMove = false;
@@ -11062,6 +11142,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function rttsOnAirCatch(idx, ent) {
     const play = S.play;
     const wasDive = ent.diveT > 0;
+    ent._rttsGetUp = 0;
     play.rttsTouched = true;
     const prevDive = play.diveCatch;
     onCatch(idx);
@@ -11099,7 +11180,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     play.delayedTag = null; play.rttsHoldFrom = fromGround ? "ground" : "air";
     b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
     const ent = getDefender(idx);
-    if (ent) { ent.seatedThrow = false; ent.groundScoopThrow = false; ent.diveT = 0; }
+    if (ent) { ent.seatedThrow = false; ent.groundScoopThrow = false; ent.diveT = 0; ent._rttsGetUp = 0; }
     playSound("mitt"); updateHUD();
   }
   function rttsStartThrow(idx, base, opts) {
@@ -11109,6 +11190,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (play.holder != null && play.holder !== idx && play.holder !== -1) return;
     if (!(base >= 1 && base <= 4)) return;
     if (f.diveT > 0) { f.diveT = 0; f._diveRecover = 1; }
+    f._rttsGetUp = 0;
     play.rttsUserThrow = true;
     play.rttsThrowBase = base;
     play.stageT = 0; play.isRelay = false; play.delayedTag = null;
@@ -11153,6 +11235,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function rttsThrowInput(base) {
     if (S.mode !== "rtts" || S.paused) return;
     if (!(base >= 1 && base <= 4)) return;
+    if (S.rttsSteal) { rttsStealThrowInput(base); return; }
     const play = S.play; const my = rttsMyIdx();
     if (S.phase === "play" && play && !play.ended && play.kind === "hit" && play.holder === my && (play.stage === "hold" || play.stage === "caught")) {
       rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: play.stage === "hold" && play.rttsHoldFrom === "ground", prebuffered: false });
@@ -11236,6 +11319,19 @@ window.addEventListener("unhandledrejection", function(ev) {
       m.material.color.setHex(hot ? 0xffd166 : 0xffffff);
       m.material.opacity = (hot ? 0.78 : 0.62) + Math.sin(S.t * 7.0) * 0.12;
     }
+    // 내 선수 발밑 식별 링(골드·얇게·은은하게) — 혼전/외야 이동 중에도 내 선수가 한눈에
+    const sr = ENG.rttsSelfRing;
+    if (sr) {
+      const me = rttsEntity();
+      const showSelf = !!(me && !S.gameOver);
+      sr.visible = showSelf;
+      if (showSelf) {
+        const pu = 1 + Math.sin(S.t * 3.4) * 0.04;
+        sr.position.set(me.x, 0.04, me.z);
+        sr.scale.set(pu, pu, 1);
+        sr.material.opacity = 0.46 + Math.sin(S.t * 3.4) * 0.10;
+      }
+    }
   }
   function rttsComputeCameraGoal() {
     const b = S.ball, p = S.play, pos = S.rttsPos;
@@ -11290,8 +11386,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       const hgt = isPortraitV ? (inf ? 4.2 : 4.8) : (isShortV ? (inf ? 4.4 : 5.6) : (inf ? 4.3 : 5.8));
       const eye = { x: clamp(hx - homeX * back, -70, 70), z: clamp(hz - homeZ * back, -12.5, 98) };
       const lookD = isPortraitV ? (inf ? 5.5 : 8.0) : (isShortV ? (inf ? 8.0 : 11.0) : (inf ? 13.0 : 16.0));
-      camGoal.px = eye.x; camGoal.py = hgt; camGoal.pz = eye.z;
-      camGoal.tx = clamp(hx + homeX * lookD, -30, 30); camGoal.ty = 1.15; camGoal.tz = Math.max(hz + homeZ * lookD, -2.0);
+      // 세로 화면: 조이스틱(왼)과 송구 버튼(오른) 사이 빈 가운데로 내 선수 전신이 보이게 카메라를 옆으로 살짝 비켜 세운다(+ 틸트 미세 상향)
+      const pOff = isPortraitV ? 0.26 : 0;
+      const pRgtX = homeZ, pRgtZ = -homeX;   // 선수 시선 기준 오른쪽
+      camGoal.px = eye.x + pRgtX * pOff; camGoal.py = hgt; camGoal.pz = eye.z + pRgtZ * pOff;
+      camGoal.tx = clamp(hx + homeX * lookD, -30, 30) + pRgtX * pOff; camGoal.ty = isPortraitV ? 1.04 : 1.15; camGoal.tz = Math.max(hz + homeZ * lookD, -2.0) + pRgtZ * pOff;
       camGoal.fov = isPortraitV ? 55 : (isShortV ? 58 : (inf ? 50 : 47));
       if (S.phase === "pitch" && S.pitchInfo && b.visible) {
         const pr = clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1);
@@ -11359,6 +11458,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const isHolder = pl.stage === "windup" && pl.holder === -2;
     const ftFollow = c.throwFollowT > 0;
     if (c.diveT > 0) { pose = "dive"; yaw = c.diveYaw || 0; diveT = 1 - c.diveT / (c.diveDur || 0.66); }
+    else if ((c._rttsGetUp || 0) > 0) { pose = "dive"; yaw = c.diveYaw || yaw; diveT = 1.0 + (1 - clamp(c._rttsGetUp / 0.34, 0, 1)) * 0.35; }
     else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z); }
     else if (isHolder || ftFollow) {
       const tp = throwDestPos(pl);
@@ -11403,6 +11503,567 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); c._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; cat._handW = c._handW; }
   }
 
+  // ═════════════════════════════════════════════════════════════
+  // RTTS 2차: 내 포지션 찬스 전용 흐름(시뮬레이션 스킵) + 포수 도루 저지 + 손맛 폴리시
+  //   · 유진님 지시: "수비를 선택하면 그 수비가 해야 하는 공만 오게" — 내 포지션 찬스일 때만 플레이 화면으로 진입,
+  //     할 일 없는 타석은 짧은 '시뮬레이션 중…' 표시와 함께 결과(아웃·주자·점수·이닝)를 현실적으로 반영하며 즉시 넘어간다.
+  //   · 기존 타자/투수 모드 경로는 S.mode === "rtts" 가드 안에서만 동작한다 (0줄 영향).
+  // ═════════════════════════════════════════════════════════════
+  const RTTS_CHANCE_P = 0.62;    // 타석마다 '내 포지션 찬스'가 열릴 확률 (아니면 시뮬레이션으로 빠르게 넘어간다)
+  const RTTS_SIM_DELAY = 0.46;   // 시뮬레이션 한 타석을 보여 주는 시간(초)
+  const RTTS_BASE_ANGLE = { "1B": 37.3, "2B": 13.7, "SS": -13.7, "3B": -37.3, "LF": -26.6, "CF": 0, "RF": 26.6 };
+
+  function rttsSimChip(show, text) {
+    if (!ui.rttsSim) return;
+    if (text != null) ui.rttsSim.textContent = text;
+    if (ui.rttsSim.classList) ui.rttsSim.classList.toggle("show", !!show);
+  }
+  function rttsSimSituation() {
+    const bs = S.bases || [false, false, false];
+    const man = (bs[2] ? "3" : "") + (bs[1] ? "2" : "") + (bs[0] ? "1" : "");
+    return `${S.inning}회${S.half === "bottom" ? "말" : "초"} ${S.outs}사` + (man ? ` · ${man}루` : "") + ` · ${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name}`;
+  }
+
+  // ── 시뮬레이션 1타석: 내 포지션과 무관한 타석의 결과를 현실적으로 반영(아웃·주자·득점·안타) ──
+  function rttsSimOnePA() {
+    const bt = battingTeam(), ft = fieldingTeam();
+    const bat = currentBatter();
+    const bn = `#${bat.num} ${bat.name}`;
+    const on = [!!S.bases[0], !!S.bases[1], !!S.bases[2]];
+    const outsBefore = S.outs;
+    let r = Math.random();
+    // 포수 모드: 주자가 없으면 출루 확률을 살짝 올려 도루·번트 찬스가 빨리 찾아오게 한다(내러티브 보정)
+    if (S.rttsPos === "C" && !on[0] && !on[1] && !on[2] && S.outs < 2) r *= 0.72;
+    const nb = [on[0], on[1], on[2]];
+    let runs = 0, text = "", tone = "info", hit = false;
+    if (r < 0.085) {
+      if (nb[0]) { if (nb[1]) { if (nb[2]) runs++; nb[2] = true; } nb[1] = true; }
+      nb[0] = true; text = "볼넷"; tone = "ball";
+    } else if (r < 0.285) {
+      if (nb[2]) runs++; if (nb[1]) nb[2] = true; if (nb[0]) nb[1] = true; nb[0] = true; hit = true;
+      text = ["좌전", "중전", "우전"][Math.floor(Math.random() * 3)] + " 안타";
+    } else if (r < 0.345) {
+      if (nb[2]) runs++; if (nb[1]) runs++; nb[2] = nb[0]; nb[1] = true; nb[0] = false; hit = true; text = "2루타";
+    } else if (r < 0.355) {
+      runs += (nb[0] ? 1 : 0) + (nb[1] ? 1 : 0) + (nb[2] ? 1 : 0); nb[0] = nb[1] = false; nb[2] = true; hit = true; text = "3루타";
+    } else if (r < 0.395) {
+      runs += (nb[0] ? 1 : 0) + (nb[1] ? 1 : 0) + (nb[2] ? 1 : 0) + 1; nb[0] = nb[1] = nb[2] = false; hit = true; text = "홈런"; tone = "hr";
+    } else if (r < 0.635) {
+      if (nb[0] && outsBefore < 2 && Math.random() < 0.16) { nb[0] = false; S.outs += 2; text = "병살타"; tone = "out"; }
+      else { S.outs += 1; text = "땅볼 아웃"; tone = "out"; }
+    } else if (r < 0.805) {
+      S.outs += 1; tone = "out";
+      if (nb[2] && outsBefore < 2 && Math.random() < 0.22) { nb[2] = false; runs++; text = "희생플라이"; tone = "score"; }
+      else text = "뜬공 아웃";
+    } else { S.outs += 1; text = "삼진 아웃"; tone = "out"; }
+    S.bases = nb;
+    if (hit) S.hits[bt]++;
+    if (runs > 0) { S.runs[bt] += runs; S.runsThisInning[bt] += runs; }
+    S.pitchCount[ft] += 3 + Math.floor(Math.random() * 3);
+    S.staminaByTeam[ft] = Math.max(0, (S.staminaByTeam[ft] || 100) - 2);
+    commSay(runs > 0 ? `(시뮬레이션) ${bn} ${text}! ${runs}점 홈인 · ${TEAMS.home.kor} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.kor}` : `(시뮬레이션) ${bn} ${text}`, tone);
+    return { text: text, runs: runs };
+  }
+
+  // ── 시뮬레이션 진행: 한 타석 반영 → 상태 표시 → (찬스면) beginAtBat 진입 / (아니면) 다음 타석도 시뮬레이션 ──
+  function rttsSimStep() {
+    const bt = battingTeam();
+    rttsSimOnePA();
+    S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
+    S.balls = 0; S.strikes = 0;
+    S.phase = "rttsSim";
+    S.play = null; S.mitt = null; S.ball.visible = false; S.ball.trail = [];
+    rttsResetCat();
+    syncRunnersFromBases();
+    rttsSimChip(true, "⏩ 시뮬레이션 중… " + rttsSimSituation());
+    updateHUD();
+    const gen = S.gen;
+    if (S.outs >= 3) {
+      after(0.55, () => {
+        if (S.gen !== gen || S.phase !== "rttsSim") return;
+        rttsSimChip(false);
+        finishHalf();
+      });
+      return;
+    }
+    after(RTTS_SIM_DELAY, () => {
+      if (S.gen !== gen || S.phase !== "rttsSim") return;
+      if (isRttsP()) { rttsSimChip(false); S.rttsChance = null; beginAtBat(); return; }
+      const ch = rttsTryChance();
+      if (ch) { S.rttsChance = ch; rttsSimChip(false); beginAtBat(); return; }
+      rttsSimStep();
+    });
+  }
+  function rttsTryChance() {
+    if (S.mode !== "rtts" || isRttsP()) return null;
+    if (Math.random() > RTTS_CHANCE_P) return null;
+    return rttsRollChance();
+  }
+  // 내 포지션·상황에 맞는 '찬스 종류'를 뽑는다
+  function rttsRollChance() {
+    const pos = S.rttsPos;
+    const r = Math.random();
+    if (pos === "C") {
+      const can2 = S.bases[0] && !S.bases[1], can3 = S.bases[1] && !S.bases[2];
+      if (can2 || can3) {
+        if (r < 0.58) return { pos: pos, kind: "steal", base: can2 ? 2 : 3, from: can2 ? 1 : 2 };
+        if (r < 0.80 && (S.bases[0] || S.bases[1] || S.bases[2])) return { pos: pos, kind: "bunt" };
+        return { pos: pos, kind: "pop" };
+      }
+      if ((S.bases[0] || S.bases[1] || S.bases[2]) && S.outs < 2 && r < 0.5) return { pos: pos, kind: "bunt" };
+      return { pos: pos, kind: "pop" };
+    }
+    if (pos === "SS" || pos === "2B" || pos === "3B" || pos === "1B") {
+      if (S.bases[0] && S.outs < 2 && r < 0.30) return { pos: pos, kind: "dp" };
+      if (r < 0.55) return { pos: pos, kind: "ground" };
+      if (r < 0.72) return { pos: pos, kind: "hard" };
+      if (r < 0.88) return { pos: pos, kind: "liner" };
+      return { pos: pos, kind: "pop" };
+    }
+    if (pos === "LF" || pos === "CF" || pos === "RF") {
+      if (r < 0.48) return { pos: pos, kind: "fly" };
+      if (r < 0.68) return { pos: pos, kind: "gap" };
+      if (r < 0.85) return { pos: pos, kind: "dive" };
+      return { pos: pos, kind: "deep" };
+    }
+    return null;
+  }
+
+  // beginAtBat 진입점: RTTS(투수 제외)는 내 포지션 찬스일 때만 정상 타석을 열고, 아니면 시뮬레이션으로 넘긴다.
+  // 반환 true = 이번 타석은 내 찬스(정상 진행), false = 시뮬레이션으로 대체(다음 단계 타이머 예약됨).
+  function rttsAtBatPlan() {
+    if (S.phase === "over" || S.gameOver) return false;
+    if (S.rttsChance) { rttsSimChip(false); return true; }
+    const ch = rttsTryChance();
+    if (ch) { S.rttsChance = ch; rttsSimChip(false); return true; }
+    rttsSimStep();
+    return false;
+  }
+
+  // ── 찬스 타구 생성: 실제 타구 물리와 같은 적분으로 '내 구역'에 떨어지는 (exit, launch, spray)를 찾는다 ──
+  function rttsShotAir(exit, launch, spray) {
+    const rad = Math.PI / 180, lr = launch * rad, sr = spray * rad;
+    // 실제 타구 접점(S.ball 위치)에서 엔진과 같은 1/60 스텝으로 적분한다
+    const bb = S.ball || {};
+    const sx0 = isFinite(bb.x) ? bb.x : 0, sy0 = isFinite(bb.y) ? bb.y : 0.92, sz0 = isFinite(bb.z) ? (bb.z < 0.1 ? PLATE_Z : bb.z) : PLATE_Z + 0.02;
+    const b = { x: sx0, y: sy0, z: sz0, vx: Math.sin(sr) * Math.cos(lr) * exit, vy: Math.sin(lr) * exit, vz: Math.cos(sr) * Math.cos(lr) * exit,
+      backSpin: clamp((launch - 6) * 85 + (exit - 30) * 22, -2200, 2200) * Math.PI / 30, sideSpin: clamp(spray * 9, -420, 420) * Math.PI / 30 };
+    const dt = 1 / 60; let t = 0;
+    for (let i = 0; i < 420; i++) {
+      const airDrag = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(b.backSpin || 0) * dt);
+      b.vx *= airDrag; b.vz *= airDrag; b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; t += dt;
+      const d = Math.hypot(b.x, b.z);
+      if (d >= FENCE_DIST - 0.55 && b.z > 0) return { fence: true, hr: b.y > FENCE_H, x: b.x, z: b.z, t: t };
+      if (b.y <= 0.14) return { fence: false, hr: false, x: b.x, z: b.z, t: t, b: b };
+    }
+    return null;
+  }
+  // computeGroundChaser와 같은 도달 모델(0.07초 표본 62개 · 직전 chaser -0.15 점수 보정)
+  function rttsGroundChaserOf(pts, bzNow, prevChaser) {
+    let bestIdx = -1, bestScore = 1e9, bestP = null;
+    const scores = [];
+    for (let i = 0; i < S.fielders.length; i++) {
+      const f = S.fielders[i];
+      const lateralInf = (i === 1 || i === 2);
+      const zBack = lateralInf ? INFIELD_LATERAL_Z : INFIELD_CORNER_Z;
+      const zGive = lateralInf ? INFIELD_BACK_GIVEUP : INFIELD_CORNER_GIVEUP;
+      if (i < 4 && bzNow > f.hz + zGive) continue;
+      const zCap = i < 4 ? f.hz + zBack : 1e9;
+      let chosen = null, chosenK = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k];
+        if (p.z > zCap) continue;
+        const d = Math.hypot(p.x - f.x, p.z - f.z);
+        const reach = Math.max(0, p.t - 0.18) * f.speed + 0.55;
+        if (d <= reach) { chosen = p; chosenK = k; break; }
+      }
+      let late = false;
+      if (!chosen) {
+        if (i < 4) continue;
+        chosen = pts[pts.length - 1]; chosenK = pts.length; late = true;
+      }
+      let score = chosen.t + (late ? 8 : 0) + chosenK * 0.001 + Math.hypot(chosen.x - f.x, chosen.z - f.z) * 0.004;
+      if (i === prevChaser) score -= 0.15;
+      scores.push({ i: i, s: score });
+      if (score < bestScore) { bestScore = score; bestIdx = i; bestP = chosen; }
+    }
+    if (bestIdx < 0) { bestIdx = 4; bestP = pts[pts.length - 1]; bestScore = 0; }
+    scores.sort((a, b) => a.s - b.s);
+    const second = scores.length > 1 ? (scores[0].i === bestIdx ? scores[1].s : scores[0].s) : 1e9;
+    return { idx: bestIdx, x: bestP.x, z: bestP.z, t: bestP.t, score: bestScore, second: second };
+  }
+  // 땅볼 궤적을 엔진과 같은 1/60로 굴리며 play.t 0.5초부터 매 프레임 chaser를 판정(동적 전환·히스테리시스 포함)
+  function rttsGroundChaserDyn(sh) {
+    const b0 = sh.b; if (!b0) return null;
+    const gs = groundSurface(b0.x, b0.z);
+    const sb = { x: b0.x, y: 0.14, z: b0.z, vx: b0.vx * gs.bounce, vy: -Math.abs(b0.vy) * 0.42, vz: b0.vz * gs.bounce, backSpin: b0.backSpin, sideSpin: b0.sideSpin };
+    const dt = 1 / 60; let t = sh.t, prev = -1, guard = 0;
+    const seq = [];
+    while (t < 2.8 && guard++ < 240) {
+      stepGroundBall(sb, dt); t += dt;
+      if (Math.hypot(sb.x, sb.z) > FENCE_DIST - 0.8) break;
+      if (Math.hypot(sb.vx, sb.vz) < 0.35) break;
+      if (t < 0.5) continue;
+      const pts = [];
+      const s2 = { x: sb.x, y: sb.y, z: sb.z, vx: sb.vx, vy: sb.vy, vz: sb.vz, backSpin: sb.backSpin, sideSpin: sb.sideSpin };
+      for (let k = 0; k <= 62; k++) { pts.push({ x: s2.x, z: s2.z, t: k * 0.07 }); stepGroundBall(s2, 0.07); if (Math.hypot(s2.x, s2.z) > FENCE_DIST - 0.8) break; }
+      const g = rttsGroundChaserOf(pts, sb.z, prev);
+      prev = g.idx;
+      seq.push({ t: t, idx: g.idx, x: g.x, z: g.z, score: g.score, second: g.second });
+    }
+    return seq;
+  }
+  function rttsAirChaserOf(x, z) {
+    let c = -1, minD = 1e18; const ds = [];
+    for (let i = 0; i < 7; i++) {
+      if (z > 46 && i < 4) continue;
+      const f = S.fielders[i]; const d = Math.hypot(f.x - x, f.z - z);
+      ds.push({ i: i, d: d });
+      if (d < minD) { minD = d; c = i; }
+    }
+    if (c < 0) c = 5;
+    ds.sort((a, b) => a.d - b.d);
+    const second = ds.length > 1 ? ds[1].d : 1e9;
+    return { idx: c, d: minD, second: second };
+  }
+  // 번트: 포수 rttsReachOnGround와 같은 도달 모델(rttsCatcherGroundReach)
+  function rttsCatcherReachSim(sh) {
+    const b0 = sh.b; if (!b0) return null;
+    const gs = groundSurface(b0.x, b0.z);
+    const sb = { x: b0.x, y: 0.14, z: b0.z, vx: b0.vx * gs.bounce, vy: -Math.abs(b0.vy) * 0.42, vz: b0.vz * gs.bounce, backSpin: b0.backSpin, sideSpin: b0.sideSpin };
+    let t = sh.t, guard = 0;
+    while (t < 0.51 && guard++ < 200) { stepGroundBall(sb, 1 / 60); t += 1 / 60; }
+    const c = S.rttsCat, step = 0.07, spd = c.speed || 8.6;
+    for (let i = 0; i <= 45; i++) {
+      const tt = i * step;
+      const d = Math.hypot(sb.x - c.x, sb.z - c.z);
+      if (d <= Math.max(0, tt - 0.12) * spd + 1.4) return { x: sb.x, z: sb.z, t: t + tt };
+      stepGroundBall(sb, step);
+      if (Math.hypot(sb.vx, sb.vz) < 0.6) break;
+    }
+    return null;
+  }
+  function rttsChanceAccept(exit, launch, spray, pos, meIdx, kind) {
+    const sh = rttsShotAir(exit, launch, spray);
+    if (!sh || sh.fence || sh.hr) return false;
+    if (Math.hypot(sh.x, sh.z) > FENCE_DIST - 9) return false;   // 펜스 직격·홈런 경계는 찬스에서 제외
+    if (pos === "C") {
+      if (kind === "bunt") {
+        if (launch >= 4 || sh.t > 0.55) return false;
+        const g = rttsCatcherReachSim(sh);
+        return !!g && Math.hypot(g.x, g.z - 0.26) <= 11.0 && Math.hypot(g.x - S.rttsCat.x, g.z - S.rttsCat.z) <= 9.5;
+      }
+      // 홈 근처 팝플라이: updateFieldersAI의 포수 chaser 조건(낙하점이 홈 반경 9.5m 안)을 넉넉히 만족
+      return launch >= 34 && Math.hypot(sh.x, sh.z - 0.26) <= 8.6;
+    }
+    if (meIdx <= 3) {
+      if (launch >= 8) {
+        const ac = rttsAirChaserOf(sh.x, sh.z);
+        if (ac.idx !== meIdx) return false;
+        return ac.d <= 7.5 && ac.d + 0.8 <= ac.second;
+      }
+      const seq = rttsGroundChaserDyn(sh);
+      if (!seq || !seq.length) return false;
+      const me = S.fielders[meIdx];
+      // 찬스 판정 창(play.t 0.5~1.02초): 그 뒤 공이 외야로 빠지면 chaser가 외야수로 넘어가므로 초반 창만 본다
+      for (let k = 0; k < seq.length; k++) {
+        const g = seq[k];
+        if (g.t > 1.02) break;
+        if (g.idx !== meIdx) return false;
+        if (g.second - g.score < 0.02) return false;
+      }
+      const g0 = seq[0];
+      if (!g0 || g0.idx !== meIdx) return false;
+      if (Math.hypot(g0.x - me.x, g0.z - me.z) > 10.5) return false;
+      return true;
+    }
+    // 외야수: 낙하점이 내 구역이고 다른 야수보다 확실히 가까워야 한다
+    const ac = rttsAirChaserOf(sh.x, sh.z);
+    if (ac.idx !== meIdx) return false;
+    return ac.d <= 13.0 && ac.d + 1.2 <= ac.second;
+  }
+  function rttsChanceBall(ch) {
+    const pos = S.rttsPos, meIdx = rttsMyIdx();
+    const j = () => (Math.random() * 2 - 1);
+    const ang = RTTS_BASE_ANGLE[pos] || 0;
+    let mk;
+    if (pos === "C") {
+      if (ch.kind === "bunt") mk = () => ({ exit: 6.0 + Math.random() * 5.0, launch: -18 + Math.random() * 10, spray: j() * 40 });
+      else mk = () => ({ exit: 10 + Math.random() * 10, launch: 50 + Math.random() * 20, spray: j() * 40 });
+    } else if (meIdx <= 3) {
+      if (ch.kind === "hard") mk = () => ({ exit: 33 + Math.random() * 8, launch: -5 + Math.random() * 12, spray: ang + j() * 15 });
+      else if (ch.kind === "liner") mk = () => ({ exit: 27 + Math.random() * 9, launch: 9 + Math.random() * 12, spray: ang + j() * 12 });
+      else if (ch.kind === "pop") mk = () => ({ exit: 26 + Math.random() * 10, launch: 47 + Math.random() * 15, spray: ang + j() * 14 });
+      else mk = () => ({ exit: 25 + Math.random() * 9, launch: -9 + Math.random() * 11, spray: ang + j() * 11 });
+    } else {
+      if (ch.kind === "gap") mk = () => ({ exit: 43 + Math.random() * 9, launch: 15 + Math.random() * 11, spray: ang + j() * 18 });
+      else if (ch.kind === "dive") mk = () => ({ exit: 40 + Math.random() * 10, launch: 12 + Math.random() * 14, spray: ang + j() * 16 });
+      else if (ch.kind === "deep") mk = () => ({ exit: 44 + Math.random() * 9, launch: 27 + Math.random() * 9, spray: ang + j() * 10 });
+      else mk = () => ({ exit: 42 + Math.random() * 8, launch: 24 + Math.random() * 9, spray: ang + j() * 9 });
+    }
+    for (let n = 0; n < 70; n++) {
+      const c = mk();
+      if (rttsChanceAccept(c.exit, c.launch, c.spray, pos, meIdx, ch.kind)) return c;
+    }
+    return null;
+  }
+  // 찬스 타석: AI 타자가 반드시 공을 맞춰 내 구역으로 보낸다(도루 찬스는 타자가 지켜본다) — 투수 모드·일반 타석은 원래 decideAiBatter 결과 그대로
+  function rttsChanceOverridePlan() {
+    if (S.mode !== "rtts" || !S.rttsChance) return;
+    const ch = S.rttsChance;
+    if (ch.kind === "steal") S.aiPlan = { swing: false, inZ: inZone(S.pitchInfo.px, S.pitchInfo.py), borderDist: 0 };
+    else S.aiPlan = { swing: true, contact: true, foul: false, q: 0.55 + Math.random() * 0.2, inZ: true };
+  }
+
+  // ── 포수(C) 도루 저지: 투구가 투수 손을 떠난 순간 주자가 스타트 → 미트 포구 → 2루/3루 원터치 송구 → 아웃/세이프 ──
+  function rttsStealBegin() {
+    const ch = S.rttsChance; if (!ch || ch.kind !== "steal") return;
+    const from = ch.from, base = ch.base;
+    const runner = (S.runners || []).find((r) => !r.isBatter && (r.cur === from || r.orig === from) && (r.state === "hold" || r.state === "lead"));
+    if (!runner) { S.rttsChance = null; return; }
+    const lead = leadPoint(from);
+    const tp = basePos(base);
+    runner.x = lead.x; runner.z = lead.z; runner.cur = from; runner.orig = from; runner.dest = base; runner.state = "run"; runner.delay = 0;
+    runner.slideOn = false; runner.slideWp = null; runner.runPh = 0; runner.speed = 8.06 + Math.random() * 0.8;
+    const dist = Math.hypot(tp.x - runner.x, tp.z - runner.z);
+    S.rttsSteal = {
+      from: from, base: base, runner: runner, phase: "run", t: 0,
+      x0: runner.x, z0: runner.z, tx: tp.x, tz: tp.z, dist: dist,
+      spd: runner.speed, eta: dist / runner.speed,
+      verdict: null, throwBase: 0, windupDur: 0.50, anim: 0,
+      bx: runner.x, by: 1, bz: runner.z, ballShow: false,
+      flightT: 0, flightDur: 0, vx: 0, vy: 0, vz: 0, arrivedT: null,
+      result: null, afterT: 0, safeT: 0, coverIdx: base === 2 ? 1 : 3, coverReady: false
+    };
+    S.rttsChance = null; S.rttsPending = 0; S.rttsPendingUntil = 0;
+    rttsShowToast("도루! " + baseName(base) + "로 뛴다!", "gold");
+    showCallout("도루!", baseName(base) + " 도루 시도!", "#ffd166", 620);
+    playSound("whoosh"); buzz(18);
+  }
+  function rttsStealCatHand() {
+    const cat = RIGS.catcher;
+    if (cat && cat._handW) return cat._handW;
+    return { x: 0.22, y: 1.52, z: CATCHER_Z + 0.34 };
+  }
+  function rttsStealCatGlove() {
+    const cat = RIGS.catcher;
+    if (cat && cat._gloveW) return cat._gloveW;
+    return { x: 0.0, y: 0.92, z: CATCHER_Z + 0.5 };
+  }
+  function rttsStealThrowInput(base) {
+    const st = S.rttsSteal; if (!st) return;
+    if (st.phase === "run") {
+      S.rttsPending = base; S.rttsPendingUntil = S.t + 2.2;
+      playSound("tick"); buzz(8);
+      rttsShowToast("송구 예약 → " + baseName(base), "gold");
+      return;
+    }
+    if (st.phase === "ready") rttsStealStartThrow(base);
+  }
+  function rttsStealStartThrow(base) {
+    const st = S.rttsSteal; if (!st || st.phase !== "ready") return;
+    st.phase = "windup"; st.throwBase = base; st.anim = 0; st.windupDur = 0.50;
+    const tp = basePos(base);
+    st.throwYaw = Math.atan2(tp.x - 0, tp.z - CATCHER_Z);
+    S.throwAnim = 0;
+    const gl0 = rttsStealCatGlove();
+    st.bx = gl0.x; st.by = gl0.y; st.bz = gl0.z + 0.06;
+    st.ballShow = true;
+    rttsShowToast("송구 → " + baseName(base), "gold");
+    playSound("throw"); buzz(14);
+  }
+  function rttsStealRelease() {
+    const st = S.rttsSteal; if (!st) return;
+    const tp = basePos(st.throwBase);
+    const hd = rttsStealCatHand();
+    st.bx = hd.x; st.by = Math.max(1.25, hd.y); st.bz = hd.z + 0.05;
+    const dx = tp.x - st.bx, dz = tp.z - st.bz; const dist = Math.hypot(dx, dz);
+    const ft = Math.max(0.12, dist / 33.2);
+    st.flightDur = ft; st.flightT = 0;
+    st.vx = dx / ft; st.vz = dz / ft; st.vy = (1.02 - st.by - 0.5 * GRAV * ft * ft) / ft;
+    st.phase = "throw";
+    S.throwAnim = 0;
+    if (S.mitt) S.mitt.hold = false;
+    S.ball.visible = true; S.ball.trail = [];
+    S.ball.x = st.bx; S.ball.y = st.by; S.ball.z = st.bz;
+    playSound("whoosh");
+  }
+  function rttsStealArrive() {
+    const st = S.rttsSteal; if (!st) return;
+    const tb = st.throwBase, r = st.runner;
+    const correct = tb === st.base;
+    const rf = tb === 1 ? S.fielders[0] : (tb === 3 ? S.fielders[3] : (tb === 2 ? S.fielders[1] : null));
+    if (rf) {
+      rf.receiveT = 0.62; rf.receiveYaw = Math.atan2(0 - rf.x, CATCHER_Z - rf.z);
+      rf.postGazeT = 1.05; rf.postGazeSrc = { x: 0, z: CATCHER_Z };
+    }
+    S.ball.visible = false; S.ball.trail = [];
+    if (correct) {
+      if (r && r.state === "run") rttsStealOutcome("out", false);
+      else rttsStealOutcome("safe", false);
+    } else rttsStealOutcome("safe", true);
+  }
+  function rttsStealOutcome(res, wrong) {
+    const st = S.rttsSteal; if (!st || st.result) return;
+    st.result = res; st.phase = "after"; st.afterT = 0; st.ballShow = false;
+    const r = st.runner;
+    rttsStat("chances");
+    if (res === "out") {
+      if (r) { r.state = "out"; r.outAt = st.base; r.outT = 0; r.dest = st.base; }
+      S.outs++;
+      S.shake = Math.max(S.shake, 3.6); buzz([22, 18, 34]); hitStop = Math.max(hitStop, 0.02);
+      showCallout("도루 저지!", baseName(st.base) + " 송구 아웃!", "#ff6b6b", 950);
+      rttsShowToast("도루 저지! 아웃!", "gold");
+      commSay(commPick([`도루 저지! 포수가 ${baseName(st.base)}로 총알 송구! ${commBatter()} 아웃! ${S.outs}아웃.`, `잡았다! ${baseName(st.base)} 송구로 도루 시도 아웃! ${S.outs}아웃.`]), "out");
+      playSound("out");
+      if (S.rttsStats) S.rttsStats.stealsCaught = (S.rttsStats.stealsCaught || 0) + 1;
+    } else {
+      S.shake = Math.max(S.shake, 1.4);
+      showCallout("세이프!", wrong ? "다른 베이스로 송구!" : baseName(st.base) + " 도루 성공", "#4ade80", 850);
+      rttsShowToast(wrong ? "세이프! 도루 허용" : "세이프! 도루 성공", "red");
+      commSay(wrong ? `세이프! 송구가 빗나가며 ${commBatter()} 도루 성공.` : `세이프! ${commBatter()}, ${baseName(st.base)} 도루에 성공합니다.`, "hit");
+      playSound("safe");
+    }
+    updateHUD();
+  }
+  function rttsStealFinish() {
+    const st = S.rttsSteal; if (!st) return;
+    const res = st.result || "safe";
+    const v = st.verdict || { type: "ball" };
+    S.rttsSteal = null; S.rttsPending = 0; S.rttsPendingUntil = 0;
+    if (S.mitt) S.mitt.hold = false;
+    S.mitt = null;
+    S.ball.visible = false; S.ball.trail = []; S.ball.vx = 0; S.ball.vy = 0; S.ball.vz = 0;
+    S.throwAnim = 0;
+    const nb = [!!S.bases[0], !!S.bases[1], !!S.bases[2]];
+    nb[st.from - 1] = false;
+    if (res === "safe") nb[st.base - 1] = true;
+    S.bases = nb;
+    const cf = S.fielders[st.coverIdx];
+    if (cf) { cf.x = cf.hx; cf.z = cf.hz; cf.tx = cf.hx; cf.tz = cf.hz; cf.vx = 0; cf.vz = 0; cf.receiveT = 0; cf.postGazeT = 0; cf._coverSprint = false; }
+    syncRunnersFromBases();
+    updateHUD();
+    // 일시정지·모드 변경으로 판정이 바뀌지 않게 현재 phase를 확인하고 이어 간다 (phase는 아직 "play")
+    if (S.outs >= 3) {
+      S.phase = "dead"; S.balls = 0; S.strikes = 0;
+      after(1.15, () => { if (S.phase === "dead") afterPlay(); });
+    } else if (v.type === "strike") {
+      after(0.30, () => { if (S.phase === "play" && !S.rttsSteal) resolveStrike(v.title || "스트라이크!", v.sub || null); });
+    } else {
+      after(0.30, () => { if (S.phase === "play" && !S.rttsSteal) resolveBall(); });
+    }
+  }
+  function rttsStealAbort() {
+    const st = S.rttsSteal; if (!st) return;
+    if (st.result == null) { st.result = "safe"; }
+    rttsStealFinish();
+  }
+  function rttsStealOnCatch(mt, v) {
+    const st = S.rttsSteal; if (!st) return;
+    if (S.mitt) S.mitt.hold = true;
+    S.ball.trail = [];
+    st.verdict = { type: v, title: (mt && mt.vTitle) ? mt.vTitle : null, sub: (mt && mt.vSub) ? mt.vSub : null };
+    if (st.phase === "run") {
+      st.phase = "ready"; st.safeT = 0;
+      S.play = null; S.phase = "play";   // 수비 컨트롤 구간(필더 고정 · rttsStealTick이 직접 굴린다)
+      rttsShowToast("도루! " + baseName(st.base) + " 송구!", "gold");
+      updateHUD();
+    }
+    if (S.rttsPending && S.t <= S.rttsPendingUntil) {
+      const base = S.rttsPending; S.rttsPending = 0;
+      rttsStealStartThrow(base);
+    }
+  }
+  function rttsStealTick(dt) {
+    const st = S.rttsSteal; if (!st) return;
+    st.t += dt;
+    const r = st.runner;
+    if (r && r.state === "run") {
+      const dx = st.tx - r.x, dz = st.tz - r.z; const d = Math.hypot(dx, dz); const step = st.spd * dt;
+      if (d <= step || d < 0.04) { r.x = st.tx; r.z = st.tz; r.cur = st.base; r.dest = st.base; r.state = "hold"; st.arrivedT = st.t; }
+      else { r.x += dx / d * step; r.z += dz / d * step; }
+    }
+    const cf = S.fielders[st.coverIdx];
+    if (cf && !st.coverReady) {
+      const dx = st.tx - cf.x, dz = st.tz - cf.z, d = Math.hypot(dx, dz);
+      if (d <= 0.3) { cf.x = st.tx; cf.z = st.tz; st.coverReady = true; cf.vx = 0; cf.vz = 0; }
+      else { const step = Math.min(d, 9.4 * dt); cf.x += dx / d * step; cf.z += dz / d * step; }
+      cf.tx = st.tx; cf.tz = st.tz; cf.runPh = (cf.runPh || 0) + dt * 12.5;
+    }
+    if (cf && st.coverReady && (st.phase === "ready" || st.phase === "windup" || st.phase === "throw")) {
+      cf.receiveYaw = Math.atan2(0 - cf.x, CATCHER_Z - cf.z);
+      cf.receiveT = Math.max(cf.receiveT || 0, 0.25);
+    }
+    if (st.phase === "ready") {
+      const gl = rttsStealCatGlove();
+      st.bx = gl.x; st.by = gl.y; st.bz = gl.z + 0.065;
+      st.ballShow = true;
+      if (st.arrivedT != null) { st.safeT += dt; if (st.safeT > 0.28) rttsStealOutcome("safe", false); }
+    } else if (st.phase === "windup") {
+      st.anim += dt / st.windupDur;
+      S.throwAnim = clamp(st.anim, 0, 1.02);
+      const gl = rttsStealCatGlove(), hd = rttsStealCatHand();
+      const k = clamp((st.anim - 0.22) / 0.3, 0, 1);
+      st.bx = lerp(gl.x, hd.x, k); st.by = lerp(gl.y, hd.y, k); st.bz = lerp(gl.z, hd.z, k);
+      st.ballShow = true;
+      if (st.anim >= 1) rttsStealRelease();
+    } else if (st.phase === "throw") {
+      st.flightT += dt;
+      S.ball.vy += GRAV * dt;
+      st.bx += st.vx * dt; st.by += st.vy * dt; st.bz += st.vz * dt;
+      st.ballShow = true;
+      S.ball.visible = true; S.ball.x = st.bx; S.ball.y = st.by; S.ball.z = st.bz;
+      S.ball.trail.push({ x: st.bx, y: st.by, z: st.bz }); if (S.ball.trail.length > 12) S.ball.trail.shift();
+      const tx = basePos(st.throwBase);
+      const d = Math.hypot(st.bx - tx.x, st.bz - tx.z);
+      if (d < 1.5 || st.by < 0.22 || st.flightT > 2.4) rttsStealArrive();
+    } else if (st.phase === "after") {
+      st.afterT += dt;
+      if (st.result === "out" && cf && cf._gloveW) { st.bx = cf._gloveW.x; st.by = cf._gloveW.y; st.bz = cf._gloveW.z; st.ballShow = true; }
+      else st.ballShow = false;
+      if (st.afterT >= 1.25) rttsStealFinish();
+    }
+  }
+  // 다이빙이 끝난 내 선수의 기상(get-up) 전환: dive 포즈 1.00(kneel)→1.35(stand)를 0.34초에 걸쳐 이어 준다
+  function rttsDiveRecoverTick(dt) {
+    const ent = rttsEntity(); if (!ent) return;
+    if (ent.diveT > 0) { S.rttsWasDiving = true; return; }
+    if (S.rttsWasDiving) {
+      S.rttsWasDiving = false;
+      if (!(ent._diveRecover != null && ent._diveRecover < 1)) ent._rttsGetUp = 0.34;
+    }
+    if (ent._rttsGetUp > 0) ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);
+  }
+  // 포수(내 선수) 도루 저지 송구 포즈 — syncCatcherAndUmp에서 호출
+  function rttsStealCatcherPose(now, dtc, cat) {
+    const st = S.rttsSteal; if (!st) return false;
+    if (st.phase !== "windup" && st.phase !== "throw" && st.phase !== "after") return false;
+    const tp = basePos(st.base);
+    const destYaw = Math.atan2(tp.x - 0, tp.z - CATCHER_Z);
+    let yaw = destYaw, armVal = 1.0;
+    if (st.phase === "windup") {
+      const tu = clamp(st.anim / 0.82, 0, 1); const te = tu * tu * (3 - 2 * tu);
+      yaw = destYaw * te;
+      armVal = clamp(st.anim, 0, 1);
+    } else {
+      const fk = clamp(1 - (st.flightT || 0) / 0.34, 0, 1);
+      armVal = 1.0 + fk * 0.35;
+    }
+    cat.root.position.set(0, 0, CATCHER_Z);
+    cat.root.rotation.set(0, yaw, 0);
+    poseFielder(cat, "throw", { arm: armVal, now: now, dt: dtc, seed: 5.3, infield: true, gaze: 0, windupDur: st.windupDur || 0.5 });
+    if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); cat._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+    if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); cat._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
+    return true;
+  }
+  // 버튼 눌림 즉각 피드백(짧은 눌림 scale)
+  function rttsBtnPressFx(el) {
+    if (!el || !el.classList) return;
+    el.classList.add("press");
+    try { clearTimeout(el._pressT); el._pressT = setTimeout(() => { try { el.classList.remove("press"); } catch (e) {} }, 120); } catch (e) {}
+  }
+
   // Test hooks (used by the headless engine simulation; harmless in the phone app)
   window.__BB = {
     S: S, cam: cam, particles: particles,
@@ -11424,7 +12085,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     setPos: rttsSetPos, throwTo: rttsThrowInput, dive: rttsDive, skip: rttsSkip,
     entity: function () { return rttsEntity(); }, myIdx: rttsMyIdx, predict: rttsPredictPoint,
     stats: function () { return S.rttsStats; }, biasHit: rttsBiasHit, startThrow: rttsStartThrow,
-    holderStart: rttsHoldBall, releaseAi: releaseRttsPitch, updateHUD: updateRttsHUD
+    holderStart: rttsHoldBall, releaseAi: releaseRttsPitch, updateHUD: updateRttsHUD,
+    chance: function () { return S.rttsChance; }, steal: function () { return S.rttsSteal; },
+    rollChance: rttsRollChance, forceChance: function (ch) { S.rttsChance = ch; }, plan: rttsAtBatPlan,
+    simPA: rttsSimOnePA, chanceBall: rttsChanceBall, shotAir: rttsShotAir, chaserAir: rttsAirChaserOf
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
