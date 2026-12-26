@@ -4678,6 +4678,59 @@ window.addEventListener("unhandledrejection", function(ev) {
     // far background outside the park (behind the stands) — dark neutral so no bright seams peek through
     g.fillStyle = "#0a1522";
     g.beginPath(); g.rect(0, 0, S, S); g.arc(cx, cy, 126 * k, 0, Math.PI * 2, true); g.fill("evenodd");
+    // ── 파울 구역 재구성: 사이드 스탠드 벽·코너·백스톱을 따라 끊김 없이 이어지는 워닝트랙(흙) ──
+    //   + 스탠드 바깥 지면은 어둡게 칠해 구장 밖으로 밝은 잔디가 비쳐 보이지 않게 한다 (드로우콜 0)
+    (function foulGroundPaint() {
+      const d = { x: 46.75 / 86.05, z: 72.25 / 86.05 }, nn = { x: 0.8396, z: -0.5433 };
+      const A = { x: 19.5 + nn.x * 17.5, z: -6 + nn.z * 17.5 };   // addWing()의 사이드 스탠드 벽 앞선 시작점
+      const aCross = 80.58, aStart = -16;
+      const trk = "#7a5532", trkHi = "rgba(255,255,255,0.10)";
+      g.save();
+      g.strokeStyle = trk; g.lineCap = "butt";
+      // 1) 백스톱 홈 보울 앞 링 (r 12.6~16.3, 보울과 같은 106°~254° 구간)
+      g.lineWidth = 3.7 * k;
+      g.beginPath(); g.arc(cx, cy, 14.45 * k, -16 * Math.PI / 180, -164 * Math.PI / 180, true); g.stroke();
+      // 1b) 보울 끝(106°)에서 사이드 스탠드 벽 스트립(보울 뒤)까지 이어지는 전이 쐐기 (보울에 가려짐)
+      [1, -1].forEach(function (sd) {
+        var t = 106 * Math.PI / 180;
+        var o = [sd * 16.3 * Math.sin(t), 16.3 * Math.cos(t)], i2 = [sd * 12.6 * Math.sin(t), 12.6 * Math.cos(t)];
+        var wO = [sd * (A.x + d.x * (-12)), A.z + d.z * (-12)];
+        var wI = [sd * (A.x + d.x * (-12) - nn.x * 4.2), A.z + d.z * (-12) - nn.z * 4.2];
+        g.fillStyle = trk;
+        g.beginPath(); g.moveTo(wx(i2[0]), wz(i2[1])); g.lineTo(wx(wI[0]), wz(wI[1])); g.lineTo(wx(wO[0]), wz(wO[1])); g.lineTo(wx(o[0]), wz(o[1])); g.closePath(); g.fill();
+      });
+      // 2) 코너 링: 외야 워닝트랙(r 86.7~92)을 코너 벽(r 93.8)까지 이어 파울 쪽 트랙과 접합
+      [1, -1].forEach(function (sd) {
+        var a1 = sd > 0 ? 33.5 : 127.5, a2 = sd > 0 ? 52.5 : 146.5;
+        g.beginPath(); g.arc(cx, cy, 90.15 * k, a1 * Math.PI / 180, a2 * Math.PI / 180, false); g.stroke();
+      });
+      // 3) 사이드 스탠드 벽 앞 4.2m 폭 스트립 (스타트 -16m~코너 교차점)
+      [1, -1].forEach(function (sd) {
+        function wp(a, b) { return [sd * (A.x + d.x * a + nn.x * (b - 17.5)), (A.z + d.z * a + nn.z * (b - 17.5))]; }
+        var q0 = wp(aStart, 17.5), q1 = wp(aCross, 17.5), q2 = wp(aCross, 13.3), q3 = wp(aStart, 13.3);
+        g.fillStyle = trk;
+        g.beginPath(); g.moveTo(wx(q0[0]), wz(q0[1])); g.lineTo(wx(q1[0]), wz(q1[1])); g.lineTo(wx(q2[0]), wz(q2[1])); g.lineTo(wx(q3[0]), wz(q3[1])); g.closePath(); g.fill();
+        g.strokeStyle = trkHi; g.lineWidth = 0.16 * k;
+        g.beginPath(); g.moveTo(wx(q3[0]), wz(q3[1])); g.lineTo(wx(q2[0]), wz(q2[1])); g.stroke();
+      });
+      g.restore();
+      // 4) 스탠드 외곽 실루엣 바깥은 어두운 지면(#0a1522)으로: 외야 r118 아크 → 사이드 윙 바깥선 → 홈 보울 r47
+      var fp = [];
+      for (var i = 0; i <= 26; i++) { var th = (64 - 128 * i / 26) * Math.PI / 180; fp.push([118 * Math.sin(th), 118 * Math.cos(th)]); }
+      fp.push([-96.48, 46.69]);   // 왼쪽 윙 바깥 모서리
+      fp.push([-41.04, -38.99]);  // 왼쪽 윙 연장 시작(바깥선)
+      fp.push([47 * Math.sin(-133.5 * Math.PI / 180), 47 * Math.cos(-133.5 * Math.PI / 180)]);
+      for (var j = 1; j <= 24; j++) { var t2 = (-133.5 - 93 * j / 24) * Math.PI / 180; fp.push([47 * Math.sin(t2), 47 * Math.cos(t2)]); }
+      fp.push([41.04, -38.99]);
+      fp.push([96.48, 46.69]);
+      g.save();
+      g.fillStyle = "#0a1522";
+      g.beginPath(); g.rect(0, 0, S, S);
+      g.moveTo(wx(fp[0][0]), wz(fp[0][1]));
+      for (var m = 1; m < fp.length; m++) g.lineTo(wx(fp[m][0]), wz(fp[m][1]));
+      g.closePath(); g.fill("evenodd");
+      g.restore();
+    })();
     // foul lines
     const FL = FENCE_DIST * Math.SQRT1_2;
     g.strokeStyle = "rgba(248,250,252,0.92)"; g.lineWidth = 0.16 * k; g.lineCap = "butt";
@@ -4905,6 +4958,71 @@ window.addEventListener("unhandledrejection", function(ev) {
     return c;
   }
 
+  // ── 파울 구역 재구성용 텍스처 3종 (캔버스 1장씩 → 재질/메시 병합으로 드로우콜 절약) ──
+  function paintFoulWall() {
+    // 8m × 1.5m 반복 패딩 벽 타일: 네이비 퀼팅 패널 + 8m마다 LIONS 붉은 띠(세로 각인)
+    const W = 512, H = 96, c = mkCanvas(W, H), g = c.getContext("2d");
+    g.fillStyle = "#123a5e"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 16; i++) {
+      const x = i * 32;
+      const gr = g.createLinearGradient(x, 0, x + 32, 0);
+      gr.addColorStop(0, "rgba(0,0,0,0.30)"); gr.addColorStop(0.12, "rgba(255,255,255,0.10)");
+      gr.addColorStop(0.55, "rgba(255,255,255,0.02)"); gr.addColorStop(0.88, "rgba(0,0,0,0.08)"); gr.addColorStop(1, "rgba(0,0,0,0.34)");
+      g.fillStyle = gr; g.fillRect(x, 0, 32, H);
+      g.fillStyle = "rgba(0,0,0,0.42)"; g.fillRect(x, 0, 2, H);
+      g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(x + 2, 0, 1, H);
+    }
+    g.fillStyle = "rgba(0,0,0,0.34)"; g.fillRect(0, H / 2 - 1, W, 2.4);
+    g.fillStyle = "rgba(255,255,255,0.09)"; g.fillRect(0, H / 2 + 1.4, W, 1.2);
+    const bw = Math.round(1.25 / 8 * W);
+    g.fillStyle = "#8f1d29"; g.fillRect(0, 0, bw, H);
+    const bg = g.createLinearGradient(0, 0, bw, 0);
+    bg.addColorStop(0, "rgba(0,0,0,0.28)"); bg.addColorStop(0.5, "rgba(255,255,255,0.08)"); bg.addColorStop(1, "rgba(0,0,0,0.32)");
+    g.fillStyle = bg; g.fillRect(0, 0, bw, H);
+    // 붉은 띠 안 흰 세로 핀스트라이프 2줄 (팀 컬러 밴드)
+    g.fillStyle = "rgba(247,250,252,0.88)"; g.fillRect(bw * 0.30, 0, 4, H); g.fillRect(bw * 0.62, 0, 4, H);
+    g.fillStyle = "#f5c542"; g.fillRect(bw - 5, 0, 5, H);
+    g.fillStyle = "rgba(0,0,0,0.28)"; g.fillRect(bw - 7, 0, 2, H);
+    return c;
+  }
+  function paintBullpenTex() {
+    // 16m × 6.4m 불펜 평면 (위쪽 = 뒤/스탠드 쪽): 잔디 + 마운드 2개 + 홈플레이트 2개
+    const W = 512, H = 205, c = mkCanvas(W, H), g = c.getContext("2d");
+    const kx = W / 16;
+    g.fillStyle = "#175c30"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.05)"; g.fillRect(i * W / 8, 0, W / 8, H); }
+    const rnd = mulberry32(8821);
+    for (let i = 0; i < 1400; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.05)"; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
+    const mu = [51.3, 59.3], mv = 14.95, pv = 11.7;   // world u / v (불펜 평면 좌표)
+    for (let i = 0; i < 2; i++) {
+      const mx = (mu[i] - 47.5) * kx, my = (1 - (mv - 10.9) / 6.4) * H;
+      const px = (mu[i] - 47.5) * kx, py = (1 - (pv - 10.9) / 6.4) * H;
+      const pg = g.createRadialGradient(px, py, 2, px, py, 0.98 * kx);
+      pg.addColorStop(0, "#8d5f39"); pg.addColorStop(0.8, "#845734"); pg.addColorStop(1, "rgba(120,80,46,0)");
+      g.fillStyle = pg; g.beginPath(); g.arc(px, py, 0.98 * kx, 0, Math.PI * 2); g.fill();
+      const rg = g.createRadialGradient(mx - 3, my - 3, 2, mx, my, 1.78 * kx);
+      rg.addColorStop(0, "#a97648"); rg.addColorStop(0.55, "#8d5f39"); rg.addColorStop(0.96, "#7b5230"); rg.addColorStop(1, "rgba(90,60,34,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(mx, my, 1.78 * kx, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(245,248,252,0.40)"; g.lineWidth = 2.2; g.beginPath(); g.arc(mx, my, 2.25 * kx, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#f4f7fa"; g.fillRect(mx - 0.30 * kx, my - 0.065 * kx - 2, 0.60 * kx, 0.13 * kx + 4);
+      g.save(); g.translate(px, py); g.beginPath(); g.moveTo(-0.2 * kx, 0.2 * kx); g.lineTo(0.2 * kx, 0.2 * kx); g.lineTo(0.2 * kx, 0.02 * kx); g.lineTo(0, -0.2 * kx); g.lineTo(-0.2 * kx, 0.02 * kx); g.closePath(); g.fillStyle = "#f6f9fb"; g.fill(); g.restore();
+    }
+    const vg = g.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0, "rgba(0,0,0,0.22)"); vg.addColorStop(0.25, "rgba(0,0,0,0)"); vg.addColorStop(0.85, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.16)");
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    return c;
+  }
+  function paintNetTex() {
+    const S = 64, c = mkCanvas(S, S), g = c.getContext("2d");
+    g.clearRect(0, 0, S, S);
+    g.strokeStyle = "rgba(214,228,242,0.62)"; g.lineWidth = 1.2;
+    for (let i = 0; i <= S; i += 8) {
+      g.beginPath(); g.moveTo(i + 0.5, 0); g.lineTo(i + 0.5, S); g.stroke();
+      g.beginPath(); g.moveTo(0, i + 0.5); g.lineTo(S, i + 0.5); g.stroke();
+    }
+    return c;
+  }
+
   // Ragged dusty wear patch (transparent PNG canvas) for batters' boxes, mound landing & basepaths
   function paintWornPatch(seed) {
     const S = 256, c = mkCanvas(S, S), g = c.getContext("2d"), rnd = mulberry32(seed || 77);
@@ -5087,7 +5205,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     scene.add(stars);
 
     // large park ground beyond the walls
-    const outer = new T3.Mesh(new T3.CircleGeometry(430, 48), new T3.MeshLambertMaterial({ color: 0x0a2414 }));
+    const outer = new T3.Mesh(new T3.CircleGeometry(430, 48), new T3.MeshLambertMaterial({ color: 0x0a1522 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.08;
     worldGroup.add(outer);
   }
@@ -5288,6 +5406,44 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (u >= 1) fenceShake = null;
   }
 
+  // ── 경량 병합 지오메트리 빌더 (파울 구역 재구성: 재질별 1메시로 합쳐 드로우콜 최소화) ──
+  function mergeBuilder() {
+    const pos = [], uv = [], idx = [];
+    return {
+      quad: function (a, b, c, d, ua, ub, uc, ud) {
+        const n = pos.length / 3;
+        pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+        uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1], ud[0], ud[1]);
+        idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      },
+      tri: function (a, b, c, ua, ub, uc) {
+        const n = pos.length / 3;
+        pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+        idx.push(n, n + 1, n + 2);
+      },
+      build: function (mat) {
+        const g = new T3.BufferGeometry();
+        g.setAttribute("position", new T3.Float32BufferAttribute(pos, 3));
+        g.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx); g.computeVertexNormals();
+        const m = new T3.Mesh(g, mat); m.receiveShadow = false; m.castShadow = false;
+        return m;
+      }
+    };
+  }
+  // 로컬 프레임 상자: O(xz) + ex*a + ez*b, y 위쪽. 6면 생성, UV는 (a/tu, y/tv) 미터 타일
+  function mbox(B, O, ex, ez, a0, a1, b0, b1, y0, y1, tu, tv) {
+    tu = tu || 1; tv = tv || 1;
+    function P(a, b, y) { return [O[0] + ex[0] * a + ez[0] * b, y, O[1] + ex[1] * a + ez[1] * b]; }
+    function U(t, y) { return [t / tu, y / tv]; }
+    B.quad(P(a0, b1, y0), P(a1, b1, y0), P(a1, b1, y1), P(a0, b1, y1), U(a0, y0), U(a1, y0), U(a1, y1), U(a0, y1));
+    B.quad(P(a1, b0, y0), P(a0, b0, y0), P(a0, b0, y1), P(a1, b0, y1), U(a1, y0), U(a0, y0), U(a0, y1), U(a1, y1));
+    B.quad(P(a1, b0, y0), P(a1, b1, y0), P(a1, b1, y1), P(a1, b0, y1), U(b0, y0), U(b1, y0), U(b1, y1), U(b0, y1));
+    B.quad(P(a0, b1, y0), P(a0, b0, y0), P(a0, b0, y1), P(a0, b1, y1), U(b1, y0), U(b0, y0), U(b0, y1), U(b1, y1));
+    B.quad(P(a0, b0, y1), P(a1, b0, y1), P(a1, b1, y1), P(a0, b1, y1), U(a0, b0), U(a1, b0), U(a1, b1), U(a0, b1));
+    B.quad(P(a0, b1, y0), P(a1, b1, y0), P(a1, b0, y0), P(a0, b0, y0), U(a0, b1), U(a1, b1), U(a1, b0), U(a0, b0));
+  }
   function buildStadium() {
     const half = Math.PI / 4;
     const FL = FENCE_DIST * Math.SQRT1_2;
@@ -5346,15 +5502,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     const darkMat = new T3.MeshLambertMaterial({ color: 0x091625, side: T3.DoubleSide });
     // backstop wall behind home plate (clean padded panels, discreet crest)
     const bsTex = toTexture(paintBackstopWall()); bsTex.wrapS = T3.RepeatWrapping; bsTex.repeat.set(3, 1);
-    const bsWall = makeArcWall(15.6, 0, 1.32, 108, 252, 48, new T3.MeshLambertMaterial({ map: bsTex, side: T3.BackSide }));
+    const bsWall = makeArcWall(15.6, 0, 1.32, 106, 254, 48, new T3.MeshLambertMaterial({ map: bsTex, side: T3.BackSide }));
     worldGroup.add(bsWall);
     // backstop rail
-    worldGroup.add(makeArcWall(15.55, 1.32, 1.44, 108, 252, 48, new T3.MeshStandardMaterial({ color: 0x9fb3c8, roughness: 0.5, side: T3.DoubleSide })));
+    worldGroup.add(makeArcWall(15.55, 1.32, 1.44, 106, 254, 48, new T3.MeshStandardMaterial({ color: 0x9fb3c8, roughness: 0.5, side: T3.DoubleSide })));
     // home-plate seating bowl: lower + upper deck rising behind the backstop
     worldGroup.add(makeArcBowl(16.3, 1.44, 24.6, 5.9, 106, 254, 32, 6.5, crowdMat));
     worldGroup.add(makeArcBowl(24.6, 5.9, 25.4, 6.25, 106, 254, 32, 6.5, concreteMat));
-    worldGroup.add(makeArcBowl(25.4, 6.25, 41.5, 14.6, 112, 248, 32, 6.5, crowdMat));
-    worldGroup.add(makeArcBowl(41.5, 14.6, 41.5, 16.0, 108, 252, 32, 6.5, darkMat));
+    worldGroup.add(makeArcBowl(25.4, 6.25, 41.5, 14.6, 106, 254, 32, 6.5, crowdMat));
+    worldGroup.add(makeArcBowl(41.5, 14.6, 41.5, 16.0, 106, 254, 32, 6.5, darkMat));
     // top fascia / roof line
     worldGroup.add(makeArcBowl(41.6, 16.0, 46, 17.4, 106, 254, 32, 6.5, darkMat));
     // outfield stands behind the fence
@@ -5369,15 +5525,17 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dx = p1.x - p0.x, dz = p1.z - p0.z, len = Math.hypot(dx, dz);
       const nx = side * dz / len, nz = -side * dx / len; // outward normal (away from fair territory)
       // check it points outside: for side=+1 line dir(+1,+1) normalized; normal (dz,-dx) = (+,-) → away from origin ✓
-      const o1 = 17.5, o2 = 36, yTop = 12.8, yBot = 1.5, steps = 8;
+      const o1 = 17.5, o2 = 36, yTop = 12.8, yBot = 1.5, steps = 10;
+      const back = 16;   // 홈 보울 뒤로 16m 연장: 보울 끝과 윙 스탠드 사이의 하늘 슬릿/틈을 없앤다(보울 뒤에 가려짐)
+      const L = len + back;
       const pos = [], uv = [], idx = [];
       for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const bx = p0.x + dx * t, bz = p0.z + dz * t;
+        const dist = -back + L * (i / steps);
+        const bx = p0.x + dx / len * dist, bz = p0.z + dz / len * dist;
         const ix = bx + nx * o1, iz = bz + nz * o1;
         const ox = bx + nx * o2, oz = bz + nz * o2;
         pos.push(ix, yBot, iz, ox, yTop, oz);
-        uv.push(i * (len / steps) / 6.5, 0, i * (len / steps) / 6.5, Math.hypot(o2 - o1, yTop - yBot) / 6.5);
+        uv.push(dist / 6.5, 0, dist / 6.5, Math.hypot(o2 - o1, yTop - yBot) / 6.5);
         if (i < steps) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
       }
       const geo = new T3.BufferGeometry();
@@ -5385,26 +5543,173 @@ window.addEventListener("unhandledrejection", function(ev) {
       geo.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx); geo.computeVertexNormals();
       worldGroup.add(new T3.Mesh(geo, crowdMat));
-      // low front wall along the stands
-      const wgeo = new T3.BufferGeometry();
-      const wpos = [], wuv = [], widx = [];
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const bx = p0.x + dx * t, bz = p0.z + dz * t;
-        const ix = bx + nx * o1, iz = bz + nz * o1;
-        wpos.push(ix, 0, iz, ix, yBot + 0.1, iz);
-        wuv.push(i * (len / steps) / 6, 0, i * (len / steps) / 6, 0.2);
-        if (i < steps) { const b = i * 2; widx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
-      }
-      const wgeo2 = new T3.BufferGeometry();
-      wgeo2.setAttribute("position", new T3.Float32BufferAttribute(wpos, 3));
-      wgeo2.setAttribute("uv", new T3.Float32BufferAttribute(wuv, 2));
-      wgeo2.setIndex(widx); wgeo2.computeVertexNormals();
-      worldGroup.add(new T3.Mesh(wgeo2, new T3.MeshLambertMaterial({ color: 0x0c2436, side: T3.DoubleSide })));
     }
     addWing(1); addWing(-1);
 
-    // dugouts removed per user request (looked like sheds protruding into foul territory)
+    // ── 파울 구역 재구성(경량): 패딩 사이드 펜스 · 코너 마감 · 더그아웃 · 불펜 · 파울 폴 기단 ──
+    //  · 기존 윙 스탠드 윗면(파울 라인 바깥 17.5~36m·높이 1.5~12.8m)·홈 보울 반지름·백스톱 벽은 그대로 두어
+    //    foulStandsSurf() 좌표와 100% 일치시킨다. 새 메시는 재질별 1개로 병합(총 +6 드로우콜),
+    //    Lambert/Basic만 사용하고 그림자 없음 — 저사양 태블릿에서도 부담 0.
+    (function buildFoulRecon() {
+      const foulWallTex = toTexture(paintFoulWall());
+      foulWallTex.wrapS = foulWallTex.wrapT = T3.RepeatWrapping;
+      const bullpenTex = toTexture(paintBullpenTex());
+      const netTex = toTexture(paintNetTex());
+      netTex.wrapS = netTex.wrapT = T3.RepeatWrapping;
+      const padMat = new T3.MeshLambertMaterial({ map: foulWallTex, side: T3.DoubleSide });
+      const yellowMat = new T3.MeshLambertMaterial({ color: 0xf5c542, side: T3.DoubleSide });
+      const concMat = new T3.MeshLambertMaterial({ color: 0x091625, side: T3.DoubleSide });
+      const woodMat = new T3.MeshLambertMaterial({ color: 0x5c3a1c, side: T3.DoubleSide });
+      const penMat = new T3.MeshLambertMaterial({ map: bullpenTex, side: T3.DoubleSide });
+      const netMat = new T3.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.18, depthWrite: false, side: T3.DoubleSide });
+      const Bpad = mergeBuilder(), Byel = mergeBuilder(), Bconc = mergeBuilder(), Bwood = mergeBuilder(), Bpen = mergeBuilder(), Bnet = mergeBuilder();
+      const D2R = Math.PI / 180;
+
+      // 병합 헬퍼: 원호 패딩 벽 / 원호 노랑 난간 / 수평 원호 띠 / n각 기둥
+      function arcWallQ(B, r, y0, y1, th1, th2, segs, tu, tv, u0) {
+        var a1 = th1 * D2R, a2 = th2 * D2R, u = u0 || 0;
+        for (var i = 0; i < segs; i++) {
+          var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+          var s0 = Math.sin(t0), c0 = Math.cos(t0), s1 = Math.sin(t1), c1 = Math.cos(t1);
+          var du = Math.abs(t1 - t0) * r / tu;
+          B.quad([s0 * r, y0, c0 * r], [s1 * r, y0, c1 * r], [s1 * r, y1, c1 * r], [s0 * r, y1, c0 * r],
+            [u, 0], [u + du, 0], [u + du, (y1 - y0) / tv], [u, (y1 - y0) / tv]);
+          u += du;
+        }
+        return u;
+      }
+      function arcRailQ(B, r, y, th1, th2, segs, w, h) {
+        var a1 = th1 * D2R, a2 = th2 * D2R, ri = r - w / 2, ro = r + w / 2;
+        for (var i = 0; i < segs; i++) {
+          var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+          var s0 = Math.sin(t0), c0 = Math.cos(t0), s1 = Math.sin(t1), c1 = Math.cos(t1);
+          B.quad([ri * s0, y + h, ri * c0], [ri * s1, y + h, ri * c1], [ro * s1, y + h, ro * c1], [ro * s0, y + h, ro * c0], [0, 0], [1, 0], [1, 1], [0, 1]);
+          B.quad([ri * s0, y, ri * c0], [ri * s1, y, ri * c1], [ri * s1, y + h, ri * c1], [ri * s0, y + h, ri * c0], [0, 0], [1, 0], [1, 1], [0, 1]);
+          B.quad([ro * s1, y, ro * c1], [ro * s0, y, ro * c0], [ro * s0, y + h, ro * c0], [ro * s1, y + h, ro * c1], [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+      }
+      function annulusQ(B, r1, r2, y, th1, th2, segs) {
+        var a1 = th1 * D2R, a2 = th2 * D2R;
+        for (var i = 0; i < segs; i++) {
+          var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+          B.quad([Math.sin(t0) * r1, y, Math.cos(t0) * r1], [Math.sin(t0) * r2, y, Math.cos(t0) * r2],
+                 [Math.sin(t1) * r2, y, Math.cos(t1) * r2], [Math.sin(t1) * r1, y, Math.cos(t1) * r1], [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+      }
+      function ngonQ(B, x, z, r, y0, y1, n) {
+        for (var i = 0; i < n; i++) {
+          var t0 = i / n * Math.PI * 2, t1 = (i + 1) / n * Math.PI * 2;
+          var p0 = [x + Math.sin(t0) * r, z + Math.cos(t0) * r], p1 = [x + Math.sin(t1) * r, z + Math.cos(t1) * r];
+          B.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+          B.tri([x, y1, z], [p0[0], y1, p0[1]], [p1[0], y1, p1[1]], [0, 0], [1, 0], [1, 1]);
+        }
+      }
+
+      // ── 홈 보울: 백스톱 벽 뒤 0.75m 틈(스탠드 밑 들뜬 틈)을 덮는 상판 링 ──
+      annulusQ(Bconc, 15.56, 16.34, 1.45, 106, 254, 28);
+
+      [1, -1].forEach(function (side) {
+        const p0 = { x: side * 19.5, z: -6.0 }, p1 = { x: side * (FL + 1.2), z: FL + 1.2 };
+        const ldx = p1.x - p0.x, ldz = p1.z - p0.z, len = Math.hypot(ldx, ldz);
+        const eD = [ldx / len, ldz / len];
+        const eN = [side * ldz / len, -side * ldx / len];   // 바깥쪽 법선 (+x,-z 방향)
+        const O = [p0.x, p0.z];
+        function W(a, b, y) { return [O[0] + eD[0] * a + eN[0] * b, y, O[1] + eD[1] * a + eN[1] * b]; }
+        // 벽 앞선(b=17.5)이 외야 스탠드 앞 반지름(r=93.8)과 만나는 지점
+        const c0x = O[0] + eN[0] * 17.5, c0z = O[1] + eN[1] * 17.5;
+        const cd = c0x * eD[0] + c0z * eD[1];
+        const aCross = -cd + Math.sqrt(cd * cd - (c0x * c0x + c0z * c0z - 93.8 * 93.8));
+        const aC0 = -16;                        // 보울 뒤로 16m 연장된 시작점(보울에 가려짐)
+        const aRamp = 72;                       // 여기서부터 벽 높이 1.5→3.5m로 올라가 외야 스탠드 앞벽과 만난다
+        const hAt = function (a) { return a <= aRamp ? 1.5 : 1.5 + (a - aRamp) / (aCross - aRamp) * 2.0; };
+        const aSeg = [aC0, 8, 28, 48, aRamp, aCross];
+        // 패딩 벽면 (8m×1.5m 타일)
+        for (var i = 0; i < aSeg.length - 1; i++) {
+          var aa = aSeg[i], ab = aSeg[i + 1], ha = hAt(aa), hb = hAt(ab);
+          Bpad.quad(W(aa, 17.5, 0), W(ab, 17.5, 0), W(ab, 17.5, hb), W(aa, 17.5, ha),
+            [(aa - aC0) / 8, 0], [(ab - aC0) / 8, 0], [(ab - aC0) / 8, hb / 1.5], [(aa - aC0) / 8, ha / 1.5]);
+        }
+        // 상단 노랑 난간 (벽 높이를 따라감)
+        for (var j = 0; j < aSeg.length - 1; j++) {
+          var ja = aSeg[j], jb = aSeg[j + 1], ya = hAt(ja), yb = hAt(jb);
+          var rh = 0.14, rw0 = 17.37, rw1 = 17.63;
+          Byel.quad(W(ja, rw0, ya + rh), W(jb, rw0, yb + rh), W(jb, rw1, yb + rh), W(ja, rw1, ya + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+          Byel.quad(W(ja, rw0, ya), W(jb, rw0, yb), W(jb, rw0, yb + rh), W(ja, rw0, ya + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+          Byel.quad(W(jb, rw1, yb), W(ja, rw1, ya), W(ja, rw1, ya + rh), W(jb, rw1, yb + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+        // 윙 스탠드 뒤쪽 상단 페시아(12.8→15.6m) + 상단 캡 립: 관중석 윗선이 하늘에 뚝 끊기지 않고
+        // 외야 스탠드(15.4~17.2m)·홈 보울 지붕(16~17.4m)과 이어진 한 줄의 어두운 상부 구조로 마감된다
+        var aFas = [6, 24, 44, 62, 74, len];   // 보울 뒤 연장부(a<0)는 페시아 없이 둔다(보울 위로 날개처럼 튀어나오지 않게)
+        for (var f2 = 0; f2 < aFas.length - 1; f2++) {
+          var fa = aFas[f2], fb = aFas[f2 + 1];
+          Bconc.quad(W(fa, 36, 12.8), W(fb, 36, 12.8), W(fb, 36, 15.6), W(fa, 36, 15.6), [0, 0], [1, 0], [1, 1], [0, 1]);
+          Bconc.quad(W(fa, 36, 15.6), W(fb, 36, 15.6), W(fb, 34.6, 15.6), W(fa, 34.6, 15.6), [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+        // 코너: 벽 끝(r=93.8)에서 외야 펜스 뒤(r=92.0)까지 원호 벽(0~3.5m) + 노랑 난간 + θ45° 되돌림 벽
+        var pc = W(aCross, 17.5, 0);
+        var thC = Math.atan2(pc[0], pc[2]) / D2R;
+        var th45 = side > 0 ? 45 : -45;
+        arcWallQ(Bpad, 93.8, 0, 3.5, th45, thC, 6, 8, 1.5, 3.0);
+        arcRailQ(Byel, 93.8, 3.5, th45, thC, 6, 0.26, 0.14);
+        var s45 = Math.SQRT1_2, p92 = [side * 92.0 * s45, 92.0 * s45], p938 = [side * 93.8 * s45, 93.8 * s45];
+        Bpad.quad([p92[0], 0, p92[1]], [p938[0], 0, p938[1]], [p938[0], 3.5, p938[1]], [p92[0], 3.5, p92[1]], [0, 0], [0.22, 0], [0.22, 2.33], [0, 2.33]);
+        Byel.quad([p92[0], 3.5, p92[1]], [p938[0], 3.5, p938[1]], [p938[0], 3.64, p938[1]], [p92[0], 3.64, p92[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+
+        // ── 더그아웃(1·3루): 사이드 스탠드 벽 앞에 지붕·벤치·앞 패딩 벽·안전 네트를 갖춘 KBO식 더그아웃 ──
+        const dA0 = 26, dLen = 15.5, dFront = 13.1, dBack = 17.34, dH = 3.05;   // b: 17.5=스탠드 벽, 13.1=앞선(4.4m 깊이)
+        mbox(Bpad, O, eD, eN, dA0, dA0 + dLen, dBack, 17.5, 0, dH, 8, 1.5);                              // 뒤벽(패딩)
+        mbox(Bpad, O, eD, eN, dA0 - 0.18, dA0, dFront - 0.18, dBack, 0, dH, 8, 1.5);                     // 옆벽(좌)
+        mbox(Bpad, O, eD, eN, dA0 + dLen, dA0 + dLen + 0.18, dFront - 0.18, dBack, 0, dH, 8, 1.5);      // 옆벽(우)
+        mbox(Bpad, O, eD, eN, dA0, dA0 + dLen, dFront, dFront + 0.22, 0, 0.98, 8, 1.5);                  // 앞 낮은 패딩 벽
+        mbox(Byel, O, eD, eN, dA0 - 0.05, dA0 + dLen + 0.05, dFront - 0.05, dFront + 0.27, 0.98, 1.12, 1, 1);   // 앞 벽 상단 캡
+        mbox(Byel, O, eD, eN, dA0 - 0.47, dA0 + dLen + 0.47, dFront - 0.62, dFront - 0.50, 2.80, 3.10, 1, 1);   // 지붕 앞 파시아
+        mbox(Bconc, O, eD, eN, dA0 - 0.45, dA0 + dLen + 0.45, dFront - 0.55, 17.56, 2.90, 3.06, 1, 1);  // 지붕
+        mbox(Bconc, O, eD, eN, dA0 + 0.22, dA0 + dLen, dFront + 0.22, dBack, 0.05, 0.11, 1, 1);         // 바닥
+        for (var k2 = 0; k2 < 5; k2++) {                                                                 // 앞 기둥 5개
+          var pa = dA0 + 0.18 + k2 * (dLen - 0.36) / 4;
+          mbox(Bconc, O, eD, eN, pa - 0.05, pa + 0.05, dFront + 0.07, dFront + 0.17, 1.0, 2.9, 1, 1);
+        }
+        mbox(Bwood, O, eD, eN, dA0 + 0.6, dA0 + dLen - 0.6, dBack - 0.78, dBack - 0.20, 0.44, 0.54, 1, 1);  // 벤치 좌판
+        mbox(Bwood, O, eD, eN, dA0 + 0.6, dA0 + dLen - 0.6, dBack - 0.24, dBack - 0.10, 0.54, 1.02, 1, 1);  // 벤치 등받이
+        Bnet.quad(W(dA0 + 0.2, dFront + 0.13, 1.12), W(dA0 + dLen - 0.2, dFront + 0.13, 1.12),
+                  W(dA0 + dLen - 0.2, dFront + 0.13, 2.90), W(dA0 + 0.2, dFront + 0.13, 2.90),
+                  [0, 0], [(dLen - 0.4) / 1.1, 0], [(dLen - 0.4) / 1.1, 1.78 / 1.1], [0, 1.78 / 1.1]);         // 앞 안전 네트
+
+        // ── 불펜(좌·우 코너): 마운드 2개 + 홈플레이트 + 낮은 패딩 펜스 + 벤치 ──
+        const exU = [side * Math.SQRT1_2, Math.SQRT1_2], ezV = [side * Math.SQRT1_2, -Math.SQRT1_2];
+        const u0 = 47.5, u1 = 63.5, v0 = 10.9, v1 = 17.3, fh = 1.08;
+        Bpen.quad([side * (u0 + v0) * Math.SQRT1_2, 0.045, (u0 - v0) * Math.SQRT1_2], [side * (u1 + v0) * Math.SQRT1_2, 0.045, (u1 - v0) * Math.SQRT1_2],
+                  [side * (u1 + v1) * Math.SQRT1_2, 0.045, (u1 - v1) * Math.SQRT1_2], [side * (u0 + v1) * Math.SQRT1_2, 0.045, (u0 - v1) * Math.SQRT1_2],
+                  [0, 0], [1, 0], [1, 1], [0, 1]);
+        mbox(Bpad, [0, 0], exU, ezV, u0, u1, v1 - 0.14, v1, 0, fh, 8, 1.5);            // 뒤
+        mbox(Bpad, [0, 0], exU, ezV, u0, u0 + 0.14, v0, v1, 0, fh, 8, 1.5);            // 좌
+        mbox(Bpad, [0, 0], exU, ezV, u1 - 0.14, u1, v0, v1, 0, fh, 8, 1.5);            // 우
+        const gMid = 55.5;
+        mbox(Bpad, [0, 0], exU, ezV, u0, gMid - 1.3, v0, v0 + 0.14, 0, fh, 8, 1.5);    // 앞(좌측)
+        mbox(Bpad, [0, 0], exU, ezV, gMid + 1.3, u1, v0, v0 + 0.14, 0, fh, 8, 1.5);    // 앞(우측)
+        mbox(Byel, [0, 0], exU, ezV, u0 - 0.03, u1 + 0.03, v1 - 0.19, v1 + 0.05, fh, fh + 0.12, 1, 1);
+        mbox(Byel, [0, 0], exU, ezV, u0 - 0.03, u0 + 0.19, v0, v1, fh, fh + 0.12, 1, 1);
+        mbox(Byel, [0, 0], exU, ezV, u1 - 0.19, u1 + 0.03, v0, v1, fh, fh + 0.12, 1, 1);
+        mbox(Byel, [0, 0], exU, ezV, u0, gMid - 1.3, v0 - 0.05, v0 + 0.19, fh, fh + 0.12, 1, 1);
+        mbox(Byel, [0, 0], exU, ezV, gMid + 1.3, u1, v0 - 0.05, v0 + 0.19, fh, fh + 0.12, 1, 1);
+        mbox(Bwood, [0, 0], exU, ezV, u0 + 1.2, u1 - 1.2, v1 - 0.86, v1 - 0.24, 0.40, 0.50, 1, 1);   // 벤치
+        mbox(Bwood, [0, 0], exU, ezV, u0 + 1.2, u1 - 1.2, v1 - 0.28, v1 - 0.18, 0.50, 0.95, 1, 1);   // 등받이
+      });
+
+      // ── 파울 폴 기단: 콘크리트 받침 + 노랑 폴대 패드 ──
+      [-1, 1].forEach(function (sd) {
+        ngonQ(Bconc, sd * FL, FL, 0.62, 0, 0.20, 8);
+        ngonQ(Byel, sd * FL, FL, 0.36, 0.20, 2.25, 8);
+      });
+
+      worldGroup.add(Bpad.build(padMat));
+      worldGroup.add(Byel.build(yellowMat));
+      worldGroup.add(Bconc.build(concMat));
+      worldGroup.add(Bwood.build(woodMat));
+      worldGroup.add(Bpen.build(penMat));
+      worldGroup.add(Bnet.build(netMat));
+    })();
+
 
     // ── light towers ──
     const TOWERS = [{ x: -76, z: 96 }, { x: 76, z: 96 }, { x: -38, z: -27 }, { x: 38, z: -27 }];
