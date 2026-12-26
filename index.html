@@ -844,10 +844,10 @@ window.addEventListener("unhandledrejection", function(ev) {
   const PITCH_ORDER = ["four", "two", "slider", "curve", "change", "fork"];
   // Pitching delivery timing: the windup drives the pose 0 → PITCH_RELEASE_A (the ball leaves the hand there);
   // the follow-through keeps running after release (PITCH_FOLLOW_DUR) up to PITCH_END_A (balance, then reset).
-  const PITCH_RELEASE_A = 0.80, PITCH_END_A = 1.32, PITCH_FOLLOW_DUR = 0.93;
+  const PITCH_RELEASE_A = 0.80, PITCH_END_A = 1.32, PITCH_FOLLOW_DUR = 0.62;
   // follow-through 끝(1.32) 뒤에는 루버로 되돌아와 셋업 자세로 다리를 모으는 복귀 동작이 이어진다.
   // PITCH_RECOVER_DUR 동안 진행되고 PITCH_RECOVER_END(posePitcher(0)과 동일 자세)에서 끝난다.
-  const PITCH_RECOVER_DUR = 0.90, PITCH_RECOVER_END = 2.20;
+  const PITCH_RECOVER_DUR = 0.60, PITCH_RECOVER_END = 2.20;
   const PITCH_CLOCK_END = PITCH_FOLLOW_DUR + PITCH_RECOVER_DUR;
   function pitchAnimFor(followT) {
     if (followT <= PITCH_FOLLOW_DUR) return PITCH_RELEASE_A + clamp(followT / PITCH_FOLLOW_DUR, 0, 1) * (PITCH_END_A - PITCH_RELEASE_A);
@@ -1586,7 +1586,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     syncRunnersFromBases();
     setCameraView(false);
     if (S.mode === "bat") {
-      S.preTimer = (S.balls === 0 && S.strikes === 0) ? 0.975 : 0.675;
+      S.preTimer = (S.balls === 0 && S.strikes === 0) ? 1.25 : 1.00;
       if (S.staminaByTeam.away > 35) S.fatigueShown = false;
       else if (!S.fatigueShown) {
         // first cue that the opposing starter is worn down: one short callout, then the amber hint + badge carry it
@@ -1722,7 +1722,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const sub = grade === "perfect" ? "완벽한 제구 · 최고 구속!" : grade === "great" ? "날카로운 제구" : grade === "good" ? "무난한 제구" : (pos < 0.24 ? "너무 빠름 · 제구가 흔들려요" : "너무 늦음 · 실투성 공");
     showCallout(txt, sub, col, 950);
     if (grade === "perfect") playSound("nice"); else playSound("ui");
-    S.phase = "windup"; S.windupDur = 1.32; S.windupT = S.windupDur; S.pitchAnim = 0; S.pitchFollow = 0;
+    S.phase = "windup"; S.windupDur = 0.88; S.windupT = S.windupDur; S.pitchAnim = 0; S.pitchFollow = 0;
     updateHUD();
   }
 
@@ -2484,7 +2484,7 @@ window.addEventListener("unhandledrejection", function(ev) {
           commSay(commPick([`스트라이크! ${commJosa(_pn2, "이", "가")} 존을 꿰뚫습니다. ${commCountPhrase()}`, `스트라이크! ${_bn2}, 지켜봅니다. ${commCountPhrase()}`]), "strike");
         }
       }
-      after(1.275, () => { if (S.phase === "dead") beginAtBat(); });
+      after(1.40, () => { if (S.phase === "dead") beginAtBat(); });
     }
   }
 
@@ -2515,7 +2515,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const _where = (_pi && _pi.py > ZONE.yT) ? "높게" : ((_pi && _pi.py < ZONE.yB) ? "낮게" : "존을 벗어나");
         commSay(commPick([`볼! ${commPitcher()}의 ${commPitchName()}, ${_where} 빠집니다. ${commCountPhrase()}`, `볼! ${commJosa(commPitchName(), "이", "가")} ${_where} 빠집니다. ${commCountPhrase()}`]), "ball");
       }
-      after(1.14, () => { if (S.phase === "dead") beginAtBat(); });
+      after(1.31, () => { if (S.phase === "dead") beginAtBat(); });
     }
   }
 
@@ -3787,7 +3787,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     commSay(`파울! ${commBatter()}의 타구가 파울 라인 밖으로 벗어납니다. ${S.strikes >= 2 ? "2스트라이크 파울." : "스트라이크 " + S.strikes + "."}`, "foul");
     playSound("foul");
     updateHUD();
-    after(1.38, () => { if (S.phase === "dead") beginAtBat(); });
+    after(1.47, () => { if (S.phase === "dead") beginAtBat(); });
   }
 
   function hardResolvePlay() {
@@ -4402,7 +4402,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.phase === "pre") {
       if (S.mode === "bat") {
         S.preTimer -= dt;
-        if (S.preTimer <= 0) { S.phase = "windup"; S.windupDur = 1.35; S.windupT = S.windupDur; S.pitchAnim = 0; updateHUD(); }
+        if (S.preTimer <= 0) { S.phase = "windup"; S.windupDur = 0.90; S.windupT = S.windupDur; S.pitchAnim = 0; updateHUD(); }
       }
     } else if (S.phase === "windup") {
       S.windupT -= dt;
@@ -6708,9 +6708,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   const PITCH_HEAD_PITCH = [[0.00, 0.045], [0.12, 0.045], [0.24, 0.035], [0.34, 0.03], [0.44, 0.04], [0.56, 0.045], [0.64, 0.04], [0.72, 0.035], [0.80, 0.05], [0.88, 0.14], [0.98, 0.3], [1.08, 0.28], [1.20, 0.18], [1.34, 0.1], [1.50, 0.06], [1.70, 0.045], [1.90, 0.04], [2.06, 0.044], [2.20, 0.045]];
   const PITCH_FOOT_L = [[0.00, [-0.070, 0.085, 0.230]], [0.12, [-0.070, 0.085, 0.230]], [0.18, [-0.071, 0.135, 0.248]], [0.24, [-0.073, 0.315, 0.278]], [0.30, [-0.075, 0.525, 0.325]], [0.36, [-0.077, 0.595, 0.372]], [0.42, [-0.079, 0.520, 0.440]], [0.48, [-0.085, 0.378, 0.532]], [0.52, [-0.090, 0.262, 0.608]], [0.56, [-0.094, 0.172, 0.668]], [0.60, [-0.098, 0.113, 0.712]], [0.62, [-0.099, 0.100, 0.727]], [0.64, [-0.100, 0.085, 0.730]], [1.32, [-0.100, 0.085, 0.730]], [1.37, [-0.100, 0.102, 0.728]], [1.42, [-0.099, 0.130, 0.700]], [1.48, [-0.097, 0.168, 0.625]], [1.56, [-0.092, 0.192, 0.495]], [1.66, [-0.085, 0.175, 0.355]], [1.78, [-0.076, 0.135, 0.268]], [1.84, [-0.072, 0.105, 0.240]], [1.88, [-0.071, 0.095, 0.234]], [1.92, [-0.070, 0.086, 0.231]], [1.96, [-0.070, 0.085, 0.230]], [2.20, [-0.070, 0.085, 0.230]]];
   const PITCH_FOOT_R = [[0.00, [0.140, 0.085, -0.045]], [0.12, [0.140, 0.085, -0.045]], [0.34, [0.140, 0.085, -0.045]], [0.42, [0.140, 0.085, -0.045]], [0.52, [0.142, 0.088, -0.048]], [0.60, [0.146, 0.115, -0.058]], [0.66, [0.149, 0.180, -0.074]], [0.72, [0.153, 0.270, -0.092]], [0.80, [0.157, 0.360, -0.108]], [0.88, [0.160, 0.430, -0.095]], [0.98, [0.160, 0.470, -0.055]], [1.08, [0.159, 0.420, -0.005]], [1.18, [0.157, 0.285, 0.050]], [1.28, [0.155, 0.145, 0.088]], [1.36, [0.154, 0.085, 0.096]], [1.44, [0.154, 0.085, 0.094]], [1.47, [0.154, 0.105, 0.090]], [1.54, [0.152, 0.148, 0.045]], [1.64, [0.149, 0.140, -0.015]], [1.74, [0.143, 0.092, -0.048]], [1.82, [0.140, 0.085, -0.045]], [2.20, [0.140, 0.085, -0.045]]];
-  const PITCH_HINT_L = [[0.00, [0.9625, -0.0844, 0.2579]], [0.12, [0.9625, -0.0838, 0.2579]], [0.20, [0.8285, -0.0375, 0.5588]], [0.28, [0.6340, 0.1652, 0.7555]], [0.36, [0.3444, 0.5321, 0.7735]], [0.44, [0.4724, 0.4531, 0.7560]], [0.56, [0.6974, 0.3453, 0.6280]], [0.64, [0.8269, 0.2971, 0.4774]], [1.38, [0.8405, 0.2408, 0.4853]], [1.50, [0.8650, 0.2004, 0.4599]], [1.60, [0.8999, 0.1187, 0.4196]], [1.70, [0.9250, 0.0685, 0.3737]], [1.80, [0.9502, 0.0428, 0.3087]], [1.90, [0.9659, -0.0030, 0.2588]], [2.20, [0.9625, -0.0844, 0.2579]]];
+  const PITCH_HINT_L = [[0.00, [0.9625, -0.0844, 0.2579]], [0.12, [0.9625, -0.0838, 0.2579]], [0.20, [0.9349, -0.1004, 0.3403]], [0.28, [0.8885, -0.0746, 0.4527]], [0.36, [0.8360, 0.0792, 0.5429]], [0.44, [0.7542, 0.2413, 0.6107]], [0.56, [0.6313, 0.3783, 0.6770]], [0.64, [0.5553, 0.4318, 0.7108]], [1.38, [0.5707, 0.3749, 0.7305]], [1.50, [0.6084, 0.3226, 0.7251]], [1.60, [0.7185, 0.1869, 0.6700]], [1.70, [0.8152, 0.0987, 0.5708]], [1.80, [0.8973, 0.0569, 0.4377]], [1.90, [0.9659, -0.0030, 0.2588]], [2.20, [0.9625, -0.0844, 0.2579]]];
   const PITCH_HINT_R = [[0.00, [0.86, 0.26, 0.44]], [0.12, [0.86, 0.26, 0.44]], [0.34, [0.86, 0.3, 0.42]], [0.50, [0.75, 0.35, 0.56]], [0.62, [0.55, 0.4, 0.74]], [0.72, [0.4, 0.2, 0.9]], [0.84, [0.3, -0.35, 0.89]], [0.98, [0.3, -0.6, 0.74]], [1.10, [0.35, -0.5, 0.79]], [1.22, [0.42, 0.12, 0.9]], [1.34, [0.36, 0.42, 0.83]], [1.46, [0.42, 0.4, 0.81]], [1.60, [0.62, 0.4, 0.68]], [1.76, [0.8, 0.3, 0.5]], [2.20, [0.86, 0.26, 0.44]]];
-  const PITCH_FOOT_YAW_L = [[0.00, 1.44], [0.14, 1.44], [0.30, 1.42], [0.48, 1.38], [0.64, 1.34], [1.36, 1.34], [1.54, 1.38], [1.70, 1.41], [1.92, 1.44], [2.20, 1.44]];
+  const PITCH_FOOT_YAW_L = [[0.00, 1.440], [0.14, 1.440], [0.20, 1.431], [0.42, 1.134], [0.64, 0.698], [1.38, 0.698], [1.50, 0.750], [1.60, 0.855], [1.70, 0.995], [1.80, 1.152], [1.92, 1.440], [2.20, 1.440]];
   const PITCH_FOOT_YAW_R = [[0.00, 1.44], [0.34, 1.44], [0.50, 1.44], [0.58, 1.36], [0.64, 1.22], [0.80, 0.96], [0.98, 0.64], [1.20, 0.50], [1.36, 0.46], [1.47, 0.47], [1.56, 0.60], [1.63, 0.98], [1.68, 1.26], [1.74, 1.42], [1.80, 1.44], [2.20, 1.44]];
   const PITCH_FOOT_PITCH_L = [[0.00, 0], [0.12, 0], [0.20, 0.22], [0.30, 0.42], [0.38, 0.28], [0.48, 0.10], [0.56, 0.04], [0.62, 0], [1.36, 0], [1.46, 0.26], [1.58, 0.24], [1.74, 0.13], [1.88, 0], [2.20, 0]];
   const PITCH_FOOT_PITCH_R = [[0.00, 0], [0.50, 0.02], [0.58, 0.25], [0.66, 0.6], [0.74, 0.95], [0.84, 1.15], [0.98, 1.2], [1.08, 1], [1.18, 0.6], [1.28, 0.25], [1.36, 0.02], [1.46, 0.05], [1.56, 0.25], [1.66, 0.2], [1.76, 0.02], [2.20, 0]];
