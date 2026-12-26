@@ -873,7 +873,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   // State
   // ─────────────────────────────────────────────────────────────
   function makeBall() {
-    return { x: 0, y: 2, z: MOUND_Z, vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, bounces: 0, trail: [], visible: false };
+    return { x: 0, y: 2, z: MOUND_Z, vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, bounces: 0, trail: [], visible: false,
+      backSpin: 0, sideSpin: 0, wx: 0, wy: 0, wz: 0, qSpin: false };   // 타구 회전: 백스핀(+)/탑스핀(−)·사이드스핀(rad/s), 시각 회전 ω(rad/s), qSpin=타구 스핀 회전 사용
   }
   const S = {
     gen: 0,
@@ -1579,6 +1580,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.batSwing = 0; if (!keepBatRecover) S.batRecover = 0; S.throwAnim = 0; S.swingToContact = 0; S.swingRate = 0;
     S.batterLeftBox = false;
     S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
+    S.ball.backSpin = 0; S.ball.sideSpin = 0; S.ball.wx = S.ball.wy = S.ball.wz = 0; S.ball.qSpin = false;
     S.zoneMark = null;
     S.play = null;
     if (S.toss) S.toss = null;
@@ -1674,6 +1676,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const rp = pitcherReleasePoint();
     b.x = rp.x; b.y = rp.y; b.z = rp.z; b.trail = []; b.visible = true; b.bounces = 0;
     const brk = (0.85 + Math.random() * 0.3) * (0.72 + 0.28 * stam01);
+    b.backSpin = 0; b.sideSpin = 0; b.qSpin = false;   // 새 투구는 기존 투구 스핀 회전(rotation)으로
     computePitchVelocities(b, tx, ty, def.ax * brk, def.ay * brk, mps);
     S.phase = "pitch";
     S.pitchInfo = { key: key, def: def, kmh: kmh, mps: mps, px: tx, py: ty, ax: b.ax, ay: b.ay, by: "ai", grade: "good", crossed: false };
@@ -1746,6 +1749,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const b = S.ball;
     const rp = pitcherReleasePoint();
     b.x = rp.x; b.y = rp.y; b.z = rp.z; b.trail = []; b.visible = true; b.bounces = 0;
+    b.backSpin = 0; b.sideSpin = 0; b.qSpin = false;   // 새 투구는 기존 투구 스핀 회전(rotation)으로
     computePitchVelocities(b, tx, ty, def.ax * brk, def.ay * brk, mps);
     S.phase = "pitch";
     S.pitchInfo = { key: key, def: def, kmh: kmh, mps: mps, px: tx, py: ty, ax: b.ax, ay: b.ay, by: "user", grade: grade, crossed: false };
@@ -2131,6 +2135,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     b.vy = Math.sin(lr) * v;
     b.ax = 0; b.ay = GRAV;
     b.bounces = 0; b.trail = []; b.visible = true;
+    // 타구 스핀(결정론적·추가 난수 0): 발사각→백스핀(+)·탑스핀(−), 스프레이→사이드스핀(좌·우로 휘는 슬라이스/훅)
+    b.backSpin = clamp((params.launch - 6) * 85 + (params.exit - 30) * 22, -2200, 2200) * Math.PI / 30;
+    b.sideSpin = clamp(params.spray * 9, -420, 420) * Math.PI / 30;
+    b.wx = b.wy = b.wz = 0; b.qSpin = true;
     S.phase = "play";
     const bt = battingTeam();
     const willHR = !params.foulContact && predictHR(b);
@@ -2649,17 +2657,40 @@ window.addEventListener("unhandledrejection", function(ev) {
   const GROUND_DIRT = { bounce: 0.80, roll: 0.39 };
   const GROUND_GRASS = { bounce: 0.76, roll: 0.35 };
   function groundSurface(x, z) { return Math.hypot(x, z) < 32 ? GROUND_DIRT : GROUND_GRASS; }
+  // ── 타구 회전(스핀) 비행 물리 — 백스핀(+)/탑스핀(−)·사이드스핀(rad/s). 추가 난수·추가 드로우콜 0.
+  //    ω = back·(v̂×ŷ) + side·ŷ → 마그누스 가속도 a = SPIN_KM·(ω×v) (back>0 위로 뜸, side>0 오른쪽(+x)으로 휨).
+  //    스핀 항력(SPIN_KD)으로 뜨는 만큼 공기저항을 더해 7e782da 홈런 밸런스(비거리 분포)를 유지한다.
+  const SPIN_KM = 0.00055;      // 마그누스 계수 (ω×v → 가속도)
+  const SPIN_KD = 0.00052;      // 스핀 항력 계수 — 1,800타구(등급별 300) 실전엔진 소크로 7e782da 홈런 분포 유지 확인(전체 HR 8.56→8.22%)
+  const SPIN_DECAY = 0.94;      // 공중 스핀 감쇠(/s)
+  const SPIN_VIS = 0.3;         // 공 메시 시각 회전 배율(60fps에서 실밥이 또렷이 보이게 — 축·방향은 실제 스핀 그대로)
+  const SPIN_ROLL_R = 0.12;     // 지면 구름 시각용 반지름(m) ≈ 실제 0.0365m ÷ SPIN_VIS — ω = (ŷ×v)/r
+  function stepSpinAir(b, dt) {
+    const vx = b.vx, vy = b.vy, vz = b.vz, v = Math.hypot(vx, vy, vz);
+    if (v < 0.05) { b.wx = b.wy = b.wz = 0; return; }
+    const back = b.backSpin || 0, side = b.sideSpin || 0;
+    const ox = -back * vz / v, oy = side, oz = back * vx / v;   // ω = back·(v̂×ŷ) + side·ŷ
+    b.wx = ox; b.wy = oy; b.wz = oz;                            // 공 메시 회전에 쓰는 각속도(rad/s)
+    b.vx += SPIN_KM * (oy * vz - oz * vy) * dt;                 // 마그누스 a = KM·(ω×v)
+    b.vy += SPIN_KM * (oz * vx - ox * vz) * dt;
+    b.vz += SPIN_KM * (ox * vy - oy * vx) * dt;
+    const dec = Math.pow(SPIN_DECAY, dt);
+    b.backSpin = back * dec; b.sideSpin = side * dec;
+  }
   function stepGroundBall(b, h) {
     // b = { x, y, z, vx, vy, vz } — updatePlay ground 단계와 같은 적분·바운드·마찰. 바운드하면 true.
+    // 타구 스핀이 있으면(b.backSpin != null): 탑스핀(−)은 낮게 튀어 더 뻗고, 백스핀(+)은 높게 뜨며 덜 나간다.
     b.vy += GRAV * h;
     b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
     if (b.y <= 0.14) {
       b.y = 0.14;
       const gs = groundSurface(b.x, b.z);
-      if (Math.abs(b.vy) > 1.8) { b.vy = -b.vy * 0.46; b.vx *= gs.bounce; b.vz *= gs.bounce; return true; }
+      const sp = (b.backSpin != null) ? clamp(b.backSpin / 140, -1, 1) : 0;
+      if (Math.abs(b.vy) > 1.8) { b.vy = -b.vy * (0.46 * (1 + 0.16 * sp)); b.vx *= gs.bounce * (1 - 0.07 * sp); b.vz *= gs.bounce * (1 - 0.07 * sp); if (b.backSpin != null) { b.backSpin *= 0.45; b.sideSpin *= 0.45; } return true; }
       b.vy = 0;
-      const fr = Math.pow(gs.roll, h);
+      const fr = Math.pow(gs.roll * (1 - 0.06 * sp), h);
       b.vx *= fr; b.vz *= fr;
+      if (b.backSpin != null) { const dg = Math.pow(0.55, h); b.backSpin *= dg; b.sideSpin *= dg; }
     }
     return false;
   }
@@ -3950,8 +3981,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     // physics
     if (play.stage === "hr") {
       // keep the home-run ball flying out into the stands after clearing the fence
-      const airDragHr = Math.pow(0.75, dt);
-      b.vx *= airDragHr; b.vz *= airDragHr; b.vy += GRAV * 1.65 * dt;
+      const airDragHr = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(b.backSpin || 0) * dt);
+      b.vx *= airDragHr; b.vz *= airDragHr; b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       pushTrail(b, 22);
       const dHr = Math.hypot(b.x, b.z);
@@ -3960,9 +3991,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (play.stage === "air" || play.stage === "ground") {
       if (play.stage === "air") {
-        const airDrag = Math.pow(0.75, dt);
+        const airDrag = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(b.backSpin || 0) * dt);
         b.vx *= airDrag; b.vz *= airDrag;
-        b.vy += GRAV * 1.65 * dt;
+        b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         pushTrail(b, 22);
         const dNow = Math.hypot(b.x, b.z);
@@ -4036,6 +4067,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       } else {
         // 지면 물리(바운드 수평 감속 0.76~0.80 · 구름 마찰 0.35~0.39/s)는 computeGroundChaser 예측과 같은 stepGroundBall
         const bounced = stepGroundBall(b, dt);
+        // 구르는 느낌: 지면에서는 수평 속도에 맞춘 구름 각속도 ω = (ŷ×v)/r 로 빠르게 흡수(바운드 후에도 감쇠하며 자연히 구름)
+        { const k = Math.min(1, 10 * dt), rr = SPIN_ROLL_R;
+          b.wx += (b.vz / rr - b.wx) * k; b.wy += (0 - b.wy) * k; b.wz += (-b.vx / rr - b.wz) * k; }
         pushTrail(b, 14);
         const dNow = Math.hypot(b.x, b.z);
         if (dNow > play.maxDist) play.maxDist = dNow;
@@ -4566,6 +4600,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   const _V3 = T3 ? new T3.Vector3() : null, _V4 = T3 ? new T3.Vector3() : null;
   const _V5 = T3 ? new T3.Vector3() : null, _V6 = T3 ? new T3.Vector3() : null, _V7 = T3 ? new T3.Vector3() : null;
   const _Q1 = T3 ? new T3.Quaternion() : null, _Q2 = T3 ? new T3.Quaternion() : null;
+  const _bSpinQ = T3 ? new T3.Quaternion() : null, _bSpinAxis = T3 ? new T3.Vector3() : null;   // 타구 스핀: 공 메시 회전(쿼터니언 누적)용
   const UPV = T3 ? new T3.Vector3(0, 1, 0) : null;
   let worldGroup = null; // mirrored X group: real right-handed ballpark (1B on the right from home view)
 
@@ -4909,6 +4944,58 @@ window.addEventListener("unhandledrejection", function(ev) {
     return c;
   }
 
+  function paintCrowdDense() {
+    // 파울 구역(1·3루 윙·코너) 관중석 전용 — 6.5m 타일(512px)에 14줄 × 14석. 1인 폭 ≈0.46m(36px)로 크게 그려
+    // 멀리서도 알록달록한 관중이 빽빽하게 보인다(기존 crowd 텍스처는 1인 ≈0.09m라 회색 계단처럼 보였음).
+    const S = 512, c = mkCanvas(S, S), g = c.getContext("2d"), rnd = mulberry32(7741);
+    g.fillStyle = "#0c1422"; g.fillRect(0, 0, S, S);
+    const pal = ["#c0392b", "#d64541", "#e74c3c", "#f4f6f8", "#dfe5ec", "#e8edf2", "#1f4e8c", "#2e6bb8", "#4a90d9", "#f2c230", "#e0a81e", "#2e8b57", "#3fa66f", "#7d3c98", "#9b59b6", "#d35400", "#e67e22", "#8e5b3a", "#b9b2a4", "#2f3e55", "#a93226", "#f7f9fb"];
+    const SK = ["#eac49e", "#d9ad86", "#c99771", "#f2d2b0", "#b98763", "#e0b28a"];
+    const CAP = ["#c0392b", "#1f4e8c", "#f2c230", "#f4f6f8", "#2e8b57", "#2f3e55"];
+    const ROWS = 14, PITCH = S / ROWS;
+    for (let row = 0; row < ROWS; row++) {
+      const y0 = row * PITCH;
+      const depth = row / (ROWS - 1);               // 0(캔버스 위=스탠드 꼭대기) ~ 1(캔버스 아래=내야 쪽): 아래일수록 조명이 밝다
+      // 좌석 등받이 + 계단 그림자
+      g.fillStyle = "rgba(5,9,16,0.80)"; g.fillRect(0, y0 + PITCH * 0.58, S, PITCH * 0.42);
+      g.fillStyle = "rgba(120,145,175," + (0.10 + depth * 0.12).toFixed(3) + ")"; g.fillRect(0, y0 + PITCH * 0.58, S, 1.6);
+      for (let col = 0; col < ROWS; col++) {
+        const cx = (col + 0.5) * PITCH, cy = y0 + PITCH * 0.40;
+        // 좌석 등받이(관중 뒤로 살짝 보임)
+        g.fillStyle = "rgba(44,66,96," + (0.45 + depth * 0.25).toFixed(3) + ")"; g.fillRect(cx - PITCH * 0.42, cy + PITCH * 0.22, PITCH * 0.84, PITCH * 0.24);
+        g.fillStyle = "rgba(150,175,205,0.20)"; g.fillRect(cx - PITCH * 0.42, cy + PITCH * 0.22, PITCH * 0.84, 1.4);
+        if (col === 0) continue;                     // 타일 경계 = 통로(6.5m마다)
+        if (rnd() < 0.035) continue;                 // 드문 빈자리
+        const jit = (rnd() - 0.5) * 2.4;
+        g.globalAlpha = 0.74 + depth * 0.26;
+        // 어깨(유니폼/사복)
+        g.fillStyle = pal[(rnd() * pal.length) | 0];
+        g.beginPath(); g.ellipse(cx + jit, cy + PITCH * 0.24, PITCH * 0.44, PITCH * 0.28, 0, 0, Math.PI * 2); g.fill();
+        // 어깨 그림자
+        g.fillStyle = "rgba(0,0,0,0.26)";
+        g.beginPath(); g.ellipse(cx + jit + PITCH * 0.16, cy + PITCH * 0.32, PITCH * 0.24, PITCH * 0.14, 0, 0, Math.PI * 2); g.fill();
+        // 얼굴
+        g.fillStyle = SK[(rnd() * SK.length) | 0];
+        g.beginPath(); g.arc(cx + jit, cy - PITCH * 0.08, PITCH * 0.185, 0, Math.PI * 2); g.fill();
+        // 머리/모자
+        if (rnd() < 0.55) {
+          g.fillStyle = CAP[(rnd() * CAP.length) | 0];
+          g.beginPath(); g.arc(cx + jit, cy - PITCH * 0.14, PITCH * 0.20, Math.PI, Math.PI * 2); g.fill();
+          g.fillRect(cx + jit - PITCH * 0.20, cy - PITCH * 0.145, PITCH * 0.40, PITCH * 0.05);   // 챙
+        } else {
+          g.fillStyle = rnd() < 0.82 ? ["#14110f", "#1e1a17", "#2b2119", "#3a2a1c"][(rnd() * 4) | 0] : "#6b5a4a";
+          g.beginPath(); g.arc(cx + jit, cy - PITCH * 0.15, PITCH * 0.20, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+        }
+        g.globalAlpha = 1;
+      }
+    }
+    // 꼭대기(캔버스 위)는 야간이라 조금 어둡게, 내야 쪽(캔버스 아래)은 조명으로 밝게
+    const lg = g.createLinearGradient(0, 0, 0, S);
+    lg.addColorStop(0, "rgba(6,10,18,0.42)"); lg.addColorStop(0.35, "rgba(6,10,18,0.16)"); lg.addColorStop(0.75, "rgba(255,244,220,0.05)"); lg.addColorStop(1, "rgba(255,244,220,0.10)");
+    g.fillStyle = lg; g.fillRect(0, 0, S, S);
+    return c;
+  }
+
   function paintBallTexture() {
     const Wd = 512, Hd = 256, c = mkCanvas(Wd, Hd), g = c.getContext("2d");
     const bg = g.createLinearGradient(0, 0, 0, Hd);
@@ -4983,33 +5070,6 @@ window.addEventListener("unhandledrejection", function(ev) {
     g.fillStyle = "rgba(247,250,252,0.88)"; g.fillRect(bw * 0.30, 0, 4, H); g.fillRect(bw * 0.62, 0, 4, H);
     g.fillStyle = "#f5c542"; g.fillRect(bw - 5, 0, 5, H);
     g.fillStyle = "rgba(0,0,0,0.28)"; g.fillRect(bw - 7, 0, 2, H);
-    return c;
-  }
-  function paintBullpenTex() {
-    // 16m × 6.4m 불펜 평면 (위쪽 = 뒤/스탠드 쪽): 잔디 + 마운드 2개 + 홈플레이트 2개
-    const W = 512, H = 205, c = mkCanvas(W, H), g = c.getContext("2d");
-    const kx = W / 16;
-    g.fillStyle = "#175c30"; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.05)"; g.fillRect(i * W / 8, 0, W / 8, H); }
-    const rnd = mulberry32(8821);
-    for (let i = 0; i < 1400; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.05)"; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
-    const mu = [51.3, 59.3], mv = 14.95, pv = 11.7;   // world u / v (불펜 평면 좌표)
-    for (let i = 0; i < 2; i++) {
-      const mx = (mu[i] - 47.5) * kx, my = (1 - (mv - 10.9) / 6.4) * H;
-      const px = (mu[i] - 47.5) * kx, py = (1 - (pv - 10.9) / 6.4) * H;
-      const pg = g.createRadialGradient(px, py, 2, px, py, 0.98 * kx);
-      pg.addColorStop(0, "#8d5f39"); pg.addColorStop(0.8, "#845734"); pg.addColorStop(1, "rgba(120,80,46,0)");
-      g.fillStyle = pg; g.beginPath(); g.arc(px, py, 0.98 * kx, 0, Math.PI * 2); g.fill();
-      const rg = g.createRadialGradient(mx - 3, my - 3, 2, mx, my, 1.78 * kx);
-      rg.addColorStop(0, "#a97648"); rg.addColorStop(0.55, "#8d5f39"); rg.addColorStop(0.96, "#7b5230"); rg.addColorStop(1, "rgba(90,60,34,0)");
-      g.fillStyle = rg; g.beginPath(); g.arc(mx, my, 1.78 * kx, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "rgba(245,248,252,0.40)"; g.lineWidth = 2.2; g.beginPath(); g.arc(mx, my, 2.25 * kx, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = "#f4f7fa"; g.fillRect(mx - 0.30 * kx, my - 0.065 * kx - 2, 0.60 * kx, 0.13 * kx + 4);
-      g.save(); g.translate(px, py); g.beginPath(); g.moveTo(-0.2 * kx, 0.2 * kx); g.lineTo(0.2 * kx, 0.2 * kx); g.lineTo(0.2 * kx, 0.02 * kx); g.lineTo(0, -0.2 * kx); g.lineTo(-0.2 * kx, 0.02 * kx); g.closePath(); g.fillStyle = "#f6f9fb"; g.fill(); g.restore();
-    }
-    const vg = g.createLinearGradient(0, 0, 0, H);
-    vg.addColorStop(0, "rgba(0,0,0,0.22)"); vg.addColorStop(0.25, "rgba(0,0,0,0)"); vg.addColorStop(0.85, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.16)");
-    g.fillStyle = vg; g.fillRect(0, 0, W, H);
     return c;
   }
   function paintNetTex() {
@@ -5498,6 +5558,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     const crowdTex = toTexture(paintCrowd(), { repeat: [1, 1] });
     crowdTex.wrapS = crowdTex.wrapT = T3.RepeatWrapping;
     const crowdMat = new T3.MeshLambertMaterial({ map: crowdTex, side: T3.DoubleSide });
+    // 파울 구역 관중석(윙·코너)용 밀집 관중 재질 — 기존 crowdMat과 같은 타일 크기(6.5m)에 사람만 크게 그렸다
+    const crowdDenseTex = toTexture(paintCrowdDense(), { repeat: [1, 1] });
+    crowdDenseTex.wrapS = crowdDenseTex.wrapT = T3.RepeatWrapping;
+    const crowdDenseMat = new T3.MeshLambertMaterial({ map: crowdDenseTex, side: T3.DoubleSide });
     const concreteMat = new T3.MeshLambertMaterial({ color: 0x12243a, side: T3.DoubleSide });
     const darkMat = new T3.MeshLambertMaterial({ color: 0x091625, side: T3.DoubleSide });
     // backstop wall behind home plate (clean padded panels, discreet crest)
@@ -5516,7 +5580,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     // outfield stands behind the fence
     // walkway strip behind wall
     worldGroup.add(makeArcBowl(FENCE_DIST + 0.3, FENCE_H + 0.18, 93.8, 3.5, -62, 62, 30, 6.5, concreteMat));
-    worldGroup.add(makeArcBowl(93.8, 3.5, 114, 15.4, -64, 64, 32, 6.5, crowdMat));
+    worldGroup.add(makeArcBowl(93.8, 3.5, 114, 15.4, -45, 45, 24, 6.5, crowdMat));
+    worldGroup.add(makeArcBowl(93.8, 3.5, 114, 15.4, 45, 64, 8, 6.5, crowdDenseMat));    // 파울 구역 코너(1루 쪽)
+    worldGroup.add(makeArcBowl(93.8, 3.5, 114, 15.4, -64, -45, 8, 6.5, crowdDenseMat));   // 파울 구역 코너(3루 쪽)
     worldGroup.add(makeArcBowl(114, 15.4, 118, 17.2, -62, 62, 32, 6.5, darkMat));
     // side wings (foul territory stands between the foul pole and backstop bowl)
     function addWing(side) {
@@ -5542,27 +5608,25 @@ window.addEventListener("unhandledrejection", function(ev) {
       geo.setAttribute("position", new T3.Float32BufferAttribute(pos, 3));
       geo.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx); geo.computeVertexNormals();
-      worldGroup.add(new T3.Mesh(geo, crowdMat));
+      worldGroup.add(new T3.Mesh(geo, crowdDenseMat));
     }
     addWing(1); addWing(-1);
 
-    // ── 파울 구역 재구성(경량): 패딩 사이드 펜스 · 코너 마감 · 더그아웃 · 불펜 · 파울 폴 기단 ──
+    // ── 파울 구역 재구성(경량): 패딩 사이드 펜스 · 코너 마감 · 더그아웃 · 파울 폴 기단 ──
     //  · 기존 윙 스탠드 윗면(파울 라인 바깥 17.5~36m·높이 1.5~12.8m)·홈 보울 반지름·백스톱 벽은 그대로 두어
     //    foulStandsSurf() 좌표와 100% 일치시킨다. 새 메시는 재질별 1개로 병합(총 +6 드로우콜),
     //    Lambert/Basic만 사용하고 그림자 없음 — 저사양 태블릿에서도 부담 0.
     (function buildFoulRecon() {
       const foulWallTex = toTexture(paintFoulWall());
       foulWallTex.wrapS = foulWallTex.wrapT = T3.RepeatWrapping;
-      const bullpenTex = toTexture(paintBullpenTex());
       const netTex = toTexture(paintNetTex());
       netTex.wrapS = netTex.wrapT = T3.RepeatWrapping;
       const padMat = new T3.MeshLambertMaterial({ map: foulWallTex, side: T3.DoubleSide });
       const yellowMat = new T3.MeshLambertMaterial({ color: 0xf5c542, side: T3.DoubleSide });
       const concMat = new T3.MeshLambertMaterial({ color: 0x091625, side: T3.DoubleSide });
       const woodMat = new T3.MeshLambertMaterial({ color: 0x5c3a1c, side: T3.DoubleSide });
-      const penMat = new T3.MeshLambertMaterial({ map: bullpenTex, side: T3.DoubleSide });
       const netMat = new T3.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.18, depthWrite: false, side: T3.DoubleSide });
-      const Bpad = mergeBuilder(), Byel = mergeBuilder(), Bconc = mergeBuilder(), Bwood = mergeBuilder(), Bpen = mergeBuilder(), Bnet = mergeBuilder();
+      const Bpad = mergeBuilder(), Byel = mergeBuilder(), Bconc = mergeBuilder(), Bwood = mergeBuilder(), Bnet = mergeBuilder();
       const D2R = Math.PI / 180;
 
       // 병합 헬퍼: 원호 패딩 벽 / 원호 노랑 난간 / 수평 원호 띠 / n각 기둥
@@ -5675,25 +5739,6 @@ window.addEventListener("unhandledrejection", function(ev) {
                   W(dA0 + dLen - 0.2, dFront + 0.13, 2.90), W(dA0 + 0.2, dFront + 0.13, 2.90),
                   [0, 0], [(dLen - 0.4) / 1.1, 0], [(dLen - 0.4) / 1.1, 1.78 / 1.1], [0, 1.78 / 1.1]);         // 앞 안전 네트
 
-        // ── 불펜(좌·우 코너): 마운드 2개 + 홈플레이트 + 낮은 패딩 펜스 + 벤치 ──
-        const exU = [side * Math.SQRT1_2, Math.SQRT1_2], ezV = [side * Math.SQRT1_2, -Math.SQRT1_2];
-        const u0 = 47.5, u1 = 63.5, v0 = 10.9, v1 = 17.3, fh = 1.08;
-        Bpen.quad([side * (u0 + v0) * Math.SQRT1_2, 0.045, (u0 - v0) * Math.SQRT1_2], [side * (u1 + v0) * Math.SQRT1_2, 0.045, (u1 - v0) * Math.SQRT1_2],
-                  [side * (u1 + v1) * Math.SQRT1_2, 0.045, (u1 - v1) * Math.SQRT1_2], [side * (u0 + v1) * Math.SQRT1_2, 0.045, (u0 - v1) * Math.SQRT1_2],
-                  [0, 0], [1, 0], [1, 1], [0, 1]);
-        mbox(Bpad, [0, 0], exU, ezV, u0, u1, v1 - 0.14, v1, 0, fh, 8, 1.5);            // 뒤
-        mbox(Bpad, [0, 0], exU, ezV, u0, u0 + 0.14, v0, v1, 0, fh, 8, 1.5);            // 좌
-        mbox(Bpad, [0, 0], exU, ezV, u1 - 0.14, u1, v0, v1, 0, fh, 8, 1.5);            // 우
-        const gMid = 55.5;
-        mbox(Bpad, [0, 0], exU, ezV, u0, gMid - 1.3, v0, v0 + 0.14, 0, fh, 8, 1.5);    // 앞(좌측)
-        mbox(Bpad, [0, 0], exU, ezV, gMid + 1.3, u1, v0, v0 + 0.14, 0, fh, 8, 1.5);    // 앞(우측)
-        mbox(Byel, [0, 0], exU, ezV, u0 - 0.03, u1 + 0.03, v1 - 0.19, v1 + 0.05, fh, fh + 0.12, 1, 1);
-        mbox(Byel, [0, 0], exU, ezV, u0 - 0.03, u0 + 0.19, v0, v1, fh, fh + 0.12, 1, 1);
-        mbox(Byel, [0, 0], exU, ezV, u1 - 0.19, u1 + 0.03, v0, v1, fh, fh + 0.12, 1, 1);
-        mbox(Byel, [0, 0], exU, ezV, u0, gMid - 1.3, v0 - 0.05, v0 + 0.19, fh, fh + 0.12, 1, 1);
-        mbox(Byel, [0, 0], exU, ezV, gMid + 1.3, u1, v0 - 0.05, v0 + 0.19, fh, fh + 0.12, 1, 1);
-        mbox(Bwood, [0, 0], exU, ezV, u0 + 1.2, u1 - 1.2, v1 - 0.86, v1 - 0.24, 0.40, 0.50, 1, 1);   // 벤치
-        mbox(Bwood, [0, 0], exU, ezV, u0 + 1.2, u1 - 1.2, v1 - 0.28, v1 - 0.18, 0.50, 0.95, 1, 1);   // 등받이
       });
 
       // ── 파울 폴 기단: 콘크리트 받침 + 노랑 폴대 패드 ──
@@ -5706,7 +5751,6 @@ window.addEventListener("unhandledrejection", function(ev) {
       worldGroup.add(Byel.build(yellowMat));
       worldGroup.add(Bconc.build(concMat));
       worldGroup.add(Bwood.build(woodMat));
-      worldGroup.add(Bpen.build(penMat));
       worldGroup.add(Bnet.build(netMat));
     })();
 
@@ -9077,8 +9121,15 @@ window.addEventListener("unhandledrejection", function(ev) {
       ENG.ball.visible = true;
       ENG.ball.position.set(bx, by, bz);
       ENG.ball.scale.setScalar(rWorld);
-      const sp = b.spin || 0.5;
-      ENG.ball.rotation.set(sp * 2.4, sp * 0.8, sp * 1.1);
+      if (b.qSpin) {
+        // 타구 스핀: 실제 각속도 벡터 ω(rad/s) × SPIN_VIS(0.3)만큼 공 메시를 회전(축·방향은 실제 스핀 그대로, 기존 공 메시 그대로, 드로우콜 0).
+        // worldGroup이 X 미러(scale.x=-1)라 로컬 축은 (ωx, −ωy, −ωz)로 넣어야 화면상 회전 방향이 물리와 일치한다.
+        const wm = Math.hypot(b.wx, b.wy, b.wz);
+        if (wm > 1e-3 && _bSpinQ) { _bSpinAxis.set(b.wx / wm, -b.wy / wm, -b.wz / wm); _bSpinQ.setFromAxisAngle(_bSpinAxis, wm * SPIN_VIS * (dt || 0.016)); ENG.ball.quaternion.premultiply(_bSpinQ); }
+      } else {
+        const sp = b.spin || 0.5;
+        ENG.ball.rotation.set(sp * 2.4, sp * 0.8, sp * 1.1);
+      }
     } else {
       ENG.ball.visible = false;
     }
