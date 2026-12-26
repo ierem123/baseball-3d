@@ -2009,8 +2009,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (barrel) {
       // 배럴 정타: q(배럴 품질)와 발사각이 모두 좋을 때만 담장을 넘긴다 — 약한 배럴·낮은 발사각은 워닝트랙/펜스 직격/2루타로!
       // (기존엔 PERFECT ~39%·GREAT ~22%가 홈런이라 너무 잦았음 → 400타구 소크에서 전체 홈런 ~50% 감소: PERFECT ~28%, GREAT ~6%)
+      // (2026-12-26 유진님 "홈런 잘 안나오게": 실제 측정은 PERFECT 33%·게스 적중 69%·GREAT+게스 29%로 여전히 잦았음 → 출구속도를 낮은 쪽으로 더 쏠리게(기본 31.6→29.8·지수 1.65→3.0·폭 7.0→9.0·bq 보정 2.6→2.2) 조정.
+      //  400타구 소크 HR: PERFECT 33→11% · PERFECT+게스 69→31% · GREAT 4→1.5% · GREAT+게스 29→12.5% (전체 ≈1/3~1/2), 최고 구속(177km/h·쭉 뻗은 정타)은 그대로 — 홈런은 평균 166km/h·발사각 23~25° 정타만)
       const bq = clamp((q - 0.84) / 0.21, 0, 1);
-      exit = 31.6 + Math.pow(Math.random(), 1.65) * 7.0 * (0.62 + 0.38 * bq) + bq * 2.6;
+      exit = 29.8 + Math.pow(Math.random(), 3.0) * 9.0 * (0.62 + 0.38 * bq) + bq * 2.2;
       launch = 15.3 + Math.pow(Math.random(), 1.4) * 11.0 + pbias * 0.8 + (bq - 0.5) * 2.4;
     } else {
       // GOOD/EARLY/LATE: line drives, grounders and flares — mostly 40–80m in play, not automatic popups
