@@ -11744,10 +11744,27 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     return null;
   }
+  // startBattedBall의 predictHR(스핀 없는 근사 적분)도 홈런이라고 하면 찬스에서 제외 — willHR 배지/홈런이 섞이지 않게
+  function rttsShotNoSpinHr(exit, launch, spray) {
+    const rad = Math.PI / 180, lr = launch * rad, sr = spray * rad;
+    const bb = S.ball || {};
+    let x = isFinite(bb.x) ? bb.x : 0, y = isFinite(bb.y) ? bb.y : 0.92, z = isFinite(bb.z) ? (bb.z < 0.1 ? PLATE_Z : bb.z) : PLATE_Z + 0.02;
+    let vx = Math.sin(sr) * Math.cos(lr) * exit, vy = Math.sin(lr) * exit, vz = Math.cos(sr) * Math.cos(lr) * exit;
+    const dt = 0.06, drag = Math.pow(0.75, dt);
+    for (let i = 0; i < 85; i++) {
+      vx *= drag; vz *= drag; vy += GRAV * 1.65 * dt;
+      x += vx * dt; y += vy * dt; z += vz * dt;
+      const d = Math.hypot(x, z);
+      if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) return y > FENCE_H;
+      if (y <= 0.14) return false;
+    }
+    return false;
+  }
   function rttsChanceAccept(exit, launch, spray, pos, meIdx, kind) {
     const sh = rttsShotAir(exit, launch, spray);
     if (!sh || sh.fence || sh.hr) return false;
     if (Math.hypot(sh.x, sh.z) > FENCE_DIST - 9) return false;   // 펜스 직격·홈런 경계는 찬스에서 제외
+    if (rttsShotNoSpinHr(exit, launch, spray)) return false;
     if (pos === "C") {
       if (kind === "bunt") {
         if (launch >= 4 || sh.t > 0.55) return false;
