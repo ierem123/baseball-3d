@@ -581,6 +581,288 @@
     .rc-item span { font-size: 8.4px; }
     .rc-item b { font-size: 14.5px; }
   }
+
+  /* ═════════════════════════════════════════════════════════════
+     4차: 메인(타이틀) 화면 · 고교→KBO→MLB 커리어 · 홈 버튼
+     ═════════════════════════════════════════════════════════════ */
+  .home-btn {
+    flex: none; width: 38px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    border-radius: 11px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    font-family: inherit; font-size: 9px; font-weight: 800; line-height: 1.05; cursor: pointer; backdrop-filter: blur(10px);
+    pointer-events: auto; touch-action: manipulation;
+  }
+  .home-btn i { font-style: normal; font-size: 13px; line-height: 1; }
+  .home-btn:active { transform: translateY(1px); filter: brightness(1.15); }
+
+  .career-bar {
+    display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 3px 8px;
+    background: linear-gradient(90deg, rgba(255,209,102,.18), rgba(6,17,30,.80));
+    border: 1px solid rgba(255,209,102,.38); border-radius: 9px;
+    font-size: 11px; font-weight: 800; color: #ffe6a6; backdrop-filter: blur(10px);
+    white-space: nowrap; overflow: hidden;
+  }
+  .career-bar .cb-league { flex: none; color: #1a1203; background: var(--gold); border-radius: 6px; padding: 2px 6px; font-size: 10px; font-weight: 900; }
+  .career-bar .cb-name { flex: none; color: #fff; }
+  .career-bar .cb-prog { margin-left: auto; color: #c9dcec; font-weight: 700; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 커리어 경기 중: 모드 탭·포지션 칩 대신 커리어 바 고정 */
+  body.career-run .mode-tabs, body.career-run #rtts-pos-row { display: none !important; }
+  body.career-run #pause-bat-btn, body.career-run #pause-pitch-btn, body.career-run #pause-rtts-btn { display: none !important; }
+  .pause-card #pause-home-btn { width: 100%; margin-top: 8px; display: block; }
+
+  /* 타이틀 모드: 인게임 HUD 전부 숨김 */
+  body.title-mode .top-ui, body.title-mode #perf-tools, body.title-mode #metrics, body.title-mode #callout, body.title-mode #banner,
+  body.title-mode #dock-bat, body.title-mode #dock-pitch, body.title-mode #pause-overlay, body.title-mode #modal,
+  body.title-mode #rtts-bar, body.title-mode #rtts-pad, body.title-mode #rtts-skip, body.title-mode #rtts-toast, body.title-mode #rtts-sim,
+  body.title-mode #rtts-card, body.title-mode #career-result, body.title-mode #fx { display: none !important; }
+
+  /* ── 메인(타이틀) 화면 ─────────────────────────────── */
+  .title-screen {
+    position: absolute; inset: 0; z-index: 60; display: none; flex-direction: column; overflow: hidden;
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    background:
+      radial-gradient(130% 80% at 50% 0%, rgba(3,10,18,0.06) 0%, rgba(3,10,18,0.24) 52%, rgba(3,10,18,0.86) 100%),
+      linear-gradient(180deg, rgba(3,10,18,0.66) 0%, rgba(3,10,18,0.06) 30%, rgba(3,10,18,0.46) 62%, rgba(3,10,18,0.95) 100%);
+  }
+  body.title-mode .title-screen { display: flex; }
+  .ts-brand { flex: none; max-width: 460px; }
+  .ts-kicker { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.10em; color: #c4d8ea; text-shadow: 0 1px 6px rgba(0,0,0,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-kicker .ts-live { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; animation: tsLive 1.6s ease-in-out infinite; }
+  @keyframes tsLive { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+  .ts-logo {
+    margin: 5px 0 8px; font-family: "Black Han Sans", "Do Hyeon", "Pretendard", sans-serif;
+    font-size: clamp(42px, 13.5vw, 68px); font-weight: 400; line-height: 0.98; letter-spacing: 0.01em; color: #fff;
+    text-shadow: 0 4px 26px rgba(0,0,0,.8), 0 0 38px rgba(255,209,102,.22); white-space: nowrap;
+  }
+  .ts-logo em { font-style: normal; color: var(--gold); }
+  .ts-tags { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; }
+  .ts-tags span { background: rgba(6,17,30,.74); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 3px 11px; color: #eaf3fb; backdrop-filter: blur(8px); white-space: nowrap; }
+  .ts-tags span:last-child { color: var(--gold); border-color: rgba(255,209,102,.55); }
+  .ts-tags i { font-style: normal; color: #9bb0c3; font-size: 11px; }
+  .ts-menu { margin-top: auto; width: 100%; max-width: 372px; margin-left: auto; margin-right: auto; display: flex; flex-direction: column; gap: 9px; }
+  .ts-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 58px; padding: 8px 15px 8px 16px;
+    border-radius: 15px; border: 1px solid rgba(255,255,255,.17);
+    background: linear-gradient(180deg, rgba(14,31,52,.88), rgba(6,17,30,.88));
+    color: var(--text); font-family: inherit; text-align: left; cursor: pointer; backdrop-filter: blur(10px);
+    box-shadow: 0 8px 22px rgba(0,0,0,.38); touch-action: manipulation;
+  }
+  .ts-btn .tb-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .ts-btn b { font-size: 17px; font-weight: 900; letter-spacing: 0.01em; color: #fff; line-height: 1.2; }
+  .ts-btn small { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+  .ts-btn .tb-arrow { flex: none; font-size: 21px; font-weight: 800; color: var(--muted); line-height: 1; }
+  .ts-btn.primary { background: linear-gradient(180deg, #ffe28a, #ffc233); border-color: rgba(255,255,255,.4); box-shadow: 0 4px 0 #a06a05, 0 12px 26px rgba(0,0,0,.45); }
+  .ts-btn.primary b { color: #1b1303; }
+  .ts-btn.primary small { color: #5b4305; }
+  .ts-btn.primary .tb-arrow { color: #1b1303; }
+  .ts-btn:active { transform: translateY(2px); filter: brightness(1.08); }
+
+  /* ── 타이틀 패널(커리어 시작/바로 한 판/현황/설정) ── */
+  .title-panel {
+    position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    background: rgba(3, 9, 16, 0.78);
+  }
+  .title-panel.hidden { display: none; }
+  .tp-card {
+    width: 100%; max-width: 380px; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    background: linear-gradient(180deg, rgba(16,36,58,0.98), rgba(7,20,34,0.98));
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 20px; padding: 15px 15px 13px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+  }
+  .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .tp-title { font-size: 18px; font-weight: 900; letter-spacing: 0.01em; color: #fff; }
+  .tp-x { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; padding: 0; line-height: 1; }
+  .tp-desc { margin: 0 0 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .tp-label { display: block; margin: 8px 0 4px; font-size: 11px; font-weight: 800; color: #cfe3f3; }
+  .tp-input {
+    width: 100%; min-height: 44px; border-radius: 11px; border: 1px solid rgba(255,255,255,.2); background: rgba(4,13,24,.72);
+    color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; padding: 0 12px; outline: none;
+    user-select: text; -webkit-user-select: text; touch-action: manipulation;
+  }
+  .tp-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255,209,102,.25); }
+  .pos-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+  .pos-pick {
+    min-height: 44px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.045);
+    color: var(--text); font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; padding: 2px 4px;
+  }
+  .pos-pick b { font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; }
+  .pos-pick small { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  .pos-pick.active { border-color: var(--gold); background: rgba(255,209,102,.18); box-shadow: inset 0 0 0 1px rgba(255,209,102,.5); }
+  .pos-pick.active b { color: var(--gold); }
+  .pos-pick.active small { color: #ffe6a6; }
+  .quick-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+  .quick-btn {
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 56px; padding: 7px 12px;
+    border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--text);
+    font-family: inherit; text-align: left; cursor: pointer;
+  }
+  .quick-btn .qb-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgba(255,209,102,.14); border: 1px solid rgba(255,209,102,.35); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .quick-btn b { display: block; font-size: 15px; font-weight: 900; color: #fff; line-height: 1.2; }
+  .quick-btn small { display: block; font-size: 10.5px; font-weight: 700; color: var(--muted); margin-top: 1px; }
+  .quick-btn:active { transform: translateY(1px); filter: brightness(1.1); }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .set-label { font-size: 12.5px; font-weight: 800; color: #e7f0f7; white-space: nowrap; }
+  .seg-pick { display: flex; gap: 3px; background: rgba(4,13,24,.7); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
+  .seg-pick button { min-height: 34px; min-width: 48px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .seg-pick button.active { background: var(--gold); color: #1a1203; box-shadow: 0 2px 8px rgba(255,209,102,.35); }
+  .reset-btn { min-height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,107,107,.5); background: rgba(255,107,107,.12); color: #ffb3b3; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .reset-btn.disabled { opacity: .38; }
+  .reset-confirm { margin-top: 8px; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255,107,107,.4); background: rgba(255,107,107,.08); font-size: 11px; font-weight: 700; color: #ffd0d0; line-height: 1.45; }
+  .reset-confirm.hidden { display: none; }
+  .tp-card .primary-btn { margin-top: 4px; }
+  .tp-card .modal-switch { margin-top: 8px; }
+  .tp-pane.hidden { display: none; }
+
+  /* ── 공통 조건 행 (결과 카드 · 현황) ──────────────── */
+  .req-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; column-gap: 6px; padding: 5px 8px 4px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); margin-top: 4px; }
+  .req-row .rq-label { font-size: 11px; font-weight: 800; color: #dbe8f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .req-row .rq-val { font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .req-row .rq-val small { font-family: "Pretendard", sans-serif; font-size: 10px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+  .req-row .rq-ok { text-align: center; font-size: 13px; font-weight: 900; color: var(--green); line-height: 1; }
+  .req-row.no .rq-ok { color: var(--red); }
+  .req-row .rq-bar { grid-column: 1 / -1; display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.10); overflow: hidden; margin-top: 3px; }
+  .req-row .rq-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #a3e635); border-radius: 2px; }
+  .req-row.no .rq-bar i { background: linear-gradient(90deg, #f97316, #fbbf24); }
+
+  /* ── 커리어 현황 ───────────────────────────────────── */
+  .cs-grid { display: block; }
+  .cs-ladder { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  .cs-step { flex: 1; min-width: 0; text-align: center; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cs-step.on { background: var(--gold); color: #1a1203; border-color: var(--gold); box-shadow: 0 2px 10px rgba(255,209,102,.35); }
+  .cs-step.done { color: #ffe6a6; border-color: rgba(255,209,102,.45); background: rgba(255,209,102,.12); }
+  .cs-arrow { flex: none; color: var(--muted); font-size: 11px; }
+  .cs-player { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; flex-wrap: wrap; }
+  .cs-name { font-size: 15px; font-weight: 900; color: #fff; }
+  .cs-pos { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 13px; font-weight: 800; color: var(--gold); }
+  .cs-badge { font-size: 9.5px; font-weight: 800; color: #ffe6a6; background: rgba(255,209,102,.14); border: 1px solid rgba(255,209,102,.4); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+  .cs-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 9px 0 2px; font-size: 11.5px; font-weight: 900; color: #cfe3f3; }
+  .cs-sub span { font-size: 10.5px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+  .cs-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  .cs-cell { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 9px; padding: 5px 3px 4px; text-align: center; min-width: 0; }
+  .cs-cell span { display: block; font-size: 9px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cs-cell b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 16px; font-weight: 800; color: var(--gold); line-height: 1.15; }
+  .cs-goal { border: 1px solid var(--line); border-radius: 11px; padding: 6px 7px 7px; margin-top: 6px; background: rgba(255,255,255,.035); }
+  .cs-goal.done { border-color: rgba(255,209,102,.55); background: rgba(255,209,102,.09); }
+  .cs-goal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 900; color: #fff; margin-bottom: 1px; }
+  .cs-goal-head em { font-style: normal; font-size: 10px; color: var(--gold); font-weight: 800; white-space: nowrap; }
+  .cs-note { margin-top: 7px; font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.4; text-align: center; }
+  .cs-empty { text-align: center; padding: 16px 6px 14px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+  /* ── 커리어 경기 결과 카드 ─────────────────────────── */
+  .career-result-backdrop {
+    position: absolute; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+    padding: 14px; background: rgba(3, 9, 16, 0.74);
+  }
+  .career-result-backdrop.show { display: flex; }
+  .cr-card {
+    width: 100%; max-width: 372px; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    background: linear-gradient(180deg, #10273f, #091726); border: 1px solid rgba(255,255,255,0.16); border-radius: 20px;
+    padding: 13px 14px 12px; text-align: center; box-shadow: 0 22px 60px rgba(0,0,0,0.65);
+  }
+  .cr-head { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
+  .cr-league { flex: none; color: #1a1203; background: var(--gold); border-radius: 6px; padding: 2px 7px; font-size: 10px; font-weight: 900; }
+  .cr-player { color: #fff; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cr-season { margin-left: auto; flex: none; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .cr-title { margin: 0 0 2px; font-size: 22px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.15; }
+  .cr-score { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; color: #cfe3f3; font-family: "Barlow Condensed", "Pretendard", sans-serif; letter-spacing: 0.02em; }
+  .cr-game-cap { font-size: 10px; font-weight: 800; color: var(--muted); text-align: left; margin: 0 2px 3px; letter-spacing: 0.02em; }
+  .cr-game-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 7px; }
+  .cg-item { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 9px; padding: 4px 2px 3px; min-width: 0; }
+  .cg-item span { display: block; font-size: 8.5px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.02em; }
+  .cg-item b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 800; color: var(--gold); line-height: 1.15; white-space: nowrap; }
+  .cr-reqs { text-align: left; }
+  .cr-verdict { margin: 8px 0 9px; padding: 7px 10px; border-radius: 10px; background: rgba(255,209,102,.10); border: 1px solid rgba(255,209,102,.32); color: #ffe6a6; font-size: 12px; font-weight: 800; line-height: 1.4; word-break: keep-all; }
+  .cr-verdict.good { background: rgba(255,209,102,.18); border-color: rgba(255,209,102,.6); color: #fff3c9; box-shadow: 0 0 18px rgba(255,209,102,.18); }
+  .cr-verdict.bad { background: rgba(255,107,107,.10); border-color: rgba(255,107,107,.42); color: #ffc7c7; }
+
+  @media (min-width: 700px) and (min-height: 481px) {
+    .ts-brand { margin: 0 auto; text-align: center; }
+    .ts-kicker, .ts-tags { justify-content: center; }
+  }
+  @media (max-height: 640px) and (min-height: 481px) {
+    .tp-card { padding: 12px 14px 11px; }
+    .cs-sub { margin: 6px 0 1px; }
+    .cs-totals { margin-top: 5px; gap: 3px; }
+    .cs-cell { padding: 4px 3px 3px; }
+    .cs-cell b { font-size: 14.5px; }
+    .req-row { padding: 4px 8px 3px; margin-top: 3px; }
+    .cs-goal { margin-top: 4px; padding: 5px 7px 6px; }
+    .cs-note { margin-top: 5px; }
+  }
+  @media (max-height: 480px) {
+    body.title-mode .title-screen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(236px, 300px); align-items: center; column-gap: 16px; padding-top: 10px; padding-bottom: 10px; }
+    .ts-brand { align-self: end; }
+    .ts-logo { font-size: clamp(30px, 9vh, 44px); margin: 2px 0 4px; }
+    .ts-menu { margin: 0; max-width: none; gap: 6px; align-self: center; }
+    .ts-btn { min-height: 46px; padding: 5px 12px; border-radius: 12px; }
+    .ts-btn b { font-size: 14.5px; }
+    .ts-btn small { font-size: 9.5px; }
+    .tp-card { max-width: min(560px, 94vw); padding: 10px 12px 10px; border-radius: 16px; }
+    .tp-title { font-size: 15px; }
+    .tp-desc { display: none; }
+    .tp-head { margin-bottom: 4px; }
+    .tp-label { margin: 4px 0 3px; font-size: 10.5px; }
+    .tp-input { min-height: 36px; font-size: 14px; }
+    .pos-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin-bottom: 7px; }
+    .pos-pick { min-height: 40px; flex-direction: column; gap: 0; padding: 2px 0 1px; border-radius: 9px; }
+    .pos-pick b { font-size: 13px; line-height: 1.1; }
+    .pos-pick small { font-size: 7.5px; line-height: 1.1; }
+    .quick-list { flex-direction: row; gap: 6px; }
+    .quick-btn { flex: 1; min-width: 0; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-height: 74px; padding: 6px 4px; }
+    .quick-btn .qb-ico { width: 30px; height: 30px; font-size: 15px; }
+    .quick-btn b { font-size: 12.5px; }
+    .quick-btn small { font-size: 8.5px; }
+    .set-row { padding: 6px 0; }
+    .cs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr); column-gap: 10px; align-items: start; }
+    .cs-ladder { margin-bottom: 4px; gap: 3px; }
+    .cs-step { padding: 4px 2px; font-size: 10px; border-radius: 8px; }
+    .cs-player { margin-bottom: 0; gap: 4px; }
+    .cs-name { font-size: 13px; }
+    .cs-pos { font-size: 11.5px; }
+    .cs-badge { font-size: 8.5px; padding: 1px 6px; }
+    .cs-totals { margin-top: 4px; gap: 3px; }
+    .cs-cell { padding: 3px 2px 2px; border-radius: 7px; }
+    .cs-cell span { font-size: 8px; }
+    .cs-cell b { font-size: 13.5px; }
+    .cs-sub { margin: 3px 0 1px; font-size: 10.5px; }
+    .cs-sub span { font-size: 9.5px; }
+    .req-row { padding: 3px 6px 2px; margin-top: 3px; column-gap: 5px; border-radius: 8px; }
+    .req-row .rq-label { font-size: 10px; }
+    .req-row .rq-val { font-size: 13px; }
+    .req-row .rq-val small { font-size: 9px; margin-left: 3px; }
+    .req-row .rq-ok { font-size: 11.5px; }
+    .req-row .rq-bar { height: 2px; margin-top: 2px; }
+    .cs-goal { margin-top: 4px; padding: 4px 6px 5px; border-radius: 9px; }
+    .cs-goal-head { font-size: 10.5px; }
+    .cs-goal-head em { font-size: 9px; }
+    .cs-goal .req-row { margin-top: 2px; }
+    .cs-note { margin-top: 3px; font-size: 9.5px; }
+    .cs-empty { padding: 6px 4px; font-size: 11.5px; }
+    .tp-card > .tp-pane > .primary-btn { min-height: 38px !important; font-size: 13.5px !important; }
+    .tp-card > .tp-pane > .modal-switch { margin-top: 5px !important; }
+    .tp-card > .tp-pane > .modal-switch .ghost-btn { min-height: 32px !important; }
+    .tp-card { padding: 8px 12px 8px; }
+    .tp-head { margin-bottom: 2px; }
+
+    .cr-card { max-width: min(640px, 95vw); padding: 7px 11px 7px; border-radius: 16px; }
+    .cr-head { margin-bottom: 2px; }
+    .cr-title { font-size: 17px; }
+    .cr-score { margin-bottom: 4px; font-size: 11.5px; }
+    .cr-game-cap { margin: 0 2px 2px; font-size: 9px; }
+    .cr-game-grid { gap: 3px; margin-bottom: 4px; }
+    .cg-item { padding: 2px 2px 2px; border-radius: 7px; }
+    .cg-item span { font-size: 8px; }
+    .cg-item b { font-size: 12.5px; }
+    .cr-reqs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 6px; }
+    .cr-reqs .req-row, .cr-reqs .cs-goal { margin-top: 0; }
+    .cr-reqs .req-row { padding: 2px 6px 2px; }
+    .cr-reqs .cs-goal { padding: 3px 5px 4px; }
+    .cr-reqs .cs-goal .req-row { margin-top: 2px; }
+    .cr-verdict { margin: 4px 0 4px; padding: 4px 8px; font-size: 10.5px; }
+    .tp-card .primary-btn, .cr-card .primary-btn { min-height: 40px; font-size: 14.5px; }
+    .tp-card .ghost-btn, .cr-card .ghost-btn { min-height: 36px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -629,6 +911,13 @@
           <i class="home-plate"></i>
         </div>
       </div>
+      <button class="home-btn" id="home-btn" aria-label="메인 화면"><i>🏠</i>홈</button>
+    </div>
+
+    <div class="career-bar hidden" id="career-bar">
+      <span class="cb-league" id="cb-league">고교</span>
+      <span class="cb-name" id="cb-name">SS 박선우</span>
+      <span class="cb-prog" id="cb-prog">시즌 1/3경기</span>
     </div>
 
     <div class="rtts-bar hidden" id="rtts-bar">
@@ -745,6 +1034,7 @@
         <button class="ghost-btn" id="pause-pitch-btn">투수</button>
         <button class="ghost-btn" id="pause-rtts-btn">수비</button>
       </div>
+      <button class="ghost-btn" id="pause-home-btn">🏠 메인 화면으로</button>
     </div>
   </div>
 
@@ -762,6 +1052,115 @@
         <button class="ghost-btn" id="modal-bat-btn">타자 모드</button>
         <button class="ghost-btn" id="modal-pitch-btn">투수 모드</button>
         <button class="ghost-btn" id="modal-rtts-btn">수비 (RTTS)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4차: 메인(타이틀) 화면 — 라이브 3D 챔피언스 필드 위 글래스 메뉴 -->
+  <div class="title-screen" id="title-screen" aria-label="메인 화면">
+    <div class="ts-brand">
+      <div class="ts-kicker"><span class="ts-live"></span>KBO BASEBALL 3D · 광주-기아 챔피언스 필드</div>
+      <h1 class="ts-logo">KBO 야구 <em>3D</em></h1>
+      <div class="ts-tags"><span>고교야구</span><i>→</i><span>KBO</span><i>→</i><span>MLB</span></div>
+    </div>
+    <div class="ts-menu" id="ts-menu">
+      <button class="ts-btn primary" id="t-career-btn">
+        <span class="tb-txt"><b id="t-career-main">커리어 시작</b><small id="t-career-sub">고교야구 → KBO → MLB</small></span>
+        <span class="tb-arrow">›</span>
+      </button>
+      <button class="ts-btn" id="t-quick-btn">
+        <span class="tb-txt"><b>바로 한 판</b><small>타격 · 투구 · 수비(RTTS)</small></span>
+        <span class="tb-arrow">›</span>
+      </button>
+      <button class="ts-btn" id="t-status-btn">
+        <span class="tb-txt"><b>커리어 현황</b><small id="t-status-sub">현재 리그 · 포지션 · 승급 조건</small></span>
+        <span class="tb-arrow">›</span>
+      </button>
+      <button class="ts-btn" id="t-settings-btn">
+        <span class="tb-txt"><b>설정</b><small>그래픽 품질 · 소리 · 커리어 초기화</small></span>
+        <span class="tb-arrow">›</span>
+      </button>
+    </div>
+
+    <div class="title-panel hidden" id="title-panel">
+      <div class="tp-card">
+        <div class="tp-pane hidden" id="panel-setup">
+          <div class="tp-head"><div class="tp-title">커리어 시작</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
+          <p class="tp-desc">이름과 포지션을 정하면 고교야구부터 출발합니다. 고교 → KBO → MLB, 승급 조건을 못 채우면 못 올라갑니다.</p>
+          <label class="tp-label" for="setup-name">선수 이름</label>
+          <input class="tp-input" id="setup-name" type="text" maxlength="8" placeholder="박선우" autocomplete="off" spellcheck="false" />
+          <div class="tp-label">포지션 (내 포지션 고정 수비)</div>
+          <div class="pos-grid" id="setup-pos-grid">
+            <button class="pos-pick active" data-pos="SS"><b>SS</b><small>유격수</small></button>
+            <button class="pos-pick" data-pos="2B"><b>2B</b><small>2루수</small></button>
+            <button class="pos-pick" data-pos="3B"><b>3B</b><small>3루수</small></button>
+            <button class="pos-pick" data-pos="1B"><b>1B</b><small>1루수</small></button>
+            <button class="pos-pick" data-pos="LF"><b>LF</b><small>좌익수</small></button>
+            <button class="pos-pick" data-pos="CF"><b>CF</b><small>중견수</small></button>
+            <button class="pos-pick" data-pos="RF"><b>RF</b><small>우익수</small></button>
+            <button class="pos-pick" data-pos="P"><b>P</b><small>투수</small></button>
+            <button class="pos-pick" data-pos="C"><b>C</b><small>포수</small></button>
+          </div>
+          <button class="primary-btn" id="setup-start-btn">고교야구 입단 ▶</button>
+          <div class="modal-switch"><button class="ghost-btn" data-close-panel>뒤로</button></div>
+        </div>
+
+        <div class="tp-pane hidden" id="panel-quick">
+          <div class="tp-head"><div class="tp-title">바로 한 판</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
+          <p class="tp-desc">KBO 기준 밸런스(×1.00)로 바로 플레이합니다. 커리어 기록에는 들어가지 않습니다.</p>
+          <div class="quick-list">
+            <button class="quick-btn" data-quick="bat"><span class="qb-ico">⚾</span><span><b>타격</b><small>투수를 상대로 타격</small></span></button>
+            <button class="quick-btn" data-quick="pitch"><span class="qb-ico">🧤</span><span><b>투구</b><small>마운드에서 직접 투구</small></span></button>
+            <button class="quick-btn" data-quick="rtts"><span class="qb-ico">🥎</span><span><b>수비 (RTTS)</b><small>포지션을 골라 직접 수비</small></span></button>
+          </div>
+          <div class="modal-switch"><button class="ghost-btn" data-close-panel>뒤로</button></div>
+        </div>
+
+        <div class="tp-pane hidden" id="panel-status">
+          <div class="tp-head"><div class="tp-title">커리어 현황</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
+          <div id="status-body"></div>
+          <button class="primary-btn" id="status-play-btn">다음 경기 시작 ▶</button>
+          <div class="modal-switch"><button class="ghost-btn" data-close-panel>닫기</button></div>
+        </div>
+
+        <div class="tp-pane hidden" id="panel-settings">
+          <div class="tp-head"><div class="tp-title">설정</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
+          <div class="set-row">
+            <span class="set-label">그래픽 품질</span>
+            <div class="seg-pick" id="set-quality"><button data-q="high">높음</button><button data-q="medium">보통</button><button data-q="low">낮음</button></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">소리</span>
+            <div class="seg-pick" id="set-sound"><button data-s="1">켜짐</button><button data-s="0">꺼짐</button></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label">커리어 초기화</span>
+            <button class="reset-btn" id="set-reset-btn">초기화</button>
+          </div>
+          <div class="reset-confirm hidden" id="set-reset-confirm">
+            <span>커리어 기록(리그·포지션·성적)을 모두 지웁니다. 계속할까요?</span>
+            <div class="modal-switch"><button class="ghost-btn" id="set-reset-yes">초기화</button><button class="ghost-btn" id="set-reset-no">취소</button></div>
+          </div>
+          <div class="modal-switch"><button class="ghost-btn" data-close-panel>닫기</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4차: 커리어 경기 결과(심사) 카드 -->
+  <div class="career-result-backdrop" id="career-result">
+    <div class="cr-card" role="dialog" aria-label="커리어 경기 결과">
+      <div class="cr-head"><span class="cr-league" id="cr-league">고교야구</span><span class="cr-player" id="cr-player">SS 박선우</span><span class="cr-season" id="cr-season">1/3경기</span></div>
+      <h2 class="cr-title" id="cr-title">경기 종료</h2>
+      <p class="cr-score" id="cr-score"></p>
+      <div class="cr-game-cap" id="cr-game-cap">이번 경기 수비</div>
+      <div class="cr-game-grid" id="cr-game-grid"></div>
+      <div class="cr-reqs" id="cr-reqs"></div>
+      <div class="cr-verdict" id="cr-verdict"></div>
+      <button class="primary-btn" id="cr-next-btn">다음 경기 ▶</button>
+      <div class="modal-switch">
+        <button class="ghost-btn" id="cr-status-btn">커리어 현황</button>
+        <button class="ghost-btn" id="cr-home-btn">메인 화면</button>
       </div>
     </div>
   </div>
@@ -1002,6 +1401,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   const cam = { px: 0, py: 3, pz: 12, tx: 0, ty: 1, tz: 0, fov: 55 };
   const camGoal = { px: 0, py: 3, pz: 12, tx: 0, ty: 1, tz: 0, fov: 55 };
   let camSnapNext = true;
+  let titleActive = false;   // 4차: 메인(타이틀) 화면 — 타이틀 카메라 회전 + 게임 틱 정지
   function snapCam() { camSnapNext = true; }
 
 
@@ -1591,7 +1991,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let b = 1; b <= 3; b++) {
       if (!S.bases[b - 1]) continue;
       const p = BASE_POS[b];
-      S.runners.push({ team: off, isBatter: false, cur: b, orig: b, dest: b, state: "hold", x: p.x, z: p.z, speed: 10.3, delay: 0, outT: 0, scoreT: 0 });
+      S.runners.push({ team: off, isBatter: false, cur: b, orig: b, dest: b, state: "hold", x: p.x, z: p.z, speed: 10.3 * leagueRunMul(), delay: 0, outT: 0, scoreT: 0 });
     }
   }
   // 파울 지역 관중석(1·3루 쪽 윙 스탠드 · 홈 쪽 백스톱 보울)의 윗면 높이 — 관중석 밖이면 -1.
@@ -1754,6 +2154,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function startMode(m) {
     S.gen++;
     S.timers = [];
+    if (S.careerOn && S.career) { m = "rtts"; RTTS_POS = S.career.pos; }   // 4차: 커리어 경기는 내 포지션 RTTS 고정
     S.mode = (m === "pitch") ? "pitch" : (m === "rtts" ? "rtts" : "bat");
     S.inning = 1;
     S.half = S.mode === "bat" ? "bottom" : "top";
@@ -1929,7 +2330,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.away / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round((def.kmh + (p.velo || 0)) * stamMul + (Math.random() * 4 - 2));
+    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + (Math.random() * 4 - 2));
     const mps = kmh / 3.6;
     let inZoneProb = 0.58;
     if (S.balls === 3) inZoneProb = 0.86;
@@ -2024,7 +2425,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gradeVelo = grade === "perfect" ? 1.035 : grade === "great" ? 1.015 : grade === "good" ? 1.0 : 0.975;
     const gradeBreak = (grade === "perfect" ? 1.15 : grade === "great" ? 1.06 : grade === "good" ? 0.95 : 0.72) * (0.76 + 0.24 * stam01);
     const gradeScatter = (grade === "perfect" ? 0.022 : grade === "great" ? 0.05 : grade === "good" ? 0.11 : 0.29) + (1 - stam01) * 0.09;
-    const kmh = Math.round((def.kmh + (p.velo || 0)) * gradeVelo * stamMul + (Math.random() * 2 - 1));
+    const kmh = Math.round((def.kmh + (p.velo || 0)) * leaguePitchMul() * gradeVelo * stamMul + (Math.random() * 2 - 1));
     const mps = kmh / 3.6;
     const sc = gradeScatter + (1 - stam01) * 0.05;
     let tx = S.aim.x + gauss() * sc;
@@ -2316,7 +2717,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (type === "contact") {
       exit *= 0.94; launch -= 4.5;
     } else if (type === "ai") {
-      exit *= 0.99;
+      exit *= 0.99 * leaguePowerMul();   // 4차: 리그별 AI 타자 파워(고교 ×0.90 · MLB ×1.06 · 바로 한 판 ×1.00)
     }
     if (guessHit) { exit *= 1.03; launch += 1.2; }
     exit *= 1.54;
@@ -2509,7 +2910,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     for (let b = 1; b <= 3; b++) {
       if (!on[b - 1]) continue;
       const p = BASE_POS[b];
-      const r = { team: off, isBatter: false, cur: b, orig: b, dest: b, state: "hold", x: p.x, z: p.z, speed: 10.3, delay: 0, outT: 0, scoreT: 0 };
+      const r = { team: off, isBatter: false, cur: b, orig: b, dest: b, state: "hold", x: p.x, z: p.z, speed: 10.3 * leagueRunMul(), delay: 0, outT: 0, scoreT: 0 };
       if (isFly) {
         const lp = leadPoint(b); r.state = "lead"; r.x = lp.x; r.z = lp.z;
       } else if (forced[b - 1]) {
@@ -2519,7 +2920,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       list.push(r);
     }
-    const br = { team: off, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.3, delay: willHR ? 1.65 : 0.06, outT: 0, scoreT: 0 };
+    const br = { team: off, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.3 * leagueRunMul(), delay: willHR ? 1.65 : 0.06, outT: 0, scoreT: 0 };
     list.push(br);
     S.runners = list;
     S.batterLeftBox = !willHR;
@@ -2847,9 +3248,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (!on[b - 1]) continue;
       const p = BASE_POS[b];
       const forced = b === 1 ? true : (b === 2 ? on[0] : (on[0] && on[1]));
-      list.push({ team: bt, isBatter: false, cur: b, orig: b, dest: forced ? b + 1 : b, state: forced ? "run" : "hold", x: p.x, z: p.z, speed: 9.4, delay: 0, outT: 0, scoreT: 0 });
+      list.push({ team: bt, isBatter: false, cur: b, orig: b, dest: forced ? b + 1 : b, state: forced ? "run" : "hold", x: p.x, z: p.z, speed: 9.4 * leagueRunMul(), delay: 0, outT: 0, scoreT: 0 });
     }
-    list.push({ team: bt, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.4, delay: 0.08, outT: 0, scoreT: 0 });
+    list.push({ team: bt, isBatter: true, cur: 0, orig: 0, dest: 1, state: "run", x: BATTER_BOX.x, z: BATTER_BOX.z, speed: 9.4 * leagueRunMul(), delay: 0.08, outT: 0, scoreT: 0 });
     S.runners = list;
     S.batterLeftBox = true;
     showBanner("볼넷!", on[0] ? "밀어내기 진루" : "1루 출루", 900);
@@ -2936,7 +3337,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const dx = tgt.x - r.x, dz = tgt.z - r.z; const d = Math.hypot(dx, dz);
         let sp = r.speed;
         // 2루를 노리는 주자(1B→2B, dest 2 이상)는 이 구간에서만 전력질주 — 평소 1루 주루·타자 기본 속도는 그대로
-        if (r.cur === 1 && r.dest >= 2) sp = Math.max(sp, SPRINT_2B);
+        if (r.cur === 1 && r.dest >= 2) sp = Math.max(sp, SPRINT_2B * leagueRunMul());
         else if (r.isBatter && r.cur === 1) sp *= (S.play && S.play.wallHit) ? 1.20 : 0.93;
         // 슬라이딩 구간(베이스 3.8m 전): 피트퍼스트 진입과 같은 조건(canSlideToBase)에서만 소폭 가속 +14%
         // (홈런 산책 hrTrot·볼넷 walk·중간 베이스 통과는 canSlideToBase가 false라 자동 제외)
@@ -3445,7 +3846,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       else {
         // 1루에서 3루까지 노리는 경우: 2루 경유(1루→2루는 전력질주 SPRINT_2B)
         const d2 = Math.hypot(BASE_POS[2].x - r.x, BASE_POS[2].z - r.z);
-        eta3B = d2 / Math.max(rs, SPRINT_2B) + 27.4 / rs;
+        eta3B = d2 / Math.max(rs, SPRINT_2B * leagueRunMul()) + 27.4 / rs;
       }
       if (eta3B > throwEtaTo(3) - 0.30) {
         if (r.cur === 2) { r.dest = 2; r.state = "retreat"; }
@@ -3459,8 +3860,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (br && brIsLead && br.state === "run" && br.cur <= 1 && br.dest >= 2) {
       const dTo1B = Math.hypot(BASE_POS[1].x - br.x, BASE_POS[1].z - br.z);
       const dTo2B = br.cur === 0 ? dTo1B + 27.4 : Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
-      const eta2B = br.cur === 0 ? dTo1B / (br.speed || 9.3) + 27.4 / SPRINT_2B
-                                 : dTo2B / Math.max(br.speed || 9.3, SPRINT_2B);
+      const eta2B = br.cur === 0 ? dTo1B / (br.speed || 9.3) + 27.4 / (SPRINT_2B * leagueRunMul())
+                                 : dTo2B / Math.max(br.speed || 9.3, SPRINT_2B * leagueRunMul());
       if (br.cur === 0 || eta2B > throwEtaTo(2) - 0.32) {
         br.dest = 1;
         if (br.cur === 1) br.state = "retreat";
@@ -3554,7 +3955,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         if (r.dest !== target || r.cur >= target) continue;
         const bp = target === 4 ? HOME_POS : BASE_POS[target];
         let spR = r.speed || 9.3;
-        if (r.cur === 1 && r.dest >= 2) spR = Math.max(spR, SPRINT_2B);
+        if (r.cur === 1 && r.dest >= 2) spR = Math.max(spR, SPRINT_2B * leagueRunMul());
         else if (r.isBatter && r.cur === 1) spR *= (play.wallHit ? 1.20 : 0.93);
         const etaR = Math.hypot(bp.x - r.x, bp.z - r.z) / spR + Math.max(0, r.delay || 0);
         const distB = Math.hypot(bp.x - bx0, bp.z - bz0);
@@ -4763,7 +5164,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       commSay(`${S.inning}회말 ${TEAMS.home.kor} 공격 · ${homeRuns === 0 ? "무득점" : homeRuns + "점"}! (${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name})`, "info", { half: "bottom", batter: "" });
       updateHUD();
       // 3차: RTTS 이닝 종료 — '오늘의 수비 성적' 카드를 잠깐 띄운다(배너·콜아웃은 카드 뒤로 가려짐)
-      if (S.mode === "rtts") {
+      if (S.mode === "rtts" && !(S.careerOn && S.career && S.career.pos === "P")) {
         rttsShowCard(true);
         after(1.30, () => { if (S.phase === "break" && S.mode === "rtts") rttsShowCard(false); });
       }
@@ -4818,7 +5219,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (ui.modalPoints) ui.modalPoints.textContent = String(S.points);
     if (ui.modalBest) ui.modalBest.textContent = String(best);
-    if (ui.modal) ui.modal.classList.add("show");
+    if (S.careerOn && S.career && typeof careerApplyGame === "function") {
+      // 4차: 커리어 경기 — 일반 종료 모달 대신 커리어 심사(승급/잔류) 결과 카드
+      careerApplyGame(result); showCareerResult(); updateCareerHUD();
+    } else if (ui.modal) ui.modal.classList.add("show");
     if (result === "win" || result === "walkoff") { playSound("cheer"); playSound("nice"); }
     commSay(`경기 종료! ${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name} · ${result === "walkoff" ? "극적인 끝내기 승리!" : result === "win" ? "라이온즈 승리!" : result === "loss" ? "아쉬운 패배" : "무승부"}`, "score");
     setCameraView(false);
@@ -8737,6 +9141,20 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function snapPlayCamera() { camSnapNext = true; }
   function computeCameraGoal() {
+    if (titleActive) {
+      // ── 4차: 타이틀 배경 카메라 — 챔피언스 필드를 천천히 좌우로 패닝(±34°, 약 45초 주기), 높낮이도 미세하게 숨 쉰다 ──
+      camCat = "title";
+      const a = Math.sin(titleT * 0.13) * 0.40;             // ±23° — 백네트 뒤 조명타워(±38,-27)를 피하는 각도
+      const R = 74 + Math.sin(titleT * 0.08) * 4;
+      camGoal.px = Math.sin(a) * R;
+      camGoal.py = 22 + Math.sin(titleT * 0.065) * 2.2;
+      camGoal.pz = 30 - Math.cos(a) * R;
+      camGoal.tx = Math.sin(a * 0.5) * 4;
+      camGoal.ty = 4.5;
+      camGoal.tz = 40;
+      camGoal.fov = 52;
+      return;
+    }
     if (S.mode === "rtts") {
       camCat = "rtts";
       rttsComputeCameraGoal();
@@ -9938,6 +10356,17 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   function syncOverlays(now, dt) {
+    if (titleActive) {
+      // 4차: 타이틀 배경에서는 인게임 3D 오버레이(존·에임 점·링·배트 궤적)를 모두 숨긴다
+      if (ENG.zoneBat) ENG.zoneBat.visible = false;
+      if (ENG.zonePitch) ENG.zonePitch.visible = false;
+      if (ENG.aimDots) for (let _ti = 0; _ti < ENG.aimDots.length; _ti++) ENG.aimDots[_ti].visible = false;
+      if (ENG.rttsMarker) ENG.rttsMarker.visible = false;
+      if (ENG.rttsRingOuter) ENG.rttsRingOuter.visible = false;
+      if (ENG.rttsSelfRing) ENG.rttsSelfRing.visible = false;
+      if (ENG.swingTrail) ENG.swingTrail.visible = false;
+      return;
+    }
     // strike-zone overlay
     const zoneOn = S.phase === "pre" || S.phase === "windup" || S.phase === "pitch" || S.phase === "aim" || S.phase === "gauge";
     ENG.zoneBat.visible = zoneOn && S.mode === "bat";
@@ -10419,6 +10848,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ── 일시정지(⏸️): 게임 시계·타이머·투구 게이지·공·주자·수비를 모두 멈추고 오버레이를 띄운다 ──
   function setPaused(v) {
     v = !!v;
+    if (titleActive) return;   // 4차: 타이틀 화면에서는 일시정지 없음
     if (v && S.phase === "over") return;
     if (S.paused === v) return;
     S.paused = v;
@@ -10655,6 +11085,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     bindTap(ui.pausePitchBtn, () => { setPaused(false); startMode("pitch"); });
     window.addEventListener("keydown", (e) => {
       if (!e) return;
+      if (titleActive) {
+        if (e.key === "Escape" && titlePanel) { if (e.preventDefault) e.preventDefault(); closeTitlePanel(); }
+        return;
+      }
       if (e.key === "Escape" || e.code === "KeyP" || e.key === "p" || e.key === "P") {
         if (e.preventDefault) e.preventDefault();
         if (!e.repeat) togglePause();
@@ -10662,7 +11096,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       if (S.mode === "rtts" && rttsKeydown(e)) return;
       if (e.code === "Space" || e.key === " ") { if (e.preventDefault) e.preventDefault(); onActionBtn(); }
-      else if (e.key === "Tab") { if (e.preventDefault) e.preventDefault(); startMode(S.mode === "bat" ? "pitch" : "bat"); }
+      else if (e.key === "Tab" && !S.careerOn) { if (e.preventDefault) e.preventDefault(); startMode(S.mode === "bat" ? "pitch" : "bat"); }
     });
   }
 
@@ -10672,8 +11106,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     buildPitchGrid();
     initInput();
     initPerfUI();
+    career = loadCareer();
+    S.career = career; S.careerOn = false;
+    initTitleUI();
     startMode("bat");
     applyQuality(perf.saved, { silent: true });
+    enterTitle();
     let lastT = performance.now();
     let lastNow = lastT;
     function loop(now) {
@@ -10702,7 +11140,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       lastT = now;
       if (frameMs > 400) { perf.frames = 0; perf.winDur = 0; return; }   // 탭 전환 복귀 등 긴 공백은 프레임 저하로 세지 않는다
       const dt = Math.min(0.05, Math.max(0.0001, frameMs / 1000));
-      tick(dt);
+      if (titleActive) tickTitle(dt); else tick(dt);
       render(now);
       // ── FPS 계측 + 60fps 자동 하향(Auto-Governor): rolling ~1.2s < 52fps → 높음→보통→낮음 ──
       perf.frames++; perf.winDur += frameMs;
@@ -10755,10 +11193,11 @@ window.addEventListener("unhandledrejection", function(ev) {
   function rttsEntity() { const idx = rttsMyIdx(); return getDefender(idx); }
   function rttsPlayerInfo() {
     const pos = S.rttsPos;
-    if (pos === "P") { const p = pitcherOf("home"); return { pos: pos, label: "투수", num: p.num, name: p.name }; }
-    if (pos === "C") { const e = TEAMS.home.lineup[8]; return { pos: pos, label: "포수", num: e.num, name: e.name }; }
+    const cname = (S.careerOn && S.career && S.career.pos === pos) ? S.career.name : null;   // 4차: 커리어에서는 내 선수 이름으로
+    if (pos === "P") { const p = pitcherOf("home"); return { pos: pos, label: "투수", num: p.num, name: cname || p.name }; }
+    if (pos === "C") { const e = TEAMS.home.lineup[8]; return { pos: pos, label: "포수", num: e.num, name: cname || e.name }; }
     const e = lineupEntry(TEAMS.home, FIELDER_POS_NAMES[RTTS_FIELD_IDX[pos]]);
-    return { pos: pos, label: RTTS_POS_LABEL[pos], num: e.num, name: e.name };
+    return { pos: pos, label: RTTS_POS_LABEL[pos], num: e.num, name: cname || e.name };
   }
   function rttsResetCat() {
     const c = S.rttsCat; if (!c) return;
@@ -10914,7 +11353,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round((def.kmh + (p.velo || 0)) * stamMul + (Math.random() * 4 - 2));
+    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + (Math.random() * 4 - 2));
     const mps = kmh / 3.6;
     let inZoneProb = 0.58;
     if (S.balls === 3) inZoneProb = 0.86; else if (S.strikes === 2) inZoneProb = 0.50;
@@ -10962,6 +11401,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ── 수비 위치/스텝/포지션 변경 ──
   function rttsSetPos(pos) {
     if (RTTS_POS_KEYS.indexOf(pos) < 0) return;
+    if (S.careerOn && S.career) return;   // 4차: 커리어 진행 중에는 내 포지션 고정
     if (S.rttsPos === pos) { syncRttsPosUI(); return; }
     const prev = S.rttsPos;
     if (S.mode === "rtts" && S.rttsSteal) rttsStealAbort();
@@ -11029,7 +11469,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!on) { if (ui.rttsToast) { ui.rttsToast.classList.remove("show"); rttsToastUntil = 0; } return; }
     const info = rttsPlayerInfo();
     const st = S.rttsStats || { chances: 0, errors: 0, dp: 0 };
-    if (ui.rttsStat) ui.rttsStat.innerHTML = `<span><b>${info.pos} #${info.num} ${info.name}</b></span><span><span class="rs-num">${st.chances}</span> 처리 · <span class="rs-num">${st.errors}</span> 실책 · <span class="rs-num">${st.dp}</span> 병살</span>`;
+    if (ui.rttsStat) {
+      if (S.careerOn && S.career && S.career.pos === "P") ui.rttsStat.innerHTML = `<span><b>${info.pos} #${info.num} ${info.name}</b></span><span>탈삼진 <span class="rs-num">${(S.st && S.st.kPitch) || 0}</span> · 실점 <span class="rs-num">${S.runs.away || 0}</span></span>`;
+      else ui.rttsStat.innerHTML = `<span><b>${info.pos} #${info.num} ${info.name}</b></span><span><span class="rs-num">${st.chances}</span> 처리 · <span class="rs-num">${st.errors}</span> 실책 · <span class="rs-num">${st.dp}</span> 병살</span>`;
+    }
     if (rttsCardOpen) rttsUpdateCard();
     syncRttsPosUI();
     if (!isPitchCtrl() && ui.pitchBadge) {
@@ -12102,8 +12545,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     const d2 = Math.hypot(chosen.x - BASE_POS[2].x, chosen.z - BASE_POS[2].z);
     const flight = Math.max(0.10, d2 / (31.5 * factor * 1.06));
     const tArr = tPick + windup + flight;
-    const runnerEta = (27.4 - 3.8) / 10.8 + 3.8 / (10.8 * 1.14);           // 1루→2루 (SPRINT_2B 10.8 + 슬라이딩 가속)
-    const batterEta = 0.06 + Math.hypot(BASE_POS[1].x - BATTER_BOX.x, BASE_POS[1].z - BATTER_BOX.z) / 9.3;
+    const _rm = leagueRunMul();   // 4차: 리그별 AI 주자 속도(고교 ×0.92 · MLB ×1.05)
+    const runnerEta = ((27.4 - 3.8) / 10.8 + 3.8 / (10.8 * 1.14)) / _rm;   // 1루→2루 (SPRINT_2B 10.8 + 슬라이딩 가속)
+    const batterEta = 0.06 + Math.hypot(BASE_POS[1].x - BATTER_BOX.x, BASE_POS[1].z - BATTER_BOX.z) / (9.3 * _rm);
     const pivotThrow = 0.20 + 27.4 / (31.5 * 1.16 * 1.06);                  // 피벗 후 1루 송구 (선입력 0.16~즉시 0.24 윈드업 + 레이저)
     const ok = tPick <= 1.50 && tArr >= 1.05 && tArr <= runnerEta - 0.10 && tArr + pivotThrow <= batterEta - 0.01;
     return { ok: ok, tPick: tPick, tArr: tArr, runnerEta: runnerEta, batterEta: batterEta, pivotThrow: pivotThrow };
@@ -12211,8 +12655,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       else mk = () => ({ exit: 42 + Math.random() * 8, launch: 24 + Math.random() * 9, spray: ang + j() * 9 });
     }
     const tries = (ch.kind === "assist" || ch.kind === "pivot") ? 220 : 70;
+    const _pm = leaguePowerMul();   // 4차: 리그별 AI 타자 파워 — 도달 판정도 같은 출구속도로
     for (let n = 0; n < tries; n++) {
       const c = mk();
+      c.exit *= _pm;
       if (rttsChanceAccept(c.exit, c.launch, c.spray, pos, meIdx, ch.kind, ch)) return c;
     }
     return null;
@@ -12234,7 +12680,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const lead = leadPoint(from);
     const tp = basePos(base);
     runner.x = lead.x; runner.z = lead.z; runner.cur = from; runner.orig = from; runner.dest = base; runner.state = "run"; runner.delay = 0;
-    runner.slideOn = false; runner.slideWp = null; runner.runPh = 0; runner.speed = 8.06 + Math.random() * 0.8;
+    runner.slideOn = false; runner.slideWp = null; runner.runPh = 0; runner.speed = (8.06 + Math.random() * 0.8) * leagueRunMul();
     const dist = Math.hypot(tp.x - runner.x, tp.z - runner.z);
     S.rttsSteal = {
       from: from, base: base, runner: runner, phase: "run", t: 0,
@@ -12473,6 +12919,429 @@ window.addEventListener("unhandledrejection", function(ev) {
     try { clearTimeout(el._pressT); el._pressT = setTimeout(() => { try { el.classList.remove("press"); } catch (e) {} }, 120); } catch (e) {}
   }
 
+
+  // ═════════════════════════════════════════════════════════════
+  // 4차: 메인(타이틀) 화면 + 고교야구 → KBO → MLB 커리어
+  //   · 타이틀: 라이브 챔피언스 필드를 도는 카메라 위 DOM 글래스 메뉴 (새 3D 메시/텍스처 0)
+  //   · 커리어: 포지션 고정 RTTS(투수 P는 RTTS 투수) · 고교 3경기 → KBO 5경기 심사 → MLB
+  //   · 못 채우면 잔류·재도전("못하면 못가고") · localStorage 저장
+  //   · 리그 배율: 고교 구속×0.88·파워×0.90·주루×0.92 / KBO ×1.00 / MLB ×1.08·×1.06·×1.05
+  //     (바로 한 판은 항상 ×1.00 = 기존 밸런스 그대로)
+  // ═════════════════════════════════════════════════════════════
+  const CAREER_KEY = "baseball3d_v26_career";
+  const CAREER_POS = ["SS", "2B", "3B", "1B", "LF", "CF", "RF", "P", "C"];
+  const CAREER_POS_NAME = { SS: "유격수", "2B": "2루수", "3B": "3루수", "1B": "1루수", LF: "좌익수", CF: "중견수", RF: "우익수", P: "투수", C: "포수" };
+  const CAREER_LEAGUES = {
+    hs:  { key: "hs",  name: "고교야구", short: "고교", next: "kbo", games: 3, pitch: 0.88, power: 0.90, run: 0.92, goal: "KBO 드래프트", promo: "KBO 드래프트 지명", fail: "KBO 드래프트 미지명", stay: "고교야구 잔류" },
+    kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 5, pitch: 1.00, power: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },
+    mlb: { key: "mlb", name: "MLB",     short: "MLB",  next: null,  games: 0, pitch: 1.08, power: 1.06, run: 1.05, goal: "", promo: "", fail: "", stay: "" }
+  };
+  let career = null;        // 저장된 커리어 (S.career와 같은 객체)
+  let careerResult = null;  // 마지막 커리어 경기 심사 결과
+  let titlePanel = null;    // 열린 타이틀 패널 키
+  let titleT = 0;           // 타이틀 카메라 회전 시간
+  let setupPos = "SS";
+
+  function zeroCareerStats() { return { games: 0, po: 0, a: 0, errors: 0, dp: 0, great: 0, stealsCaught: 0, ofAssist: 0, outs: 0, runs: 0, hits: 0, k: 0, wins: 0 }; }
+  function newCareer(name, pos) {
+    return { v: 1, active: true, name: name || "박선우", pos: (CAREER_POS.indexOf(pos) >= 0 ? pos : "SS"), league: "hs",
+      games: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0 };
+  }
+  function careerSanitize(c) {
+    if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
+    if (CAREER_POS.indexOf(c.pos) < 0) c.pos = "SS";
+    c.name = String(c.name == null ? "박선우" : c.name).replace(/[<>"&]/g, "").trim().slice(0, 8) || "박선우";
+    const fill = (dst, src) => { const z = zeroCareerStats(); for (const k in z) dst[k] = Math.max(0, Math.floor(Number(src && src[k]) || 0)); dst.games = Math.min(dst.games, 999); return dst; };
+    c.season = fill(c.season || {}, c.season); c.total = fill(c.total || {}, c.total);
+    c.games = Math.max(0, Math.min(99, Math.floor(Number(c.games) || 0)));
+    if (!Array.isArray(c.badges)) c.badges = [];
+    if (!c.goals || typeof c.goals !== "object") c.goals = {};
+    c.promos = Math.max(0, Math.floor(Number(c.promos) || 0)); c.fails = Math.max(0, Math.floor(Number(c.fails) || 0));
+    return c;
+  }
+  function loadCareer() {
+    try { return careerSanitize(JSON.parse(localStorage.getItem(CAREER_KEY) || "null")); } catch (e) { return null; }
+  }
+  function saveCareer() {
+    try { if (career) localStorage.setItem(CAREER_KEY, JSON.stringify(career)); else localStorage.removeItem(CAREER_KEY); } catch (e) {}
+  }
+  function leagueCfg() { return (S.careerOn && S.career && CAREER_LEAGUES[S.career.league]) ? CAREER_LEAGUES[S.career.league] : null; }
+  function leaguePitchMul() { const L = leagueCfg(); return L ? L.pitch : 1; }
+  function leaguePowerMul() { const L = leagueCfg(); return L ? L.power : 1; }
+  function leagueRunMul() { const L = leagueCfg(); return L ? L.run : 1; }
+
+  // ── 커리어 기록 계산 ─────────────────────────────────────────
+  function careerPoA(s) { return ((s && s.po) || 0) + ((s && s.a) || 0); }
+  function careerFpct(s) { const d = careerPoA(s) + ((s && s.errors) || 0); return d > 0 ? careerPoA(s) / d : 0; }
+  function fpctText(v) { return v >= 0.9995 ? "1.000" : v.toFixed(3).replace(/^0/, ""); }
+  function careerEra(s) { const o = (s && s.outs) || 0; return o > 0 ? ((s.runs || 0) * 27) / o : 0; }
+  function careerIp(s) { const o = Math.max(0, (s && s.outs) || 0); return Math.floor(o / 3) + "." + (o % 3); }
+  function careerBigPlays(s) { return ((s && s.dp) || 0) + ((s && s.ofAssist) || 0) + ((s && s.stealsCaught) || 0); }
+  function reqRowHtml(r) {
+    const pct = Math.round(clamp(r.pct == null ? (r.ok ? 1 : 0) : r.pct, 0, 1) * 100);
+    return `<div class="req-row${r.ok ? "" : " no"}"><span class="rq-label">${r.label}</span><span class="rq-val">${r.cur}<small>${r.target}</small></span><span class="rq-ok">${r.ok ? "✓" : "✗"}</span><span class="rq-bar"><i style="width:${pct}%"></i></span></div>`;
+  }
+  // 리그별 승급(지명/포스팅) 조건 — 시즌 누적 기준
+  function careerReqs(league, pos, s) {
+    const isP = pos === "P"; const rows = []; const g = (v) => Math.max(0, v || 0);
+    if (league === "hs") {
+      if (isP) {
+        const era = careerEra(s), hasOut = g(s.outs) > 0;
+        rows.push({ label: "방어율(실점)", cur: hasOut ? era.toFixed(2) : "—", target: "≤ 4.50", ok: hasOut && era <= 4.50, pct: hasOut ? clamp(4.50 / Math.max(0.01, era), 0, 1) : 0 });
+        rows.push({ label: "피안타", cur: String(g(s.hits)), target: "≤ 8", ok: g(s.games) > 0 && g(s.hits) <= 8, pct: clamp(1 - g(s.hits) / 9, 0, 1) });
+        rows.push({ label: "탈삼진", cur: String(g(s.k)), target: "≥ 5", ok: g(s.k) >= 5, pct: clamp(g(s.k) / 5, 0, 1) });
+      } else {
+        const d = careerPoA(s) + g(s.errors), fp = careerFpct(s);
+        rows.push({ label: "수비율(FPCT)", cur: d > 0 ? fpctText(fp) : "—", target: "≥ .850", ok: d > 0 && fp >= 0.850 - 1e-9, pct: d > 0 ? clamp(fp / 0.850, 0, 1) : 0 });
+        rows.push({ label: "실책(E)", cur: String(g(s.errors)), target: "≤ 2", ok: g(s.errors) <= 2, pct: g(s.errors) <= 2 ? 1 : 0 });
+        rows.push({ label: "처리(PO+A)", cur: String(careerPoA(s)), target: "≥ 6", ok: careerPoA(s) >= 6, pct: clamp(careerPoA(s) / 6, 0, 1) });
+      }
+    } else if (league === "kbo") {
+      if (isP) {
+        const era = careerEra(s), hasOut = g(s.outs) > 0;
+        rows.push({ label: "방어율(실점)", cur: hasOut ? era.toFixed(2) : "—", target: "≤ 3.50", ok: hasOut && era <= 3.50, pct: hasOut ? clamp(3.50 / Math.max(0.01, era), 0, 1) : 0 });
+        rows.push({ label: "승리", cur: String(g(s.wins)), target: "≥ 1", ok: g(s.wins) >= 1, pct: clamp(g(s.wins), 0, 1) });
+        rows.push({ label: "탈삼진", cur: String(g(s.k)), target: "≥ 7", ok: g(s.k) >= 7, pct: clamp(g(s.k) / 7, 0, 1) });
+      } else {
+        const d = careerPoA(s) + g(s.errors), fp = careerFpct(s);
+        rows.push({ label: "수비율(FPCT)", cur: d > 0 ? fpctText(fp) : "—", target: "≥ .920", ok: d > 0 && fp >= 0.920 - 1e-9, pct: d > 0 ? clamp(fp / 0.920, 0, 1) : 0 });
+        rows.push({ label: "실책(E)", cur: String(g(s.errors)), target: "≤ 2", ok: g(s.errors) <= 2, pct: g(s.errors) <= 2 ? 1 : 0 });
+        rows.push({ label: "처리(PO+A)", cur: String(careerPoA(s)), target: "≥ 10", ok: careerPoA(s) >= 10, pct: clamp(careerPoA(s) / 10, 0, 1) });
+        rows.push({ label: "병살·보살·도루저지", cur: String(careerBigPlays(s)), target: "≥ 2", ok: careerBigPlays(s) >= 2, pct: clamp(careerBigPlays(s) / 2, 0, 1) });
+      }
+    }
+    return rows;
+  }
+  // MLB 진입 후 도전 목표
+  function careerMlbGoals(c) {
+    const isP = c.pos === "P";
+    const mk = (key, name, gamesMin, build) => { const rows = build(c.season); return { key: key, name: name, gamesMin: gamesMin, reqs: rows, achieved: (c.games || 0) >= gamesMin && rows.every((r) => r.ok), got: !!c.goals[key] }; };
+    if (isP) {
+      const eraRow = (lim) => { const s = c.season, hasOut = (s.outs || 0) > 0, era = careerEra(s); return { label: "방어율(실점)", cur: hasOut ? era.toFixed(2) : "—", target: "≤ " + lim.toFixed(2), ok: hasOut && era <= lim, pct: hasOut ? clamp(lim / Math.max(0.01, era), 0, 1) : 0 }; };
+      return [
+        mk("allStar", "MLB 올스타", 5, () => [eraRow(3.00), { label: "탈삼진", cur: String(c.season.k || 0), target: "≥ 12", ok: (c.season.k || 0) >= 12, pct: clamp((c.season.k || 0) / 12, 0, 1) }]),
+        mk("goldGlove", "MLB 골드글러브", 5, () => [eraRow(2.50), { label: "승리", cur: String(c.season.wins || 0), target: "≥ 3", ok: (c.season.wins || 0) >= 3, pct: clamp((c.season.wins || 0) / 3, 0, 1) }])
+      ];
+    }
+    return [
+      mk("allStar", "MLB 올스타", 5, () => { const s = c.season, d = careerPoA(s) + (s.errors || 0), fp = careerFpct(s); return [ { label: "수비율(FPCT)", cur: d > 0 ? fpctText(fp) : "—", target: "≥ .960", ok: d > 0 && fp >= 0.960 - 1e-9, pct: d > 0 ? clamp(fp / 0.960, 0, 1) : 0 }, { label: "처리(PO+A)", cur: String(careerPoA(s)), target: "≥ 15", ok: careerPoA(s) >= 15, pct: clamp(careerPoA(s) / 15, 0, 1) } ]; }),
+      mk("goldGlove", "MLB 골드글러브", 8, () => [ { label: "실책(E)", cur: String(c.season.errors || 0), target: "≤ 1", ok: (c.season.errors || 0) <= 1, pct: (c.season.errors || 0) <= 1 ? 1 : 0 }, { label: "호수비", cur: String(c.season.great || 0), target: "≥ 3", ok: (c.season.great || 0) >= 3, pct: clamp((c.season.great || 0) / 3, 0, 1) } ])
+    ];
+  }
+  function careerAddStats(dst, src) { for (const k in dst) if (typeof dst[k] === "number" && typeof src[k] === "number") dst[k] += src[k]; }
+  // 경기 종료 시 호출: 이번 경기 성적을 시즌·통산에 합산하고 심사(승급/잔류/대기) 결과를 돌려준다
+  function careerApplyGame(result) {
+    const c = S.career; if (!c) return null;
+    const L = CAREER_LEAGUES[c.league]; const isP = c.pos === "P";
+    const gs = zeroCareerStats(); gs.games = 1;
+    if (isP) {
+      const topInn = (S.lineScore && S.lineScore.away && S.lineScore.away.length) || 0;
+      gs.outs = Math.max(0, Math.min(27, topInn * 3));
+      gs.runs = Math.max(0, S.runs.away || 0); gs.hits = Math.max(0, S.hits.away || 0);
+      gs.k = Math.max(0, (S.st && S.st.kPitch) || 0);
+      gs.wins = (result === "win" || result === "walkoff") ? 1 : 0;
+    } else {
+      const st = S.rttsStats || {};
+      gs.po = st.po || 0; gs.a = st.a || 0; gs.errors = st.errors || 0; gs.dp = st.dp || 0; gs.great = st.great || 0; gs.stealsCaught = st.stealsCaught || 0; gs.ofAssist = st.ofAssist || 0;
+    }
+    c.games = (c.games || 0) + 1;
+    careerAddStats(c.season, gs); careerAddStats(c.total, gs);
+    const out = { from: c.league, pos: c.pos, name: c.name, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [] };
+    if (c.league !== "mlb") {
+      const need = L.games; out.need = need; out.games = c.games;
+      if (c.games >= need) {
+        out.snapshot = JSON.parse(JSON.stringify(c.season));
+        out.reqs = careerReqs(c.league, c.pos, out.snapshot);
+        if (out.reqs.every((r) => r.ok)) {
+          out.verdict = "promoted"; out.to = L.next;
+          const badge = c.league === "hs" ? "KBO 드래프트 지명" : "MLB 포스팅 진출";
+          if (c.badges.indexOf(badge) < 0) c.badges.push(badge);
+          c.promos = (c.promos || 0) + 1;
+          c.league = L.next; c.games = 0; c.season = zeroCareerStats();
+        } else {
+          out.verdict = "stayed"; out.badge = null;
+          c.fails = (c.fails || 0) + 1;
+          c.games = 0; c.season = zeroCareerStats();
+        }
+      } else {
+        out.snapshot = JSON.parse(JSON.stringify(c.season));
+        out.reqs = careerReqs(c.league, c.pos, out.snapshot);
+        out.left = need - c.games;
+      }
+    } else {
+      out.games = c.games;
+      out.goals = careerMlbGoals(c);
+      for (let i = 0; i < out.goals.length; i++) {
+        const gl = out.goals[i];
+        if (gl.achieved && !c.goals[gl.key]) { c.goals[gl.key] = true; if (c.badges.indexOf(gl.name) < 0) c.badges.push(gl.name); out.goalsNew.push(gl.name); }
+      }
+      out.verdict = out.goalsNew.length ? "goal" : "mlb";
+    }
+    S.career = c;
+    saveCareer();
+    careerResult = out;
+    return out;
+  }
+  function hideCareerResult() { const el = document.getElementById("career-result"); if (el) el.classList.remove("show"); }
+  function showCareerResult() {
+    const o = careerResult; if (!o) return;
+    const L = CAREER_LEAGUES[o.from];
+    const $cr = (id) => document.getElementById(id);
+    if (!$cr("career-result")) return;
+    $cr("cr-league").textContent = L.name;
+    $cr("cr-player").textContent = o.pos + " " + o.name;
+    $cr("cr-season").textContent = o.from === "mlb" ? ("MLB " + o.games + "경기") : ((o.verdict === "promoted" || o.verdict === "stayed") ? (o.need + "/" + o.need + "경기 심사") : (o.games + "/" + o.need + "경기"));
+    const resTitle = o.result === "walkoff" ? "🏆 끝내기 승리!" : o.result === "win" ? "🏆 경기 승리!" : o.result === "loss" ? "아쉬운 패배" : "무승부";
+    let title = resTitle, tip = "", vcls = "", nextLabel = "다음 경기 ▶";
+    if (o.verdict === "promoted") {
+      title = o.from === "hs" ? "🎉 KBO 드래프트 지명!" : "🎉 MLB 포스팅 성공!";
+      tip = o.to === "kbo" ? "고교야구를 졸업하고 KBO 리그로 승격! 이제 MLB 포스팅에 도전합니다." : "KBO를 떠나 MLB 무대로 진출! MLB 올스타 · 골드글러브에 도전합니다.";
+      vcls = " good"; nextLabel = o.to === "kbo" ? "KBO 리그 시작 ▶" : "MLB 데뷔 ▶";
+    } else if (o.verdict === "stayed") {
+      title = L.fail; tip = L.stay + " — 조건을 다시 채워 새 시즌에 재도전!"; vcls = " bad"; nextLabel = "재도전 ▶";
+    } else if (o.verdict === "goal") {
+      tip = "🏆 " + o.goalsNew.join(" · ") + " 달성!"; vcls = " good";
+    } else if (o.verdict === "mlb") {
+      tip = "MLB 도전 계속 — 목표: MLB 올스타 · 골드글러브";
+    } else {
+      tip = L.goal + " 심사까지 " + o.left + "경기 남음";
+    }
+    $cr("cr-title").textContent = title;
+    $cr("cr-score").textContent = `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`;
+    if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : "이번 경기 수비";
+    const items = o.isP
+      ? [["이닝", careerIp(o.gs)], ["실점", o.gs.runs], ["피안타", o.gs.hits], ["탈삼진", o.gs.k], ["승리", o.gs.wins ? "승" : "—"]]
+      : [["처리", o.gs.po + "/" + o.gs.a], ["실책", o.gs.errors], ["병살", o.gs.dp], ["호수비", o.gs.great], ["도루저지", o.gs.stealsCaught], ["보살", o.gs.ofAssist]];
+    const gg = $cr("cr-game-grid");
+    gg.style.gridTemplateColumns = "repeat(" + items.length + ", minmax(0, 1fr))";
+    gg.innerHTML = items.map((it) => `<div class="cg-item"><span>${it[0]}</span><b>${it[1]}</b></div>`).join("");
+    const rq = $cr("cr-reqs");
+    if (o.reqs) rq.innerHTML = o.reqs.map(reqRowHtml).join("");
+    else if (o.goals) rq.innerHTML = o.goals.map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(o.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · 진행")}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
+    else rq.innerHTML = "";
+    const vd = $cr("cr-verdict"); vd.textContent = tip; vd.className = "cr-verdict" + vcls;
+    $cr("cr-next-btn").textContent = nextLabel;
+    $cr("career-result").classList.add("show");
+  }
+
+  // ── 타이틀 카메라 · 타이틀/게임 전환 ────────────────────────
+  function tickTitle(dt) {
+    titleT += dt;
+    updateCamera(dt);
+  }
+  function updateCareerHUD() {
+    const bar = document.getElementById("career-bar"); if (!bar) return;
+    const on = !!(S.careerOn && S.career);
+    bar.classList.toggle("hidden", !on);
+    if (!on) return;
+    const c = S.career, L = CAREER_LEAGUES[c.league];
+    const lg = document.getElementById("cb-league"), nm = document.getElementById("cb-name"), pg = document.getElementById("cb-prog");
+    if (lg) lg.textContent = L.short;
+    if (nm) nm.textContent = c.pos + " " + c.name;
+    if (pg) pg.textContent = c.league === "mlb" ? ("MLB " + (c.games + 1) + "번째 경기") : ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · " + L.goal + "까지 " + Math.max(0, L.games - c.games) + "경기");
+  }
+  function careerProgressText(c) {
+    if (!c) return "";
+    const L = CAREER_LEAGUES[c.league];
+    return c.league === "mlb" ? ("MLB " + c.games + "경기") : (c.games + "/" + L.games + "경기");
+  }
+  function refreshTitleUI() {
+    const c = career;
+    const main = document.getElementById("t-career-main"), sub = document.getElementById("t-career-sub"), ssub = document.getElementById("t-status-sub");
+    if (!main) return;
+    if (c) {
+      const L = CAREER_LEAGUES[c.league];
+      main.textContent = "커리어 이어하기";
+      if (sub) sub.textContent = L.name + " · " + c.pos + " " + c.name + " · " + careerProgressText(c);
+      if (ssub) ssub.textContent = L.name + " · " + c.pos + " " + c.name;
+    } else {
+      main.textContent = "커리어 시작";
+      if (sub) sub.textContent = "고교야구 → KBO → MLB";
+      if (ssub) ssub.textContent = "현재 리그 · 포지션 · 승급 조건";
+    }
+  }
+  function leaveTitle() {
+    titleActive = false;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("title-mode");
+    closeTitlePanel();
+    if (ui.callout) ui.callout.classList.remove("show");
+    hideBanner();
+  }
+  function enterTitle() {
+    titleActive = true;
+    titleT = 0;
+    S.careerOn = false;
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.add("title-mode");
+      document.body.classList.remove("career-run");
+    }
+    hideCareerResult();
+    if (ui.modal) ui.modal.classList.remove("show");
+    if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
+    if (ui.callout) ui.callout.classList.remove("show");
+    hideBanner();
+    updateCareerHUD();
+    refreshTitleUI();
+    S.paused = false; perf.paused = false;
+    if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
+    if (ui.pauseBtn) { ui.pauseBtn.textContent = "⏸️"; ui.pauseBtn.setAttribute("aria-label", "일시정지"); }
+    camSnapNext = true;
+  }
+  function exitToTitle() {
+    // 게임 → 메인 화면: 커리어 기록은 저장된 상태 그대로, 진행 중이던 경기는 버린다
+    S.careerOn = false;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("career-run");
+    hideCareerResult();
+    RTTS_POS = "SS";
+    startMode("bat");   // 씬을 기본 상태로 초기화(공·주자·수비 위치) — HUD는 title-mode CSS가 숨긴다
+    enterTitle();
+  }
+  function startCareerGame() {
+    if (!career) return;
+    hideCareerResult();
+    S.career = career; S.careerOn = true;
+    RTTS_POS = career.pos;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("career-run");
+    leaveTitle();
+    startMode("rtts");
+    updateCareerHUD();
+    if (career.league === "mlb" && career.games === 0) {
+      after(0.65, () => { if (S.careerOn && S.phase !== "over") showBanner("MLB 데뷔!", "도전 목표 · MLB 올스타 / 골드글러브", 2100); });
+    }
+  }
+  function startQuickGame(mode) {
+    if (!titleActive) return;
+    S.careerOn = false;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("career-run");
+    if (mode === "rtts") RTTS_POS = "SS";
+    leaveTitle();
+    startMode(mode === "pitch" ? "pitch" : (mode === "rtts" ? "rtts" : "bat"));
+    updateCareerHUD();
+    refreshTitleUI();
+  }
+
+  // ── 타이틀 패널 (커리어 시작 / 바로 한 판 / 현황 / 설정) ──────
+  function syncSetupPosUI() {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    document.querySelectorAll("#setup-pos-grid .pos-pick").forEach((b) => { if (b && b.classList) b.classList.toggle("active", !!(b.dataset && b.dataset.pos === setupPos)); });
+  }
+  function syncSettingsUI() {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    document.querySelectorAll("#set-quality button").forEach((b) => b.classList.toggle("active", b.dataset.q === perf.level));
+    document.querySelectorAll("#set-sound button").forEach((b) => b.classList.toggle("active", (b.dataset.s === "1") === !!soundOn));
+    const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.add("hidden");
+    const rb = document.getElementById("set-reset-btn"); if (rb) rb.classList.toggle("disabled", !career);
+  }
+  function careerTotalsCells(t, isP) {
+    const cells = isP
+      ? [["통산 경기", t.games], ["이닝", careerIp(t)], ["탈삼진", t.k], ["승리", t.wins], ["방어율", t.outs > 0 ? careerEra(t).toFixed(2) : "—"], ["피안타", t.hits]]
+      : [["통산 경기", t.games], ["처리", careerPoA(t)], ["실책", t.errors], ["수비율", careerPoA(t) + t.errors > 0 ? fpctText(careerFpct(t)) : "—"], ["병살·보살", t.dp + t.ofAssist], ["호수비", t.great]];
+    return cells.map((x) => `<div class="cs-cell"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
+  }
+  function renderCareerStatus() {
+    const body = document.getElementById("status-body"), playBtn = document.getElementById("status-play-btn");
+    if (!body) return;
+    const c = career;
+    if (!c) {
+      body.innerHTML = `<div class="cs-empty">아직 커리어가 없습니다.<br>고교야구에서 시작해 KBO · MLB까지 올라가 보세요.</div>`;
+      if (playBtn) playBtn.textContent = "커리어 시작 ▶";
+      return;
+    }
+    const L = CAREER_LEAGUES[c.league], isP = c.pos === "P";
+    const order = ["hs", "kbo", "mlb"], ci = order.indexOf(c.league);
+    const ladder = order.map((k, i) => {
+      const cls = i === ci ? " on" : (i < ci ? " done" : "");
+      const nm = k === "hs" ? "고교야구" : (k === "kbo" ? "KBO 리그" : "MLB");
+      return `<div class="cs-step${cls}">${i < ci ? "✓ " : ""}${nm}</div>`;
+    }).join('<span class="cs-arrow">→</span>');
+    const badges = (c.badges || []).map((b) => `<span class="cs-badge">🏅 ${commEsc(b)}</span>`).join("");
+    const left = `<div class="cs-left"><div class="cs-ladder">${ladder}</div>` +
+      `<div class="cs-player"><span class="cs-name">${commEsc(c.name)}</span><span class="cs-pos">${c.pos} · ${CAREER_POS_NAME[c.pos] || ""}</span>${badges}</div>` +
+      `<div class="cs-totals">${careerTotalsCells(c.total, isP)}</div></div>`;
+    let right = `<div class="cs-right">`;
+    if (c.league !== "mlb") {
+      const reqs = careerReqs(c.league, c.pos, c.season);
+      right += `<div class="cs-sub">${L.goal} 조건 <span>${c.games}/${L.games}경기</span></div>` + reqs.map(reqRowHtml).join("") +
+        `<div class="cs-note">심사까지 ${Math.max(0, L.games - c.games)}경기 · 못 채우면 ${L.stay}</div>`;
+    } else {
+      const goals = careerMlbGoals(c);
+      right += `<div class="cs-sub">MLB 도전 목표 <span>MLB ${c.games}경기</span></div>` + goals.map((gl) =>
+        `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(c.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · " + (gl.achieved ? "달성!" : "진행"))}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
+    }
+    right += `<div class="cs-note">승격 ${c.promos}회 · 잔류 ${c.fails}회</div></div>`;
+    body.innerHTML = `<div class="cs-grid">${left}${right}</div>`;
+    if (playBtn) playBtn.textContent = "다음 경기 시작 ▶";
+  }
+  function openTitlePanel(kind) {
+    titlePanel = kind;
+    const wrap = document.getElementById("title-panel"); if (!wrap) return;
+    wrap.classList.remove("hidden");
+    ["setup", "quick", "status", "settings"].forEach((k) => { const el = document.getElementById("panel-" + k); if (el) el.classList.toggle("hidden", k !== kind); });
+    if (kind === "setup") {
+      setupPos = (career && CAREER_POS.indexOf(career.pos) >= 0) ? career.pos : (setupPos || "SS");
+      const inp = document.getElementById("setup-name"); if (inp) inp.value = (career && career.name) || "박선우";
+      syncSetupPosUI();
+    } else if (kind === "status") renderCareerStatus();
+    else if (kind === "settings") syncSettingsUI();
+  }
+  function closeTitlePanel() {
+    titlePanel = null;
+    const w = document.getElementById("title-panel"); if (w) w.classList.add("hidden");
+  }
+  function setQualityFromMenu(q) {
+    if (!QUALITY_CFG[q]) return;
+    perf.auto = false; perf.lastDrop = 0;
+    applyQuality(q, {});
+    syncSettingsUI();
+    if (typeof playSound === "function") playSound("ui");
+  }
+  function setSoundFromMenu(on) {
+    on = !!on;
+    if (soundOn !== on) {
+      soundOn = on;
+      if (ui.soundBtn) ui.soundBtn.textContent = soundOn ? "🔊" : "🔇";
+      if (soundOn) playSound("ui");
+    }
+    syncSettingsUI();
+  }
+  function initTitleUI() {
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); fn(e); }); };
+    on("t-career-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else startCareerGame(); });
+    on("t-quick-btn", () => { playSound("ui"); openTitlePanel("quick"); });
+    on("t-status-btn", () => { playSound("ui"); openTitlePanel("status"); });
+    on("t-settings-btn", () => { playSound("ui"); openTitlePanel("settings"); });
+    document.querySelectorAll("[data-close-panel]").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); closeTitlePanel(); }));
+    const tp = document.getElementById("title-panel");
+    if (tp) tp.addEventListener("click", (e) => { if (e && e.target === tp) closeTitlePanel(); });
+    document.querySelectorAll("#setup-pos-grid .pos-pick").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setupPos = b.dataset.pos; syncSetupPosUI(); playSound("tick"); }));
+    on("setup-start-btn", () => {
+      if (!titleActive) return;
+      const inp = document.getElementById("setup-name");
+      const nm = (inp && inp.value ? inp.value : "").replace(/[<>"&]/g, "").trim().slice(0, 8) || "박선우";
+      career = newCareer(nm, setupPos);
+      S.career = career; saveCareer();
+      playSound("nice");
+      startCareerGame();
+    });
+    document.querySelectorAll("#panel-quick .quick-btn").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); startQuickGame(b.dataset.quick); }));
+    on("status-play-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else startCareerGame(); });
+    document.querySelectorAll("#set-quality button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setQualityFromMenu(b.dataset.q); }));
+    document.querySelectorAll("#set-sound button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setSoundFromMenu(b.dataset.s === "1"); }));
+    on("set-reset-btn", () => { if (!career) return; const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.remove("hidden"); playSound("tick"); });
+    on("set-reset-no", () => { const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.add("hidden"); playSound("ui"); });
+    on("set-reset-yes", () => {
+      career = null; S.career = null; S.careerOn = false;
+      try { localStorage.removeItem(CAREER_KEY); } catch (e) {}
+      refreshTitleUI(); syncSettingsUI(); renderCareerStatus(); hideCareerResult();
+      playSound("boo");
+    });
+    on("home-btn", () => { playSound("ui"); exitToTitle(); });
+    on("pause-home-btn", () => { playSound("ui"); exitToTitle(); });
+    on("cr-next-btn", () => { playSound("ui"); hideCareerResult(); startCareerGame(); });
+    on("cr-status-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); openTitlePanel("status"); });
+    on("cr-home-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); });
+  }
+
   // Test hooks (used by the headless engine simulation; harmless in the phone app)
   window.__BB = {
     S: S, cam: cam, particles: particles,
@@ -12500,6 +13369,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     simPA: rttsSimOnePA, chanceBall: rttsChanceBall, shotAir: rttsShotAir, chaserAir: rttsAirChaserOf,
     card: rttsShowCard, summary: rttsSummaryText, pivotTiming: rttsPivotTiming, pivotOf: function () { return S.play && S.play.rttsPivot; },
     assistOf: function () { return S.play && S.play.rttsAssist; }
+  };
+  window.__BB.career = {
+    get: function () { return career; },
+    load: function () { career = loadCareer(); S.career = career; return career; },
+    create: function (name, pos) { career = newCareer(name, pos); S.career = career; saveCareer(); return career; },
+    start: startCareerGame, exit: exitToTitle, quick: startQuickGame,
+    apply: careerApplyGame, showResult: showCareerResult, hideResult: hideCareerResult,
+    lastResult: function () { return careerResult; },
+    muls: function () { return { pitch: leaguePitchMul(), power: leaguePowerMul(), run: leagueRunMul() }; },
+    reqs: function () { const c = career; return (c && c.league !== "mlb") ? careerReqs(c.league, c.pos, c.season) : []; },
+    goals: function () { const c = career; return (c && c.league === "mlb") ? careerMlbGoals(c) : []; },
+    panel: openTitlePanel, closePanel: closeTitlePanel,
+    isTitle: function () { return !!titleActive; },
+    setTitleT: function (v) { titleT = v; }, getTitleT: function () { return titleT; }
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
