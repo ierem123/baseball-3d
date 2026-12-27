@@ -1715,6 +1715,67 @@
     .hl-badge .hl-line { display: none; }
   }
 </style>
+<style id="hl8-css">
+  /* ═════════════════════════════════════════════════════════════
+     8차 후속: 하이라이트 스킵 전환 오버레이 — 스킵 구간(비찬스 타석·수비·이닝 전환) 동안
+     3D 수비 화면·조이스틱·송구 버튼·다이빙·수비 HUD를 전부 덮고 점수·이닝·직전 스킵 요약·
+     진행률만 깔끔한 다크 글래스로 보여 준다. (S.hl 이 있을 때만 body.hl-skip-on)
+     ═════════════════════════════════════════════════════════════ */
+  .hl-sim-cover {
+    position: absolute; inset: 0; z-index: 33; display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px; pointer-events: none; opacity: 0; visibility: hidden;
+    background: radial-gradient(92% 72% at 50% 44%, rgba(15, 36, 62, 0.78) 0%, rgba(3, 10, 18, 0.93) 66%, rgba(3, 9, 16, 0.97) 100%);
+    backdrop-filter: blur(12px) saturate(0.85); -webkit-backdrop-filter: blur(12px) saturate(0.85);
+    transition: opacity .12s ease, visibility 0s linear .12s;
+  }
+  .hl-sim-cover.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .10s ease, visibility 0s; }
+  .hsc-card {
+    width: min(420px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 20px 22px 18px; border-radius: 18px; text-align: center;
+    background: linear-gradient(180deg, rgba(14, 32, 54, 0.88), rgba(5, 15, 27, 0.93));
+    border: 1px solid rgba(125, 211, 252, 0.36);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .hsc-kicker { font-size: 12px; font-weight: 900; letter-spacing: .04em; color: #cfe9ff; }
+  .hsc-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; width: 100%; font-family: "Barlow Condensed", "Pretendard", sans-serif; }
+  .hsc-team { font-size: 15px; font-weight: 800; color: #d7e4f0; letter-spacing: .01em; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hsc-team.home { color: #ffb3b8; }
+  .hsc-team.away { color: #a9c8ff; }
+  .hsc-num { font-size: 34px; font-weight: 800; line-height: 1; color: #fff; }
+  .hsc-inn { font-size: 16px; font-weight: 800; color: var(--gold); padding: 2px 8px; border-radius: 8px; background: rgba(255, 209, 102, .10); border: 1px solid rgba(255, 209, 102, .3); white-space: nowrap; font-family: "Pretendard", sans-serif; }
+  .hsc-log { width: 100%; min-height: 46px; display: flex; flex-direction: column; gap: 4px; justify-content: center; padding: 8px 10px; border-radius: 11px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08); }
+  .hsc-line { font-size: 11.5px; font-weight: 700; color: #c9dcec; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hsc-line:last-child { color: #fff; }
+  .hsc-line.dim { color: #8aa0b5; }
+  .hsc-next { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 900; color: #fff3c9; }
+  .hsc-next .hsc-arrow { display: inline-block; animation: hscPulse .7s ease-in-out infinite alternate; }
+  @keyframes hscPulse { from { opacity: .55; transform: translateX(-2px); } to { opacity: 1; transform: translateX(2px); } }
+  .hsc-prog { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12.5px; font-weight: 800; color: var(--gold); letter-spacing: .02em; }
+  /* 스킵 중: 상단 HUD(수비 HUD·배지·수비 바)·조이스틱·송구·다이빙·배너·콜아웃을 완전히 숨김 */
+  body.hl-skip-on .top-ui, body.hl-skip-on #rtts-pad, body.hl-skip-on #rtts-skip, body.hl-skip-on #rtts-toast,
+  body.hl-skip-on #rtts-sim, body.hl-skip-on #perf-tools, body.hl-skip-on #metrics, body.hl-skip-on #banner,
+  body.hl-skip-on #callout, body.hl-skip-on #dock-bat, body.hl-skip-on #dock-pitch {
+    visibility: hidden !important; pointer-events: none !important;
+  }
+  body.title-mode .hl-sim-cover { display: none !important; }
+  @media (max-height: 460px) {
+    .hl-sim-cover { padding: 10px 14px; }
+    .hsc-card { width: min(500px, 88vw); gap: 5px; padding: 10px 16px 9px; border-radius: 13px; }
+    .hsc-kicker { font-size: 10.5px; }
+    .hsc-num { font-size: 24px; }
+    .hsc-team { font-size: 12px; }
+    .hsc-inn { font-size: 13px; padding: 1px 7px; }
+    .hsc-log { min-height: 30px; padding: 4px 8px; gap: 2px; }
+    .hsc-line { font-size: 10px; }
+    .hsc-next { font-size: 11.5px; }
+    .hsc-prog { font-size: 11px; }
+  }
+  @media (max-width: 380px) {
+    .hsc-card { padding: 16px 14px 14px; gap: 8px; }
+    .hsc-num { font-size: 30px; }
+    .hsc-inn { font-size: 14px; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -1797,6 +1858,23 @@
   <button class="rtts-skip hidden" id="rtts-skip">다음 플레이 ⏭</button>
   <div class="rtts-toast" id="rtts-toast"></div>
   <div class="rtts-sim" id="rtts-sim"></div>
+
+  <!-- 8차 후속: 하이라이트 스킵 전환 오버레이 (수비 화면·조작 숨김 · 점수·이닝·스킵 요약·진행률만) -->
+  <div class="hl-sim-cover" id="hl-sim-cover" aria-hidden="true">
+    <div class="hsc-card">
+      <div class="hsc-kicker">⏩ 하이라이트 스킵</div>
+      <div class="hsc-score">
+        <span class="hsc-team home" id="hsc-home">LIONS</span>
+        <span class="hsc-num" id="hsc-home-run">0</span>
+        <span class="hsc-inn" id="hsc-inn">1회초 ▲</span>
+        <span class="hsc-num" id="hsc-away-run">0</span>
+        <span class="hsc-team away" id="hsc-away">EAGLES</span>
+      </div>
+      <div class="hsc-log" id="hsc-log"></div>
+      <div class="hsc-next"><span class="hsc-arrow">⏩</span><span id="hsc-next-text">다음 하이라이트로 이동 중…</span></div>
+      <div class="hsc-prog" id="hsc-prog">타석 0/0 · 수비 0/0</div>
+    </div>
+  </div>
 
   <div class="rtts-card" id="rtts-card" role="dialog" aria-label="RTTS 오늘의 수비 성적">
     <div class="rtts-card-head">
@@ -2150,6 +2228,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     commHeadMeta: $("comm-head-meta"), commClose: $("comm-close"),
     rttsBar: $("rtts-bar"), rttsPosRow: $("rtts-pos-row"), rttsStat: $("rtts-stat"),
     rttsSkip: $("rtts-skip"), rttsToast: $("rtts-toast"), rttsPad: $("rtts-pad"), rttsSim: $("rtts-sim"),
+    hlCover: $("hl-sim-cover"),
     rttsJoy: $("rtts-joy"), rttsJoyKnob: $("rtts-joy-knob"), rttsDive: $("rtts-dive"),
     pauseRttsBtn: $("pause-rtts-btn"), modalRttsBtn: $("modal-rtts-btn"),
     rttsCard: $("rtts-card"), rttsCardClose: $("rtts-card-close"), rttsCardPos: $("rtts-card-pos"),
@@ -2341,9 +2420,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   const BATTER_BOX = { x: -0.74, z: 0.26 };
   const MAX_INNINGS = 9;                        // 정규 9이닝 (커리어 하이라이트 경기 HL_INNINGS=9와 동일)
   const MAX_EXTRA_INNINGS = MAX_INNINGS + 3;    // 연장 10~12회(최대 +3이닝)까지, 동점이면 무승부
-  const REG_FINAL_ARM_INN = MAX_INNINGS - 1;    // 8회부터 불펜·마무리 교체(하이라이트 경기와 동일한 타이밍)
-  // 9이닝 기준 투수 체력 밸런스: 선발이 6~7회까지 버티고 8회 교체 · 하이라이트 경기는 기존 수치(5.5/4.5/2/11) 그대로
+  // 9이닝 기준 투수 체력 밸런스: 선발이 9이닝 끝까지 던진다(8회 자동 교체 제거 — 유진님 "막 선수 바뀌고 그런거 없애줘") · 하이라이트 경기는 기존 수치(5.5/4.5/2/11) 그대로
   const REG_STAM = { pitchAi: 1.3, pitchUserPerfect: 1.15, pitchUserOther: 1.45, simPa: 5, recover: 8 };
+  const ARM_STAM_FLOOR = 40;   // 선발 완투: 9이닝 내내 체력이 바닥(피로 경고선 35%)까지 떨어지지 않게 최소 하한만 보정
   const TAU = Math.PI * 2;
 
   function basePos(idx) { return idx === 4 ? HOME_POS : BASE_POS[idx]; }
@@ -3092,6 +3171,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.rttsChance = null; S.rttsChanceUsed = null; S.rttsSteal = null; S.rttsWasDiving = false;
     // 7차: 커리어 야수 경기 = 하이라이트 경기 상태 초기화 (바로 한 판·커리어 투수는 null)
     S.hl = (S.careerOn && S.career && S.career.pos !== "P") ? hlNewState() : null;
+    hlCoverHide(true);   // 8차 후속: 새 경기/타이틀 복귀 시 스킵 오버레이 상태 초기화
     if (ui.rttsSim && ui.rttsSim.classList) ui.rttsSim.classList.remove("show");
     rttsShowCard(false);
     S.outs = 0; S.balls = 0; S.strikes = 0;
@@ -3147,37 +3227,17 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.ball.visible = false; S.ball.trail = [];
     S.pitchFollow = 0; S.pitchAnim = 0;   // 새 이닝은 세트 자세에서 시작 (직전 타석의 투구·복귀 클럭 초기화)
     resetFielders(); resetPitcher();
-    // pitching change before the final regulation innings (fresh arm, V26 style — 9이닝 기준 8회)
+    // 8차 후속: 8회 자동 투수 교체(불펜·마무리) 제거 — 경기 내내 선발 투수·선발 라인업 그대로 진행(유진님 "막 선수 바뀌고 그런거 없애줘")
     const _hlHalfNow = hlOn();
-    const _finalInn = _hlHalfNow ? Math.max(1, S.hl.innings - 1) : REG_FINAL_ARM_INN;
-    if (S.inning >= _finalInn) {
-      if (_hlHalfNow) {
-        // 7차: 하이라이트 경기 — 초(수비)에는 우리 팀 불펜, 말(공격)에는 상대 마무리가 등판
-        if (S.half === "top" && S.pitcherIdx.home === 0 && TEAMS.home.pitchers.length > 1) {
-          S.pitcherIdx.home = 1; S.staminaByTeam.home = 100;
-          showBanner("투수 교체", `구원 #${pitcherOf("home").num} ${pitcherOf("home").name} 등판`, 1250);
-        } else if (S.half === "bottom" && S.pitcherIdx.away === 0 && TEAMS.away.pitchers.length > 1) {
-          S.pitcherIdx.away = 1; S.staminaByTeam.away = 100;
-          showBanner("상대 투수 교체", `마무리 #${pitcherOf("away").num} ${pitcherOf("away").name}`, 1250);
-        }
-      } else if ((S.mode === "pitch" || S.mode === "rtts") && S.pitcherIdx.home === 0 && TEAMS.home.pitchers.length > 1) {
-        S.pitcherIdx.home = 1; S.staminaByTeam.home = 100;
-        showBanner("투수 교체", `구원 #${pitcherOf("home").num} ${pitcherOf("home").name} 등판`, 1250);
-        if (ui.banner) ui.banner.classList.add("compact");   // aim 중에도 배트·존 오버레이를 가리지 않는 자리
-      } else if (S.mode === "bat" && S.pitcherIdx.away === 0 && TEAMS.away.pitchers.length > 1) {
-        S.pitcherIdx.away = 1; S.staminaByTeam.away = 100;
-        showBanner("상대 투수 교체", `마무리 #${pitcherOf("away").num} ${pitcherOf("away").name}`, 1250);
-      }
-    }
     const pitchingSide = fieldingTeam();
     S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + (_hlHalfNow ? 11 : REG_STAM.recover) * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복 · 7차: 하이라이트 9이닝은 회복량 ↑ · 9이닝 패치: 정규 경기 이닝 사이 +8
-    if (isPitchCtrl()) S.staminaByTeam.home = Math.max(S.staminaByTeam.home, S.pitcherIdx.home === 1 ? 100 : S.staminaByTeam.home);
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; if (rttsCardOpen) rttsShowCard(false); }
     syncRunnersFromBases();
     setCameraView(false);
     updatePitchGrid();
     S.phase = "break";
     updateHUD();
+    if (hlSkip.active) hlCoverUpdate(null);   // 8차 후속: 스킵 중 다음 하프 이닝 시작 — 오버레이 이닝·점수 갱신
     beginAtBat();
     if (firstHalf) {
       showCallout(S.mode === "bat" ? `${S.inning}회말 공격` : `${S.inning}회초 수비`, TEAMS[battingTeam()].name + " 타격", "#ffd166", 850);   // 6차: 커리어 팀 이름 반영 (기본 LIONS/EAGLES 동일)
@@ -3188,6 +3248,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function beginAtBat() {
     if (S.mode === "rtts" && !isRttsP() && !rttsAtBatPlan()) return;
+    hlCoverHide();   // 8차 후속: 실제 하이라이트(내 타석·내 수비 찬스)가 시작되는 순간에만 스킵 오버레이를 거둔다
     S.phase = (S.mode === "pitch" || isRttsP()) ? "aim" : "pre";
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; S.rttsPendingUntil = 0; }
     S.userSwung = false; S.swingResult = null; S.pendingContact = null; S.whiffPending = false;
@@ -3308,7 +3369,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, -0.04, 0.84);
     S.pitchCount.away++;
-    S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - (hlOn() ? 5.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기: 1구당 1.3%(하이라이트는 기존 5.5)
+    S.staminaByTeam.away = Math.max(ARM_STAM_FLOOR, S.staminaByTeam.away - (hlOn() ? 5.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기: 1구당 1.3%(하이라이트는 기존 5.5) · 완투 하한 40%
     S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0; S.swingAim = null;
     if (hlBatOn()) S.hl.bat.pitches++;
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (S.staminaByTeam.away / 100 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
@@ -3383,7 +3444,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, clamp(S.aim.x, -0.52, 0.52), clamp(S.aim.y, 0.34, 1.58));
     S.pitchCount.home++;
-    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? REG_STAM.pitchUserPerfect : REG_STAM.pitchUserOther) / _staMul);   // 5차: 커리어 체력(소모↓) · 9이닝 정규 경기 기준 1구당 1.15~1.45%
+    S.staminaByTeam.home = Math.max(ARM_STAM_FLOOR, S.staminaByTeam.home - (grade === "perfect" ? REG_STAM.pitchUserPerfect : REG_STAM.pitchUserOther) / _staMul);   // 5차: 커리어 체력(소모↓) · 9이닝 정규 경기 기준 1구당 1.15~1.45% · 완투 하한 40%
     S.aiExecuted = false; S.swingAim = null;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (stam01 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
@@ -6159,6 +6220,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.phase === "over") return;
     S.phase = "over"; S.gameOver = true;
     S.timers = [];
+    hlCoverHide();   // 8차 후속: 경기 종료 시 스킵 오버레이 정리
     const bt = battingTeam();
     S.lineScore[bt][S.inning - 1] = S.runsThisInning[bt];
     S.bases = [false, false, false];
@@ -12355,7 +12417,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, -0.04, 0.84);
     S.pitchCount.home++;
-    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (hlOn() ? 4.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기(RTTS 바로 한 판): 1구당 1.3%(하이라이트는 기존 4.5)
+    S.staminaByTeam.home = Math.max(ARM_STAM_FLOOR, S.staminaByTeam.home - (hlOn() ? 4.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기(RTTS 바로 한 판): 1구당 1.3%(하이라이트는 기존 4.5) · 완투 하한 40%
     S.aiExecuted = false; S.swingAim = null; S.userSwung = false;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (S.mode === "rtts") rttsChanceOverridePlan();
@@ -13277,7 +13339,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (hit) S.hits[bt]++;
     if (runs > 0) { S.runs[bt] += runs; S.runsThisInning[bt] += runs; }
     S.pitchCount[ft] += 3 + Math.floor(Math.random() * 3);
-    S.staminaByTeam[ft] = Math.max(0, (S.staminaByTeam[ft] || 100) - (hlOn() ? 2 : REG_STAM.simPa));   // 9이닝 정규 경기: 시뮬 1타석(약 4구) = 5%(하이라이트는 기존 2)
+    S.staminaByTeam[ft] = Math.max(ARM_STAM_FLOOR, (S.staminaByTeam[ft] || 100) - (hlOn() ? 2 : REG_STAM.simPa));   // 9이닝 정규 경기: 시뮬 1타석(약 4구) = 5%(하이라이트는 기존 2) · 완투 하한 40%
     commSay(runs > 0 ? `(시뮬레이션) ${bn} ${text}! ${runs}점 홈인 · ${TEAMS.home.kor} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.kor}` : `(시뮬레이션) ${bn} ${text}`, tone);
     return { text: text, runs: runs };
   }
@@ -13377,8 +13439,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ═════════════════════════════════════════════════════════════
   const HL_INNINGS = 9;        // 하이라이트 경기 이닝 수
   const HL_EXTRA_CAP = 3;      // 연장 최대 +3이닝 뒤 무승부
-  const HL_SIM_DELAY = 0.32;   // 시뮬레이션 한 타석 표시(초)
-  const HL_HALF_DELAY = 0.5;   // 하프 이닝 전환 대기(초)
+  const HL_SIM_DELAY = 0.07;   // 8차 후속: 시뮬레이션 스킵 틱(초) — 비찬스 타석·하프 이닝 전환은 한 번에 몰아서 처리하고
+  const HL_HALF_DELAY = 0.24;  // 하프 이닝 전환 대기(초) — 하이라이트 직후(내 타석·수비 찬스 끝) 이닝 교대는 이 짧은 여유만
+  const HL_SKIP_MIN_SHOW = 0.46; // 스킵 전환 오버레이 최소 표시(초) — 짧은 스킵도 0.4~0.6초만 깔끔하게 보여 주고 다음 하이라이트로
   const HL_BAT_PLAN_MIN = 3, HL_BAT_PLAN_MAX = 4;       // 내 타석 하이라이트 3~4회
   const HL_FIELD_PLAN_MIN = 2, HL_FIELD_PLAN_MAX = 4;   // 내 수비 찬스 하이라이트 2~4회
 
@@ -13393,6 +13456,57 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { on: true, innings: HL_INNINGS, extraCap: HL_EXTRA_CAP, batPlan: batPlan, fieldPlan: fieldPlan,
       batDone: 0, fieldDone: 0, batting: false, fieldInn: 0, curName: "", curNum: 0,
       bat: { pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, rbi: 0, bb: 0, so: 0, pitches: 0 } };
+  }
+  // ── 8차 후속: 하이라이트 스킵 전환 오버레이 ──
+  //   · 유진님: "하이라이트 중간에 수비 상태로 있지 말고 그냥 넘어가게 해줘"
+  //   · 스킵 구간(비찬스 타석·수비·이닝 전환) 동안 body.hl-skip-on + #hl-sim-cover 가
+  //     조이스틱·송구·다이빙·수비 HUD·3D 수비 화면을 전부 덮고 점수·이닝·직전 스킵 요약·진행률만 보여 준다.
+  //   · S.hl 이 있을 때(커리어 야수 하이라이트 경기)만 동작 → '바로 한 판'·투수 커리어는 0줄 영향.
+  const hlSkip = { active: false, minUntil: 0, lines: [] };
+  function hlCoverNext(text) {
+    const el = document.getElementById("hsc-next-text");
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function hlCoverShow() {
+    if (hlSkip.active) return;
+    hlSkip.active = true; hlSkip.minUntil = S.t + HL_SKIP_MIN_SHOW; hlSkip.lines = [];
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("hl-skip-on");
+    if (ui.hlCover) { ui.hlCover.classList.add("show"); ui.hlCover.setAttribute("aria-hidden", "false"); }
+    hlCoverNext("다음 하이라이트로 이동 중…");
+  }
+  function hlCoverHide(force) {
+    if (!hlSkip.active && !force) return;
+    hlSkip.active = false; hlSkip.lines = [];
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("hl-skip-on");
+    if (ui.hlCover) { ui.hlCover.classList.remove("show"); ui.hlCover.setAttribute("aria-hidden", "true"); }
+  }
+  function hlCoverUpdate(line) {
+    const hl = S.hl; if (!hl || typeof document === "undefined") return;
+    if (line) { hlSkip.lines.push(line); if (hlSkip.lines.length > 3) hlSkip.lines.shift(); }
+    const set = (id, v) => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
+    set("hsc-home", TEAMS.home.name); set("hsc-away", TEAMS.away.name);
+    set("hsc-home-run", String(S.runs.home)); set("hsc-away-run", String(S.runs.away));
+    set("hsc-inn", `${S.inning}회${S.half === "bottom" ? "말 ▼" : "초 ▲"} · ${S.outs}사`);
+    set("hsc-prog", `타석 ${hl.batDone}/${hl.batPlan} · 수비 ${hl.fieldDone}/${hl.fieldPlan}`);
+    const logEl = document.getElementById("hsc-log");
+    if (logEl) {
+      const html = hlSkip.lines.length ? hlSkip.lines.map((l) => `<div class="hsc-line">${commEsc(l)}</div>`).join("") : '<div class="hsc-line dim">스킵 구간 진행 중…</div>';
+      if (logEl.innerHTML !== html) logEl.innerHTML = html;
+    }
+  }
+  // 오버레이 최소 표시 시간이 남았으면 잠시 대기 뒤 beginAtBat을 다시 호출(스킵 → 다음 하이라이트 진입)
+  function hlSkipHold(nextText) {
+    if (!hlSkip.active) return false;
+    const rem = hlSkip.minUntil - S.t;
+    if (rem <= 0.02) return false;
+    if (nextText) hlCoverNext(nextText);
+    const gen = S.gen;
+    after(rem, () => {
+      if (S.gen !== gen) return;
+      if (S.phase !== "rttsSim" && S.phase !== "break") return;
+      beginAtBat();
+    });
+    return true;
   }
   // 커리어 스텟 배율 — 기준 60 = ×1.00 · 과장되지 않게(con/pow/eye 45 ↔ 90 차이 ±3~12%)
   function hlStatMul(k, per, lo, hi) {
@@ -13459,15 +13573,27 @@ window.addEventListener("unhandledrejection", function(ev) {
     const hl = S.hl; if (!hl) return false;
     if (S.half === "bottom") {
       const bat = currentBatter();
-      if (hl.batDone < hl.batPlan && hlIsMyBat(bat)) { hlEnterBatting(bat); return true; }
+      if (hl.batDone < hl.batPlan && hlIsMyBat(bat)) {
+        if (hlSkipHold("⭐ 내 타석으로 이동 중…")) return false;   // 8차 후속: 스킵 오버레이 최소 표시 뒤 진입
+        hlEnterBatting(bat); return true;
+      }
       hlSimStep();
       return false;
     }
     if (hl.fieldDone < hl.fieldPlan && hl.fieldInn !== S.inning) {
       // 수비 찬스는 이닝당 최대 1회 — 경기 전체에 고루 분산 · 남은 이닝이 부족하면 반드시 한 번은 열어 준다
       const leftInn = Math.max(1, hl.innings - S.inning + 1);
-      const ch = ((hl.fieldPlan - hl.fieldDone) >= leftInn) ? rttsRollChance() : rttsTryChance();
-      if (ch) { S.rttsChance = ch; hl.fieldDone++; hl.fieldInn = S.inning; rttsSimChip(false); hlBadgeUpdate(); return true; }
+      let ch = hl.pendingChance;   // 8차 후속: 오버레이 대기 중 뽑아 둔 찬스는 그대로 이어 간다(다시 뽑지 않음)
+      if (!ch) {
+        ch = ((hl.fieldPlan - hl.fieldDone) >= leftInn) ? rttsRollChance() : rttsTryChance();
+        hl.pendingChance = ch || null;
+      }
+      if (ch) {
+        if (hlSkipHold("🧤 수비 찬스로 이동 중…")) return false;
+        hl.pendingChance = null;
+        S.rttsChance = ch; hl.fieldDone++; hl.fieldInn = S.inning; rttsSimChip(false); hlBadgeUpdate(); return true;
+      }
+      hl.pendingChance = null;
     }
     hlSimStep();
     return false;
@@ -13533,25 +13659,90 @@ window.addEventListener("unhandledrejection", function(ev) {
     hlApplyBatEvent(ev, sc);
   }
   // 시뮬레이션 한 타석: 결과 반영 → 상태 표시 → 다음 타석(하이라이트 or 시뮬 계속)
-  function hlSimStep() {
+  // 8차 후속: 스킵 구간 한 번에 처리 — 비찬스 타석들을 한 틱 안에서 연달아 시뮬하고(하프 이닝 종료는 인라인 처리),
+  //   다음 하이라이트(내 타석 or 내 수비 찬스)를 만나면 오버레이 최소 표시(HL_SKIP_MIN_SHOW) 뒤 beginAtBat으로 진입한다.
+  function hlNextHighlight() {
+    const hl = S.hl; if (!hl) return null;
+    if (S.half === "bottom") {
+      if (hl.batDone < hl.batPlan && hlIsMyBat(currentBatter())) { hlCoverNext("⭐ 내 타석으로 이동 중…"); return "bat"; }
+      return null;
+    }
+    if (hl.fieldDone < hl.fieldPlan && hl.fieldInn !== S.inning) {
+      // 수비 찬스는 이닝당 최대 1회 — 경기 전체에 고루 분산 · 남은 이닝이 부족하면 반드시 한 번은 열어 준다
+      const leftInn = Math.max(1, hl.innings - S.inning + 1);
+      let ch = hl.pendingChance;
+      if (!ch) {
+        ch = ((hl.fieldPlan - hl.fieldDone) >= leftInn) ? rttsRollChance() : rttsTryChance();
+        hl.pendingChance = ch || null;
+      }
+      if (ch) { hlCoverNext("🧤 수비 찬스로 이동 중…"); return "field"; }
+      hl.pendingChance = null;
+    }
+    return null;
+  }
+  // 스킵 중 3아웃(하프 이닝 종료) — 배너·대기 없이 바로 이닝 교대하고 새 하프를 이어 간다
+  function hlFinishHalfInline(gen) {
+    const hl = S.hl; if (!hl) return;
     const bt = battingTeam();
-    S.rttsChance = null; S.rttsChanceUsed = null;
-    rttsSimOnePA();
-    S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
-    S.balls = 0; S.strikes = 0;
-    S.phase = "rttsSim";
-    S.play = null; S.mitt = null; S.ball.visible = false; S.ball.trail = [];
-    rttsResetCat();
-    syncRunnersFromBases();
-    rttsSimChip(true, "⏩ 시뮬레이션 중… " + rttsSimSituation());
+    S.lineScore[bt][S.inning - 1] = S.runsThisInning[bt];
+    if (hl.batting) hlExitBatting();
+    S.phase = "break";
+    setCameraView(false);
+    S.ball.visible = false;
+    rttsSimChip(false);
+    rttsShowCard(false);
+    const N = hl.innings;
+    if (S.half === "top") {
+      if (S.inning >= N && S.runs.home > S.runs.away) { finishGame("win"); return; }
+      S.half = "bottom";
+      commSay(`${S.inning}회말 ${TEAMS.home.kor} 공격 시작!`, "info", { half: "bottom", batter: "" });
+    } else {
+      if (S.inning >= N) {
+        if (S.runs.home > S.runs.away) { finishGame("win"); return; }
+        if (S.runs.home < S.runs.away) { finishGame("loss"); return; }
+        if (S.inning >= N + (hl.extraCap || 0)) { finishGame("draw"); return; }
+      }
+      S.inning++;
+      S.half = "top";
+      commSay(`${S.inning}회초 ${TEAMS.away.kor} 공격 시작!`, "info", { half: "top", batter: "" });
+    }
     updateHUD();
     hlBadgeUpdate();
+    if (S.gen !== gen) return;
+    beginHalf(false);   // 동기 진행: 여기서 바로 다음 타석(스킵이면 hlSimStep 재귀 · 하이라이트면 대기 후 진입)
+  }
+  function hlSimStep() {
+    const hl = S.hl; if (!hl) return;
     const gen = S.gen;
-    if (S.outs >= 3) {
-      after(0.40, () => { if (S.gen !== gen || S.phase !== "rttsSim") return; rttsSimChip(false); finishHalf(); });
-      return;
+    for (let guard = 0; guard < 32; guard++) {
+      if (S.gen !== gen || S.phase === "over" || !S.hl) return;
+      const bt = battingTeam();
+      const bat = currentBatter();
+      S.rttsChance = null; S.rttsChanceUsed = null;
+      const res = rttsSimOnePA();
+      const simLine = `${S.inning}회${S.half === "bottom" ? "말" : "초"} · #${bat.num} ${bat.name} ${res.text}${res.runs > 0 ? ` · ${res.runs}점` : ""}`;
+      S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
+      S.balls = 0; S.strikes = 0;
+      S.phase = "rttsSim";
+      S.play = null; S.mitt = null; S.ball.visible = false; S.ball.trail = [];
+      rttsResetCat();
+      syncRunnersFromBases();
+      rttsSimChip(false);   // 8차 후속: 하이라이트 스킵은 작은 시뮬 칩 대신 전환 오버레이가 화면을 덮는다
+      hlCoverShow();
+      updateHUD();
+      hlBadgeUpdate();
+      hlCoverUpdate(simLine);
+      if (S.outs >= 3) { hlFinishHalfInline(gen); return; }
+      if (hlNextHighlight()) {
+        after(Math.max(0, hlSkip.minUntil - S.t), () => {
+          if (S.gen !== gen) return;
+          if (S.phase !== "rttsSim" && S.phase !== "break") return;
+          beginAtBat();
+        });
+        return;
+      }
     }
-    after(HL_SIM_DELAY, () => { if (S.gen !== gen || S.phase !== "rttsSim") return; rttsSimChip(false); beginAtBat(); });
+    after(HL_SIM_DELAY, () => { if (S.gen !== gen || S.phase !== "rttsSim") return; beginAtBat(); });   // 안전장치
   }
   // 하프 이닝 종료(3아웃) — 하이라이트 경기는 초(수비)→말(공격)→다음 이닝 초로 양 팀 공격을 모두 진행한다
   function hlFinishHalf() {
@@ -16097,7 +16288,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     setGuess: function (i) { S.guess = i; updateGuessPad(); markHUD(); },
     setSwingType: function (t) { S.swingType = t; markHUD(); },
     selectPitch: function (k) { S.selectedPitch = k; updatePitchGrid(); markHUD(); },
-    beginAtBat: beginAtBat, finishHalf: finishHalf, finishGame: finishGame, updateHUD: updateHUD,
+    beginHalf: beginHalf, beginAtBat: beginAtBat, finishHalf: finishHalf, finishGame: finishGame, updateHUD: updateHUD,
     perf: perf, QUALITY_CFG: QUALITY_CFG, applyQuality: applyQuality, cycleQuality: cycleQuality,
     setPaused: setPaused, togglePause: togglePause, isPaused: function () { return !!S.paused; },
     _q: { groundSurface: groundSurface, stepGroundBall: stepGroundBall, predictGroundThrough: predictGroundThrough, canSlideToBase: canSlideToBase, isLowLineDrive: isLowLineDrive },
@@ -16118,7 +16309,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     on: function () { return hlOn(); }, batOn: function () { return hlBatOn(); },
     state: function () { return S.hl; }, newState: hlNewState,
     statMul: hlStatMul, conQShift: hlConQShift, windows: function () { return swingWindows(true, true); },
-    isMyBat: hlIsMyBat, badge: hlBadgeUpdate, atBatPlan: hlAtBatPlan, batLine: hlBatLineText
+    isMyBat: hlIsMyBat, badge: hlBadgeUpdate, atBatPlan: hlAtBatPlan, batLine: hlBatLineText,
+    skip: function () { return { active: hlSkip.active, minUntil: hlSkip.minUntil, lines: hlSkip.lines.slice() }; },
+    simDelay: HL_SIM_DELAY, skipMinShow: HL_SKIP_MIN_SHOW
   };
   window.__BB.career = {
     get: function () { return career; },
