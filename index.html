@@ -772,7 +772,7 @@
   .cg-item span { display: block; font-size: 8.5px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.02em; }
   .cg-item b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 800; color: var(--gold); line-height: 1.15; white-space: nowrap; }
   .cr-reqs { text-align: left; }
-  .cr-verdict { margin: 8px 0 9px; padding: 7px 10px; border-radius: 10px; background: rgba(255,209,102,.10); border: 1px solid rgba(255,209,102,.32); color: #ffe6a6; font-size: 12px; font-weight: 800; line-height: 1.4; word-break: keep-all; }
+  .cr-verdict { margin: 7px 0 8px; padding: 7px 10px; border-radius: 10px; background: rgba(255,209,102,.10); border: 1px solid rgba(255,209,102,.32); color: #ffe6a6; font-size: 12px; font-weight: 800; line-height: 1.4; word-break: keep-all; }
   .cr-verdict.good { background: rgba(255,209,102,.18); border-color: rgba(255,209,102,.6); color: #fff3c9; box-shadow: 0 0 18px rgba(255,209,102,.18); }
   .cr-verdict.bad { background: rgba(255,107,107,.10); border-color: rgba(255,107,107,.42); color: #ffc7c7; }
 
@@ -862,6 +862,317 @@
     .cr-verdict { margin: 4px 0 4px; padding: 4px 8px; font-size: 10.5px; }
     .tp-card .primary-btn, .cr-card .primary-btn { min-height: 40px; font-size: 14.5px; }
     .tp-card .ghost-btn, .cr-card .ghost-btn { min-height: 36px; font-size: 12px; }
+  }
+
+  /* ═════════════════════════════════════════════════════════════
+     5차: 커리어 스텟 · 시즌 S~F 평가 성장 · 클럽(잔류/이적/입단) 선택
+     ═════════════════════════════════════════════════════════════ */
+  /* 등급 색 칩 (S~F 공용) */
+  .g-s { background: linear-gradient(180deg, #fff0b3, #ffb81c); color: #3a2400; box-shadow: 0 0 12px rgba(255,196,60,.55); }
+  .g-a { background: linear-gradient(180deg, #f3e8ff, #a855f7); color: #21083a; }
+  .g-b { background: linear-gradient(180deg, #bae6fd, #38bdf8); color: #062033; }
+  .g-c { background: linear-gradient(180deg, #bbf7d0, #4ade80); color: #052e16; }
+  .g-d { background: linear-gradient(180deg, #e2e8f0, #94a3b8); color: #1e293b; }
+  .g-e { background: linear-gradient(180deg, #fed7aa, #fb923c); color: #3a1a02; }
+  .g-f { background: linear-gradient(180deg, #fecaca, #ef4444); color: #3a0505; }
+
+  /* ── 커리어 현황: 선수 스텟 블록 ── */
+  .cs-club-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; color: #e7f0f7; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); border-radius: 999px; padding: 1px 7px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .cs-club-chip i { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.22); }
+  .cs-stats { margin-top: 7px; padding: 7px 8px 8px; border-radius: 11px; border: 1px solid rgba(255,255,255,.11); background: rgba(255,255,255,.035); }
+  .cs-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+  .cs-stats-title { font-size: 11px; font-weight: 900; color: #cfe3f3; white-space: nowrap; }
+  .cs-stats-title small { font-size: 9px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+  .cs-ovr { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .cs-ovr b { font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-weight: 900; color: var(--gold); line-height: 1; }
+  .cs-grade { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-family: "Barlow Condensed", sans-serif; font-size: 14px; font-weight: 900; line-height: 1; }
+  .cs-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 4px; }
+  .cs-stat { display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px; align-items: center; column-gap: 5px; min-width: 0; }
+  .cs-stat .sk { font-size: 9.5px; font-weight: 800; color: #cfe3f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cs-stat .sbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.10); overflow: hidden; }
+  .cs-stat .sbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #38bdf8, #ffd166); }
+  .cs-stat b { font-family: "Barlow Condensed", sans-serif; font-size: 14px; font-weight: 800; color: #fff; text-align: right; line-height: 1; font-variant-numeric: tabular-nums; }
+  .cs-season-line { margin-top: 6px; font-size: 10px; font-weight: 700; color: var(--muted); line-height: 1.4; text-align: center; }
+  .cs-season-line b { color: #ffe6a6; }
+  .cs-hist { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; justify-content: center; }
+  .cs-hist span { font-size: 9px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+  .cs-hist span em { font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 11px; margin-left: 2px; color: var(--gold); }
+
+  /* ── 커리어 현황: 클럽 선택 대기 블록 ── */
+  .cs-pending { margin: 0 0 8px; padding: 8px 9px 9px; border-radius: 13px; border: 1px solid rgba(255,209,102,.45); background: rgba(255,209,102,.08); text-align: left; }
+  .cs-pend-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .cs-pend-head .cs-grade { flex: none; width: 34px; height: 34px; border-radius: 9px; font-size: 24px; }
+  .cs-pend-head b { display: block; font-size: 12.5px; font-weight: 900; color: #fff; line-height: 1.2; }
+  .cs-pend-head small { display: block; font-size: 9.5px; font-weight: 700; color: #c9b98a; margin-top: 1px; }
+  .cs-pend-title { font-size: 11px; font-weight: 900; color: #ffe6a6; text-align: center; margin-bottom: 5px; }
+
+  /* ── 클럽 선택 버튼 (결과 카드 · 현황 공용) ── */
+  .club-list { display: flex; flex-direction: column; gap: 5px; }
+  .club-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 5px 9px; border-radius: 11px; border: 1px solid rgba(255,255,255,.16); background: rgba(6,17,30,.72); color: #fff; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+  .club-opt .co-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.16); }
+  .club-opt .co-txt { min-width: 0; flex: 1; }
+  .club-opt .co-txt b { display: block; font-size: 13px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+  .club-opt .co-txt small { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; line-height: 1.25; }
+  .club-opt .co-tag { flex: none; font-size: 9px; font-weight: 900; border-radius: 5px; padding: 2px 5px; white-space: nowrap; background: rgba(163,230,53,.92); color: #172500; }
+  .club-opt .co-tag.stay { background: rgba(125,211,252,.92); color: #062033; }
+  .club-opt .co-tag.big { background: rgba(244,114,182,.94); color: #2a0620; }
+  .club-opt:active { transform: translateY(1px); filter: brightness(1.12); }
+  .club-done { grid-column: 1 / -1; padding: 8px 9px; border-radius: 10px; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.45); color: #c9ffdc; font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.45; word-break: keep-all; }
+
+  /* ── 시즌 결산: 등급 + 스텟 성장 카드 ── */
+  .cr-eval { margin: 0 0 6px; padding: 6px 8px 7px; border-radius: 13px; border: 1px solid rgba(255,255,255,.14); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); text-align: left; }
+  .cr-eval.hidden { display: none; }
+  .cr-eval-top { display: flex; align-items: center; gap: 9px; }
+  .cr-grade { flex: none; width: 54px; height: 54px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Barlow Condensed", sans-serif; font-size: 38px; font-weight: 900; line-height: .95; }
+  .cr-eval-info { flex: 1; min-width: 0; }
+  .cr-eval-title { font-size: 12.5px; font-weight: 900; color: #fff; line-height: 1.25; }
+  .cr-eval-title b { color: var(--gold); }
+  .cr-eval-sub { margin-top: 2px; font-size: 9.5px; font-weight: 700; color: #9db3c8; line-height: 1.4; word-break: keep-all; }
+  .cr-growth { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
+  .cr-gcell { display: flex; flex-direction: column; gap: 1px; padding: 3px 6px 4px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+  .cr-gcell .gk { font-size: 8.5px; font-weight: 800; color: #9db3c8; white-space: nowrap; }
+  .cr-gcell .gv { display: flex; align-items: baseline; gap: 3px; font-family: "Barlow Condensed", sans-serif; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .cr-gcell .gv i { font-style: normal; font-size: 10px; color: #7f95aa; }
+  .cr-gcell .gv em { font-style: normal; font-size: 11px; margin-left: auto; }
+  .cr-gcell .up { color: #4ade80; } .cr-gcell .dn { color: #ff8b8b; } .cr-gcell .zero { color: #8ba0b4; }
+  .cr-club { margin: 0 0 6px; padding: 7px 8px 8px; border-radius: 13px; border: 1px solid rgba(255,209,102,.42); background: rgba(255,209,102,.07); text-align: left; }
+  .cr-club.hidden { display: none; }
+  .cr-club-title { font-size: 11.5px; font-weight: 900; color: #ffe6a6; margin-bottom: 4px; text-align: center; line-height: 1.35; word-break: keep-all; }
+  .cr-club .club-opt { min-height: 36px; padding: 3px 9px; }
+  .cr-club .club-opt .co-txt b { font-size: 12.5px; }
+
+  /* 소속 고교 선택 (2026 봉황대기 104개교 · 지역별 optgroup) */
+  .club-select { appearance: none; -webkit-appearance: none; padding-right: 32px; font-size: 14px; font-weight: 800; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, #9db3c8 50%), linear-gradient(135deg, #9db3c8 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+  .club-select optgroup { color: #8ba0b4; background: #0b1a2b; font-size: 12px; }
+  .club-select option { color: #fff; background: #0b1a2b; }
+  .tp-label span { font-weight: 700; color: var(--muted); margin-left: 4px; }
+
+  /* ── 가로 소형 화면 (844×390 · 800×360) 컴팩트 ── */
+  @media (max-height: 480px) {
+    .cr-card.season { max-width: min(720px, 96vw); }
+    .cr-card.season .cr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); column-gap: 10px; row-gap: 3px; align-items: start; }
+    .cr-card.season .cr-col { display: contents; }
+    .cr-card.season #cr-game-cap { grid-column: 1; grid-row: 1; }
+    .cr-card.season #cr-game-grid { grid-column: 1; grid-row: 2; }
+    .cr-card.season #cr-verdict { grid-column: 1; grid-row: 3; }
+    .cr-card.season #cr-reqs { grid-column: 1; grid-row: 4; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cr-card.season #cr-eval { grid-column: 2; grid-row: 1 / span 3; margin: 0 0 3px; }
+    .cr-card.season #cr-club { grid-column: 2; grid-row: 4; margin: 0; }
+    .cr-eval { padding: 4px 6px 5px; border-radius: 10px; }
+    .cr-eval-top { gap: 6px; }
+    .cr-grade { width: 36px; height: 36px; font-size: 25px; border-radius: 10px; }
+    .cr-eval-title { font-size: 10.5px; }
+    .cr-eval-sub { font-size: 8px; margin-top: 1px; line-height: 1.3; }
+    .cr-growth { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-top: 3px; }
+    .cr-gcell { padding: 1px 3px 2px; border-radius: 6px; gap: 0; }
+    .cr-gcell .gk { font-size: 7.5px; }
+    .cr-gcell .gv { font-size: 10.5px; gap: 1px; }
+    .cr-gcell .gv i { font-size: 7.5px; }
+    .cr-gcell .gv em { font-size: 8px; margin-left: 2px; }
+    .cr-club { padding: 4px 5px 5px; border-radius: 10px; }
+    .cr-club-title { font-size: 9.5px; margin-bottom: 3px; }
+    .cr-club .club-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+    .cr-club .club-opt { min-height: 32px; padding: 2px 5px; gap: 4px; border-radius: 8px; }
+    .cr-club .club-opt .co-dot { width: 7px; height: 7px; }
+    .cr-club .club-opt .co-txt b { font-size: 10.5px; line-height: 1.15; }
+    .cr-club .club-opt .co-txt small { font-size: 7.5px; margin-top: 0; line-height: 1.15; }
+    .cr-club .club-opt .co-tag { font-size: 7.5px; padding: 1px 3px; }
+    .club-done { padding: 5px 6px; font-size: 10px; }
+    .club-list { gap: 3px; }
+    .club-opt { min-height: 32px; padding: 2px 6px; gap: 5px; border-radius: 9px; }
+    .club-opt .co-dot { width: 8px; height: 8px; }
+    .club-opt .co-txt b { font-size: 11px; line-height: 1.15; }
+    .club-opt .co-txt small { font-size: 8px; margin-top: 0; line-height: 1.15; }
+    .club-opt .co-tag { font-size: 8px; padding: 1px 4px; }
+    /* 커리어 현황 · 스텟 컴팩트 */
+    .cs-stats { margin-top: 4px; padding: 4px 6px 5px; }
+    .cs-stats-head { margin-bottom: 3px; }
+    .cs-stats-title { font-size: 9.5px; }
+    .cs-stats-title small { display: none; }
+    .cs-ovr b { font-size: 16px; }
+    .cs-grade { width: 16px; height: 16px; font-size: 11px; border-radius: 5px; }
+    .cs-stat-grid { column-gap: 6px; row-gap: 2px; }
+    .cs-stat { grid-template-columns: 28px minmax(0, 1fr) 17px; column-gap: 4px; }
+    .cs-stat .sk { font-size: 8.5px; }
+    .cs-stat .sbar { height: 4px; }
+    .cs-stat b { font-size: 11.5px; }
+    .cs-club-chip { font-size: 8.5px; padding: 0 5px; }
+    .cs-season-line { margin-top: 3px; font-size: 9px; }
+    .cs-hist { margin-top: 2px; gap: 2px; }
+    .cs-hist span { font-size: 8px; padding: 0 4px; }
+    .cs-hist span em { font-size: 9px; }
+    .cs-pending { margin-bottom: 4px; padding: 4px 6px 5px; }
+    .cs-pend-head { margin-bottom: 2px; gap: 5px; }
+    .cs-pend-head .cs-grade { width: 26px; height: 26px; font-size: 18px; }
+    .cs-pend-head b { font-size: 10.5px; }
+    .cs-pend-head small { font-size: 8px; }
+    .cs-pend-title { font-size: 9px; margin-bottom: 3px; }
+    .cs-pending .club-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+    .cs-totals { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }
+    .cs-cell { padding: 2px 1px 2px; border-radius: 7px; }
+    .cs-cell span { font-size: 7.5px; }
+    .cs-cell b { font-size: 12.5px; }
+    .cs-stats { padding: 3px 6px 4px; }
+    .cs-season-line { margin-top: 2px; }
+  }
+
+  /* ── 데스크톱 · 노트북 · 태블릿 넓은 화면 (960×600 · 1024×768 · 1280×720 · 1440×900) ── */
+  @media (min-width: 900px) {
+    .title-screen { padding: 26px 28px 24px; }
+    .ts-brand { max-width: 660px; }
+    .ts-kicker { font-size: 12px; gap: 8px; }
+    .ts-logo { font-size: clamp(56px, 6.6vw, 96px); margin: 8px 0 12px; }
+    .ts-tags { font-size: 14px; gap: 8px; }
+    .ts-tags span { padding: 5px 14px; }
+    .ts-menu { max-width: 480px; gap: 11px; }
+    .ts-btn { min-height: 66px; padding: 10px 20px; border-radius: 17px; }
+    .ts-btn b { font-size: 20px; }
+    .ts-btn small { font-size: 12px; }
+    .ts-btn .tb-arrow { font-size: 24px; }
+    .title-panel { padding: 20px 22px; }
+    .tp-card { max-width: 560px; padding: 18px 20px 16px; border-radius: 22px; }
+    .tp-card.wide { max-width: 860px; }
+    .tp-title { font-size: 22px; }
+    .tp-desc { font-size: 13px; }
+    .tp-label { font-size: 12.5px; }
+    .tp-input { min-height: 48px; font-size: 16px; }
+    .pos-pick { min-height: 50px; }
+    .pos-pick b { font-size: 18px; }
+    .pos-pick small { font-size: 12px; }
+    .quick-btn { min-height: 64px; padding: 9px 14px; }
+    .quick-btn b { font-size: 17px; }
+    .quick-btn small { font-size: 12px; }
+    .set-label { font-size: 14px; }
+    .cs-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+    .cs-step { font-size: 13px; padding: 8px 4px; }
+    .cs-name { font-size: 21px; }
+    .cs-pos { font-size: 16px; }
+    .cs-club-chip { font-size: 12px; padding: 2px 9px; }
+    .cs-badge { font-size: 11px; }
+    .cs-stats { padding: 11px 12px 12px; }
+    .cs-stats-title { font-size: 13px; }
+    .cs-stats-title small { font-size: 11px; }
+    .cs-ovr { font-size: 12px; gap: 6px; }
+    .cs-ovr b { font-size: 28px; }
+    .cs-grade { width: 26px; height: 26px; font-size: 18px; border-radius: 7px; }
+    .cs-stat-grid { grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); column-gap: 14px; row-gap: 7px; }
+    .cs-stat { grid-template-columns: 44px minmax(0, 1fr) 28px; column-gap: 8px; }
+    .cs-stat .sk { font-size: 12.5px; }
+    .cs-stat .sbar { height: 8px; border-radius: 4px; }
+    .cs-stat b { font-size: 19px; }
+    .cs-season-line { font-size: 12px; margin-top: 9px; }
+    .cs-hist span { font-size: 11px; padding: 2px 9px; }
+    .cs-hist span em { font-size: 13px; }
+    .cs-sub { font-size: 14px; margin: 10px 0 4px; }
+    .cs-sub span { font-size: 12.5px; }
+    .req-row { padding: 7px 11px 6px; margin-top: 6px; column-gap: 8px; border-radius: 11px; }
+    .req-row .rq-label { font-size: 13.5px; }
+    .req-row .rq-val { font-size: 19px; }
+    .req-row .rq-val small { font-size: 12px; }
+    .req-row .rq-ok { font-size: 15px; }
+    .req-row .rq-bar { height: 4px; margin-top: 4px; }
+    .cs-goal-head { font-size: 14px; }
+    .cs-goal-head em { font-size: 12px; }
+    .cs-note { font-size: 12.5px; margin-top: 9px; }
+    .cs-totals { gap: 6px; margin-top: 10px; }
+    .cs-cell { padding: 7px 4px 6px; border-radius: 11px; }
+    .cs-cell span { font-size: 11.5px; }
+    .cs-cell b { font-size: 22px; }
+    .cs-pend-head .cs-grade { width: 40px; height: 40px; font-size: 28px; }
+    .cs-pend-head b { font-size: 16px; }
+    .cs-pend-head small { font-size: 12px; }
+    .cs-pend-title { font-size: 14px; }
+    .club-opt { min-height: 48px; padding: 7px 12px; gap: 10px; }
+    .club-opt .co-dot { width: 12px; height: 12px; }
+    .club-opt .co-txt b { font-size: 15px; }
+    .club-opt .co-txt small { font-size: 11.5px; }
+    .club-opt .co-tag { font-size: 11px; padding: 3px 7px; }
+    .club-done { font-size: 13.5px; padding: 10px 12px; }
+    /* 시즌 결산 카드 — 넓고 읽기 편하게 */
+    .cr-card { max-width: 620px; padding: 18px 20px 16px; border-radius: 22px; }
+    .cr-card.season { max-width: 860px; }
+    .cr-league { font-size: 12px; padding: 3px 9px; }
+    .cr-head { font-size: 13px; margin-bottom: 6px; }
+    .cr-title { font-size: 27px; }
+    .cr-score { font-size: 15px; margin-bottom: 10px; }
+    .cr-game-cap { font-size: 12px; margin-bottom: 5px; }
+    .cg-item { padding: 7px 4px 6px; border-radius: 11px; }
+    .cg-item span { font-size: 11px; }
+    .cg-item b { font-size: 21px; }
+    .cr-reqs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+    .cr-reqs .req-row { margin-top: 0; }
+    .cr-reqs .cs-goal { margin-top: 0; }
+    .cr-verdict { font-size: 14px; padding: 10px 13px; margin: 8px 0 10px; }
+    .cr-eval { padding: 12px 13px 13px; margin-bottom: 10px; border-radius: 16px; }
+    .cr-grade { width: 76px; height: 76px; font-size: 54px; border-radius: 18px; }
+    .cr-eval-title { font-size: 17px; }
+    .cr-eval-sub { font-size: 12px; margin-top: 4px; }
+    .cr-growth { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+    .cr-gcell { padding: 6px 10px 7px; border-radius: 11px; }
+    .cr-gcell .gk { font-size: 11.5px; }
+    .cr-gcell .gv { font-size: 20px; gap: 5px; }
+    .cr-gcell .gv i { font-size: 13px; }
+    .cr-gcell .gv em { font-size: 15px; }
+    .cr-club { padding: 11px 12px 12px; border-radius: 16px; margin-bottom: 10px; }
+    .cr-club-title { font-size: 15px; margin-bottom: 8px; }
+    .cr-club .club-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .cr-club .club-opt { min-height: 50px; padding: 6px 11px; }
+    .cr-club .club-opt .co-txt b { font-size: 15px; }
+    .cr-club .club-opt .co-txt small { font-size: 11px; }
+    .cr-club .club-opt .co-tag { font-size: 10.5px; padding: 3px 6px; }
+    .cr-card .primary-btn, .cr-card .ghost-btn { min-height: 46px; font-size: 15.5px; }
+    /* 시즌 결산 2단: 왼쪽 경기·판정·조건 / 오른쪽 등급·성장·클럽 */
+    .cr-card.season .cr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); column-gap: 18px; row-gap: 8px; align-items: start; }
+    .cr-card.season .cr-col { display: contents; }
+    .cr-card.season #cr-game-cap { grid-column: 1; grid-row: 1; }
+    .cr-card.season #cr-game-grid { grid-column: 1; grid-row: 2; }
+    .cr-card.season #cr-verdict { grid-column: 1; grid-row: 3; }
+    .cr-card.season #cr-reqs { grid-column: 1; grid-row: 4; grid-template-columns: minmax(0, 1fr); }
+    .cr-card.season #cr-eval { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+    .cr-card.season #cr-club { grid-column: 2; grid-row: 4; margin: 0; }
+    .cs-pending .club-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  }
+  @media (min-width: 900px) and (min-height: 641px) {
+    .cr-card.season #cr-club .club-list { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* 960×600 같은 낮은 데스크톱/태블릿 가로: 넓은 2단은 유지하되 높이를 컴팩트하게 */
+  @media (min-width: 900px) and (max-height: 680px) {
+    .cr-card { padding: 12px 16px 12px; }
+    .cr-title { font-size: 22px; }
+    .cr-score { font-size: 13px; margin-bottom: 6px; }
+    .cr-game-cap { margin-bottom: 3px; }
+    .cg-item { padding: 4px 3px 4px; }
+    .cg-item b { font-size: 17px; }
+    .cr-eval { padding: 8px 10px 9px; margin-bottom: 6px; }
+    .cr-grade { width: 58px; height: 58px; font-size: 42px; border-radius: 14px; }
+    .cr-eval-title { font-size: 14px; }
+    .cr-eval-sub { font-size: 10.5px; margin-top: 2px; }
+    .cr-growth { margin-top: 6px; gap: 5px; }
+    .cr-gcell { padding: 3px 7px 4px; }
+    .cr-gcell .gk { font-size: 10px; }
+    .cr-gcell .gv { font-size: 16px; }
+    .cr-club { padding: 7px 8px 8px; margin-bottom: 6px; }
+    .cr-club-title { font-size: 12.5px; margin-bottom: 5px; }
+    .cr-club .club-list { gap: 5px; }
+    .cr-club .club-opt { min-height: 42px; padding: 4px 9px; }
+    .cr-club .club-opt .co-txt b { font-size: 13px; }
+    .cr-club .club-opt .co-txt small { font-size: 9.5px; }
+    .cr-verdict { font-size: 12px; padding: 7px 10px; margin: 6px 0; }
+    .req-row { padding: 5px 9px 4px; margin-top: 4px; }
+    .req-row .rq-label { font-size: 12px; }
+    .req-row .rq-val { font-size: 16px; }
+    .req-row .rq-val small { font-size: 11px; }
+    .cr-card .primary-btn, .cr-card .ghost-btn { min-height: 40px; font-size: 14px; }
+    .cs-step { padding: 6px 4px; font-size: 12px; }
+    .cs-stats { padding: 8px 10px 9px; }
+    .cs-stat-grid { row-gap: 5px; }
+    .cs-totals { margin-top: 6px; }
+    .cs-cell { padding: 5px 3px 4px; }
+    .cs-cell b { font-size: 18px; }
+    .req-row .rq-val { font-size: 17px; }
+    .cs-note { margin-top: 6px; }
   }
 </style>
 </head>
@@ -1101,6 +1412,8 @@
             <button class="pos-pick" data-pos="P"><b>P</b><small>투수</small></button>
             <button class="pos-pick" data-pos="C"><b>C</b><small>포수</small></button>
           </div>
+          <label class="tp-label" for="setup-club">소속 고교 <span id="setup-club-count">2026 제54회 봉황대기 104개교</span></label>
+          <select class="tp-input club-select" id="setup-club" aria-label="소속 고교 선택"></select>
           <button class="primary-btn" id="setup-start-btn">고교야구 입단 ▶</button>
           <div class="modal-switch"><button class="ghost-btn" data-close-panel>뒤로</button></div>
         </div>
@@ -1147,16 +1460,36 @@
     </div>
   </div>
 
-  <!-- 4차: 커리어 경기 결과(심사) 카드 -->
+  <!-- 4차: 커리어 경기 결과(심사) 카드 · 5차: 시즌 S~F 결산 + 스텟 성장 + 클럽 선택 -->
   <div class="career-result-backdrop" id="career-result">
     <div class="cr-card" role="dialog" aria-label="커리어 경기 결과">
       <div class="cr-head"><span class="cr-league" id="cr-league">고교야구</span><span class="cr-player" id="cr-player">SS 박선우</span><span class="cr-season" id="cr-season">1/3경기</span></div>
       <h2 class="cr-title" id="cr-title">경기 종료</h2>
       <p class="cr-score" id="cr-score"></p>
-      <div class="cr-game-cap" id="cr-game-cap">이번 경기 수비</div>
-      <div class="cr-game-grid" id="cr-game-grid"></div>
-      <div class="cr-reqs" id="cr-reqs"></div>
-      <div class="cr-verdict" id="cr-verdict"></div>
+      <div class="cr-body">
+        <div class="cr-col cr-col-a">
+          <div class="cr-game-cap" id="cr-game-cap">이번 경기 수비</div>
+          <div class="cr-game-grid" id="cr-game-grid"></div>
+          <div class="cr-eval hidden" id="cr-eval">
+            <div class="cr-eval-top">
+              <div class="cr-grade g-s" id="cr-grade">S</div>
+              <div class="cr-eval-info">
+                <div class="cr-eval-title" id="cr-eval-title"></div>
+                <div class="cr-eval-sub" id="cr-eval-sub"></div>
+              </div>
+            </div>
+            <div class="cr-growth" id="cr-growth"></div>
+          </div>
+          <div class="cr-verdict" id="cr-verdict"></div>
+          <div class="cr-reqs" id="cr-reqs"></div>
+        </div>
+        <div class="cr-col cr-col-b">
+          <div class="cr-club hidden" id="cr-club">
+            <div class="cr-club-title" id="cr-club-title"></div>
+            <div class="club-list" id="cr-club-list"></div>
+          </div>
+        </div>
+      </div>
       <button class="primary-btn" id="cr-next-btn">다음 경기 ▶</button>
       <div class="modal-switch">
         <button class="ghost-btn" id="cr-status-btn">커리어 현황</button>
@@ -2063,7 +2396,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       // cover men (forcing a runner at a base) sprint the full way and brake only on the bag
       const coverRun = !!f._coverSprint;
       const chaseRun = !!f._chase && !coverRun;
-      const maxSpd = (S.phase === "play") ? f.speed * (coverRun ? 1.26 : 1) : Math.min(f.speed, 3.2);
+      const _spdMul = (S.mode === "rtts" && i === rttsMyIdx()) ? careerStatMul("spd") : 1;   // 5차: 커리어 주력(바로 한 판·다른 야수는 ×1.000)
+      const maxSpd = (S.phase === "play") ? f.speed * (coverRun ? 1.26 : 1) * _spdMul : Math.min(f.speed, 3.2) * _spdMul;
       // smooth acceleration ramp + braking curve as fielder approaches target
       // (chasing a ground ball: sprint right to the ball — the old 2.2m easy-settle brake made him stop ~2m short
       //  and reach for a dive instead of fielding it cleanly in a low ready stance)
@@ -2231,7 +2565,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     const pitchingSide = fieldingTeam();
-    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + 4);
+    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + 4 * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복
     if (isPitchCtrl()) S.staminaByTeam.home = Math.max(S.staminaByTeam.home, S.pitcherIdx.home === 1 ? 100 : S.staminaByTeam.home);
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; if (rttsCardOpen) rttsShowCard(false); }
     syncRunnersFromBases();
@@ -2380,7 +2714,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.phase !== "aim" || !isPitchCtrl()) return;
     // 체력이 떨어지면 게이지가 빨라지고(0.84s→0.60s) PERFECT/GREAT/GOOD 구간이 좁아진다(100%→74%)
     const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
-    S.gaugeWf = 0.74 + 0.26 * stam01;
+    S.gaugeWf = clamp((0.74 + 0.26 * stam01) * careerStatMul("ctl"), 0.55, 1.12);   // 5차: 커리어 제구(판정 창)
     S.gaugeDur = 0.60 + 0.24 * stam01;
     S.phase = "gauge"; S.gaugeT = 0; S.gaugeGrade = null;
     if (ui.gaugeWrap && ui.gaugeWrap.style && ui.gaugeWrap.style.setProperty) {
@@ -2422,16 +2756,17 @@ window.addEventListener("unhandledrejection", function(ev) {
     const grade = S.gaugeGrade || "good";
     const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
     const stamMul = 0.91 + 0.09 * stam01;
+    const _velMul = careerStatMul("vel"), _ctlMul = careerStatMul("ctl"), _brkMul = careerStatMul("brk"), _staMul = careerStatMul("sta");   // 5차: 커리어 투수 스텟(바로 한 판은 모두 1.000)
     const gradeVelo = grade === "perfect" ? 1.035 : grade === "great" ? 1.015 : grade === "good" ? 1.0 : 0.975;
     const gradeBreak = (grade === "perfect" ? 1.15 : grade === "great" ? 1.06 : grade === "good" ? 0.95 : 0.72) * (0.76 + 0.24 * stam01);
     const gradeScatter = (grade === "perfect" ? 0.022 : grade === "great" ? 0.05 : grade === "good" ? 0.11 : 0.29) + (1 - stam01) * 0.09;
-    const kmh = Math.round((def.kmh + (p.velo || 0)) * leaguePitchMul() * gradeVelo * stamMul + (Math.random() * 2 - 1));
+    const kmh = Math.round((def.kmh + (p.velo || 0)) * leaguePitchMul() * gradeVelo * stamMul * _velMul + (Math.random() * 2 - 1));
     const mps = kmh / 3.6;
-    const sc = gradeScatter + (1 - stam01) * 0.05;
+    const sc = (gradeScatter + (1 - stam01) * 0.05) / _ctlMul;
     let tx = S.aim.x + gauss() * sc;
     let ty = S.aim.y + gauss() * sc * 0.8;
     tx = clamp(tx, -0.78, 0.78); ty = clamp(ty, 0.04, 1.92);
-    const brk = gradeBreak * (0.75 + 0.25 * stam01);
+    const brk = gradeBreak * (0.75 + 0.25 * stam01) * _brkMul;
     const b = S.ball;
     const rp = pitcherReleasePoint();
     b.x = rp.x; b.y = rp.y; b.z = rp.z; b.trail = []; b.visible = true; b.bounces = 0;
@@ -2442,7 +2777,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, clamp(S.aim.x, -0.52, 0.52), clamp(S.aim.y, 0.34, 1.58));
     S.pitchCount.home++;
-    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? 4.8 : 6.2));
+    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? 4.8 : 6.2) / _staMul);   // 5차: 커리어 체력(소모↓)
     S.aiExecuted = false; S.swingAim = null;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (stam01 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
@@ -11108,6 +11443,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     initPerfUI();
     career = loadCareer();
     S.career = career; S.careerOn = false;
+    careerResult = (career && career.pending) ? career.pending : null;   // 5차: 클럽 선택 대기 복원
+    if (career) setupClub = (career.league === "hs" && careerClub(career.club)) ? career.club : setupClub;
     initTitleUI();
     startMode("bat");
     applyQuality(perf.saved, { silent: true });
@@ -11615,7 +11952,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (lock) { c.vx = 0; c.vz = 0; return; }
     let u = rttsInputVec();
     if (u.mag <= 0.05) { const a = rttsAssistTarget(c); if (a) u = a; }
-    const spd = 8.4 * u.mag;
+    const spd = 8.4 * u.mag * careerStatMul("spd");   // 5차: 커리어 주력
     const txv = u.mag > 0.05 ? u.x * spd : 0, tzv = u.mag > 0.05 ? u.z * spd : 0;
     const k = 1 - Math.exp(-dt * 9);
     c.vx += (txv - c.vx) * k; c.vz += (tzv - c.vz) * k;
@@ -11645,10 +11982,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     const dur = 0.66;
     ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz); ent._rttsGetUp = 0; ent._diveRecover = null; S.rttsWasDiving = false;
-    const lunge = idx >= 4 && idx <= 6 ? 9.2 : 9.6;
+    const _fldMul = careerStatMul("fld");   // 5차: 커리어 수비력(다이빙 거리·회복)
+    const lunge = (idx >= 4 && idx <= 6 ? 9.2 : 9.6) * _fldMul;
     ent.diveVx = dx * lunge; ent.diveVz = dz * lunge;
     ent._rttsMove = false;
-    S.rttsDiveCd = S.t + dur + 0.5;
+    S.rttsDiveCd = S.t + dur + 0.5 / _fldMul;
     spawnParticles(ent.x, 0.12, ent.z, "#a3e635", 6);
     playSound("whoosh"); buzz(14);
   }
@@ -11680,7 +12018,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const d = Math.hypot(sb.x - ent.x, sb.z - ent.z);
       if (d < closest.d) { closest.d = d; closest.x = sb.x; closest.z = sb.z; closest.t = t; }
       if (!best) {
-        const reach = Math.max(0, t - 0.12) * (ent.speed || 8.8) + 1.25;
+        const reach = Math.max(0, t - 0.12) * (ent.speed || 8.8) * careerStatMul("spd") + 1.25;
         if (d <= reach) best = { x: sb.x, z: sb.z, t: t, air: false };
       }
       stepGroundBall(sb, 0.06); t += 0.06;
@@ -11695,7 +12033,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const b = S.ball;
     const sb = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, backSpin: b.backSpin || 0, sideSpin: b.sideSpin || 0 };
     const step = 0.07; let best = null;
-    const spd = ent.speed || 8.6;
+    const spd = (ent.speed || 8.6) * careerStatMul("spd");   // 5차: 커리어 주력
     for (let i = 0; i <= 45; i++) {
       const t = i * step;
       const d = Math.hypot(sb.x - ent.x, sb.z - ent.z);
@@ -11755,7 +12093,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (b.y > 2.45 || b.y < 0.02) return;
       if (play.t <= (play.reaction || 0.24) * 0.4) return;
       const diving = ent.diveT > 0;
-      const rad = diving ? 2.35 : (isFoulBall ? 1.4 : 1.85);
+      const rad = (diving ? 2.35 : (isFoulBall ? 1.4 : 1.85)) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
       let hit = false;
       for (let s = 1; s <= 5 && !hit; s++) {
         const fr = s / 5;
@@ -11773,7 +12111,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (play.stage === "ground") {
       if (b.y >= 1.35) return;
       const diving = ent.diveT > 0;
-      const rad = diving ? 2.2 : 1.8;
+      const rad = (diving ? 2.2 : 1.8) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
       const dxS = b.x - pbx, dzS = b.z - pbz; const l2 = dxS * dxS + dzS * dzS || 1e-6;
       const u = clamp(((ent.x - pbx) * dxS + (ent.z - pbz) * dzS) / l2, 0, 1);
       const px2 = pbx + dxS * u, pz2 = pbz + dzS * u;
@@ -11925,6 +12263,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     play.pickupIdx = idx;
     play.throwFromInfield = inf;
     play.quickThrow = inf;
+    const _armMul = careerStatMul("arm");   // 5차: 커리어 어깨(송구 속도 · 커리어만)
+    factor *= _armMul;
+    if (_armMul !== 1) windup *= clamp(1 - (_armMul - 1) * 0.30, 0.92, 1.05);
     play.throwFactor = factor;
     play.throwTarget = assistThrow ? base : assignOutfieldCutoff(play, idx, base);
     play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup;
@@ -12276,6 +12617,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const on = [!!S.bases[0], !!S.bases[1], !!S.bases[2]];
     const outsBefore = S.outs;
     let r = Math.random();
+    // 5차: 커리어에서는 내 타석(시뮬레이션)에 컨택·파워·선구안 스텟을 반영
+    if (S.careerOn && S.career && S.mode === "rtts" && careerIsUserBatter(bat)) r = careerBatSimRoll(r);
     // 포수 모드: 주자가 없으면 출루 확률을 살짝 올려 도루·번트 찬스가 빨리 찾아오게 한다(내러티브 보정)
     if (S.rttsPos === "C" && !on[0] && !on[1] && !on[2] && S.outs < 2) r *= 0.72;
     const nb = [on[0], on[1], on[2]];
@@ -12488,7 +12831,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const sb = { x: b0.x, y: 0.14, z: b0.z, vx: b0.vx * gs.bounce, vy: -Math.abs(b0.vy) * 0.42, vz: b0.vz * gs.bounce, backSpin: b0.backSpin, sideSpin: b0.sideSpin };
     let t = sh.t, guard = 0;
     while (t < 0.51 && guard++ < 200) { stepGroundBall(sb, 1 / 60); t += 1 / 60; }
-    const c = S.rttsCat, step = 0.07, spd = c.speed || 8.6;
+    const c = S.rttsCat, step = 0.07, spd = (c.speed || 8.6) * careerStatMul("spd");
     for (let i = 0; i <= 45; i++) {
       const tt = i * step;
       const d = Math.hypot(sb.x - c.x, sb.z - c.z);
@@ -12734,7 +13077,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const hd = rttsStealCatHand();
     st.bx = hd.x; st.by = Math.max(1.25, hd.y); st.bz = hd.z + 0.05;
     const dx = tp.x - st.bx, dz = tp.z - st.bz; const dist = Math.hypot(dx, dz);
-    const ft = Math.max(0.12, dist / 33.2);
+    const ft = Math.max(0.12, dist / (33.2 * careerStatMul("arm")));   // 5차: 커리어 어깨
     st.flightDur = ft; st.flightT = 0;
     st.vx = dx / ft; st.vz = dz / ft; st.vy = (1.02 - st.by - 0.5 * GRAV * ft * ft) / ft;
     st.phase = "throw";
@@ -12886,7 +13229,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (ent.diveT > 0) { S.rttsWasDiving = true; return; }
     if (S.rttsWasDiving) {
       S.rttsWasDiving = false;
-      if (!(ent._diveRecover != null && ent._diveRecover < 1)) ent._rttsGetUp = 0.34;
+      if (!(ent._diveRecover != null && ent._diveRecover < 1)) ent._rttsGetUp = 0.34 / careerStatMul("fld");   // 5차: 수비력↑ → 기상 빠름
     }
     if (ent._rttsGetUp > 0) ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);
   }
@@ -12936,15 +13279,120 @@ window.addEventListener("unhandledrejection", function(ev) {
     kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 5, pitch: 1.00, power: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },
     mlb: { key: "mlb", name: "MLB",     short: "MLB",  next: null,  games: 0, pitch: 1.08, power: 1.06, run: 1.05, goal: "", promo: "", fail: "", stay: "" }
   };
+  // ── 5차: 선수 스텟 상수 (야수 6대 스텟 · 투수 4대 스텟, 범위 30~99, 기준 60 = ×1.00) ──
+  const CAREER_STAT_BASE = 60, CAREER_STAT_MIN = 30, CAREER_STAT_MAX = 99;
+  const CAREER_STAT_KEYS = { P: ["vel", "ctl", "brk", "sta"], DEF: ["con", "pow", "spd", "arm", "fld", "eye"] };
+  const CAREER_STAT_LABEL = { con: "컨택", pow: "파워", spd: "주력", arm: "어깨", fld: "수비", eye: "선구안", vel: "구속", ctl: "제구", brk: "변화구", sta: "체력" };
+  const CAREER_STAT_WEIGHTS = { P: { vel: 0.30, ctl: 0.28, brk: 0.24, sta: 0.18 }, DEF: { con: 0.22, pow: 0.20, spd: 0.14, arm: 0.13, fld: 0.19, eye: 0.12 } };
+  const CAREER_CORE_STATS = { P: ["vel", "ctl"], C: ["fld", "arm"], SS: ["fld", "arm"], "2B": ["fld", "arm"], "3B": ["fld", "arm"], "1B": ["pow", "con"], LF: ["spd", "fld"], CF: ["spd", "fld"], RF: ["spd", "fld"] };
+  // 고교 신입 시작값 (포지션 특성 반영 · 48~59 · 시작 OVR 54~55 → S등급 성장 시 OVR 60+ 로 KBO 지명 가능)
+  const CAREER_START_STATS = {
+    SS: { con: 56, pow: 51, spd: 57, arm: 58, fld: 58, eye: 53 },
+    "2B": { con: 56, pow: 50, spd: 56, arm: 53, fld: 57, eye: 55 },
+    "3B": { con: 54, pow: 57, spd: 50, arm: 59, fld: 54, eye: 52 },
+    "1B": { con: 56, pow: 58, spd: 48, arm: 54, fld: 54, eye: 53 },
+    LF: { con: 54, pow: 57, spd: 56, arm: 54, fld: 54, eye: 52 },
+    CF: { con: 53, pow: 52, spd: 59, arm: 54, fld: 56, eye: 52 },
+    RF: { con: 55, pow: 56, spd: 53, arm: 58, fld: 53, eye: 52 },
+    C: { con: 54, pow: 54, spd: 48, arm: 58, fld: 58, eye: 53 },
+    P: { vel: 56, ctl: 54, brk: 52, sta: 55 }
+  };
+  const CAREER_GRADE_KEYS = ["S", "A", "B", "C", "D", "E", "F"];
+  const CAREER_GRADE_GROWTH = { S: 5, A: 4, B: 3, C: 2, D: 1, E: 0, F: 0 };   // 전체 스텟 성장 (S는 핵심 2스텟 추가 +1)
+  const CAREER_OVR_REQ = { hs: 60, kbo: 72 };                                   // 승급/영입 필수 실력(OVR) 조건
+  const CAREER_MLB_SEASON = 5;                                                  // MLB는 5경기마다 1년(연차) 결산
+  const CAREER_MAX_HISTORY = 12;
+
+  // ── 5차: 클럽 목록 — 고교야구 104개교(2026 제54회 봉황대기 참가팀) · KBO 10구단 · MLB 30구단 ──
+  const CAREER_HS_TEAMS = [
+    ["GD챌린저스BC", "서울"], ["강릉고", "강원"], ["강원고", "강원"], ["개성고", "부산"], ["거제BC", "경남"], ["경기고", "서울"], ["경기상업고", "서울"], ["경기항공고", "경기"], ["경남고", "부산"], ["경동고", "서울"],
+    ["경민IT고", "경기"], ["경북고", "대구"], ["경주고", "경북"], ["공주고", "충남"], ["광남고BC", "전남"], ["광주동성고", "광주"], ["광주제일고", "광주"], ["광주진흥고", "광주"], ["군산상일고", "전북"], ["금남고", "경남"],
+    ["김포과학기술고", "경기"], ["김해고", "경남"], ["대구고", "대구"], ["대구북구SC", "대구"], ["대구상원고", "대구"], ["대전고", "대전"], ["대전제일고", "대전"], ["덕수고", "서울"], ["도개고", "경북"], ["동산고", "인천"],
+    ["라온고", "경기"], ["마산고", "경남"], ["마산용마고", "경남"], ["명지BC", "서울"], ["물금고", "경남"], ["밀양BC", "경남"], ["배명고", "서울"], ["배재고", "서울"], ["백송고", "경기"], ["부경고", "부산"],
+    ["부산고", "부산"], ["부산공업고", "부산"], ["부원고야구단", "경기"], ["북일고", "충남"], ["비봉고", "경기"], ["상동고", "강원"], ["상우고야구단", "경기"], ["서울HG야구단", "서울"], ["서울HK야구단", "서울"], ["서울고", "서울"],
+    ["서울동산고", "서울"], ["서울디자인고", "서울"], ["서울아이티고BC", "서울"], ["서울자동차고", "서울"], ["서울컨벤션고", "서울"], ["선린인터넷고", "서울"], ["설악고", "강원"], ["성남고", "서울"], ["세광고", "충북"], ["세명컴퓨터고야구단", "서울"],
+    ["세원고", "경기"], ["세종BC", "세종"], ["소래고", "경기"], ["수원야구단", "경기"], ["순천효천고BC", "전남"], ["신일고", "서울"], ["신흥고", "경기"], ["아산BC", "충남"], ["안산공업고", "경기"], ["야로고BC", "경남"],
+    ["야탑고", "경기"], ["예일메디텍고", "경북"], ["우신고", "서울"], ["울산BC", "울산"], ["원주고", "강원"], ["유신고", "경기"], ["율곡고야구단", "경기"], ["의성고", "경북"], ["의왕BC", "경기"], ["인상고", "전북"],
+    ["인창고", "경기"], ["인천고", "인천"], ["장안고", "경기"], ["장충고", "서울"], ["전북인공지능고", "전북"], ["전주고", "전북"], ["제물포고", "인천"], ["제주고", "제주"], ["중앙고", "서울"], ["진영고", "경기"],
+    ["창녕SC", "경남"], ["창원공고야구단", "경남"], ["천안CSBC", "충남"], ["청담고", "경기"], ["청원고", "서울"], ["청주고", "충북"], ["충암고", "서울"], ["충훈고", "경기"], ["포항제철고", "경북"], ["한광BC", "서울"],
+    ["한국마사고BC", "전북"], ["화성동탄B", "경기"], ["화순고", "전남"], ["휘문고", "서울"]
+  ];
+  const CAREER_KBO_CLUBS = [
+    ["kbo-kia", "KIA 타이거즈", "KIA", "광주", "타격 중심 · 챔피언스 필드", "#EA0029"],
+    ["kbo-samsung", "삼성 라이온즈", "삼성", "대구", "전통의 명가 · 라이온즈 파크", "#074CA1"],
+    ["kbo-lg", "LG 트윈스", "LG", "서울", "탄탄한 수비 · 잠실", "#C30452"],
+    ["kbo-doosan", "두산 베어스", "두산", "서울", "끈질긴 야구 · 잠실", "#131230"],
+    ["kbo-ssg", "SSG 랜더스", "SSG", "인천", "공격적인 육성 · 문학", "#CE0E2D"],
+    ["kbo-kt", "KT 위즈", "KT", "수원", "데이터 야구 · 위즈 파크", "#1F2937"],
+    ["kbo-lotte", "롯데 자이언츠", "롯데", "부산", "뜨거운 팬심 · 사직", "#041E42"],
+    ["kbo-hanwha", "한화 이글스", "한화", "대전", "유망주 육성 · 이글스 파크", "#FF6600"],
+    ["kbo-nc", "NC 다이노스", "NC", "창원", "투수 육성 · NC 파크", "#315288"],
+    ["kbo-kiwoom", "키움 히어로즈", "키움", "서울", "신인 발굴 · 고척", "#570514"]
+  ];
+  const CAREER_MLB_CLUBS = [
+    ["mlb-nyy", "뉴욕 양키스", "NYY", "AL 동부", "명문 중의 명문 · 27회 우승", "#0C2340"],
+    ["mlb-bos", "보스턴 레드삭스", "BOS", "AL 동부", "펜웨이 파크 · 타격 명가", "#BD3039"],
+    ["mlb-tor", "토론토 블루제이스", "TOR", "AL 동부", "젊은 재능 · 로저스 센터", "#134A8E"],
+    ["mlb-tb", "탬파베이 레이스", "TB", "AL 동부", "데이터 야구 · 스몰 마켓", "#092C5C"],
+    ["mlb-bal", "볼티모어 오리올스", "BAL", "AL 동부", "육성의 명가 · 캠든 야즈", "#DF4601"],
+    ["mlb-cle", "클리블랜드 가디언스", "CLE", "AL 중부", "투수 육성 · 프로그레시브 필드", "#00385D"],
+    ["mlb-min", "미네소타 트윈스", "MIN", "AL 중부", "기본기 야구 · 타깃 필드", "#002B5C"],
+    ["mlb-det", "디트로이트 타이거스", "DET", "AL 중부", "투수 명가 · 코메리카 파크", "#0C2340"],
+    ["mlb-kc", "캔자스시티 로열스", "KC", "AL 중부", "스피드 야구 · 카우프먼 스타디움", "#004687"],
+    ["mlb-cws", "시카고 화이트삭스", "CWS", "AL 중부", "사우스사이드 · 개런티드 레이트", "#27251F"],
+    ["mlb-hou", "휴스턴 애스트로스", "HOU", "AL 서부", "강한 타선 · 미닛 메이드 파크", "#EB6E1F"],
+    ["mlb-tex", "텍사스 레인저스", "TEX", "AL 서부", "강타선 · 글로브 라이프 필드", "#003278"],
+    ["mlb-sea", "시애틀 매리너스", "SEA", "AL 서부", "투수 육성 · T-모바일 파크", "#0C2C56"],
+    ["mlb-laa", "LA 에인절스", "LAA", "AL 서부", "에인절 스타디움 · 공격 야구", "#BA0021"],
+    ["mlb-ath", "애슬레틱스", "ATH", "AL 서부", "데이터 야구 · 새 구장 도전", "#003831"],
+    ["mlb-atl", "애틀랜타 브레이브스", "ATL", "NL 동부", "균형의 명가 · 트루이스트 파크", "#CE1141"],
+    ["mlb-phi", "필라델피아 필리스", "PHI", "NL 동부", "뜨거운 팬심 · 시티즌스 뱅크 파크", "#E81828"],
+    ["mlb-nym", "뉴욕 메츠", "NYM", "NL 동부", "공격적인 영입 · 시티 필드", "#002D72"],
+    ["mlb-mia", "마이애미 말린스", "MIA", "NL 동부", "유망주 육성 · 론디포 파크", "#00A3E0"],
+    ["mlb-wsh", "워싱턴 내셔널스", "WSH", "NL 동부", "젊은 타선 · 내셔널스 파크", "#AB0003"],
+    ["mlb-mil", "밀워키 브루어스", "MIL", "NL 중부", "스몰 마켓의 반란 · 아메리칸 패밀리 필드", "#12284B"],
+    ["mlb-chc", "시카고 컵스", "CHC", "NL 중부", "리글리 필드 · 역사의 구단", "#0E3386"],
+    ["mlb-stl", "세인트루이스 카디널스", "STL", "NL 중부", "전통의 명가 · 부시 스타디움", "#C41E3A"],
+    ["mlb-pit", "피츠버그 파이리츠", "PIT", "NL 중부", "유망주 육성 · PNC 파크", "#27251F"],
+    ["mlb-cin", "신시내티 레즈", "CIN", "NL 중부", "타격 육성 · 그레이트 아메리칸 볼파크", "#C6011F"],
+    ["mlb-lad", "LA 다저스", "LAD", "NL 서부", "우승 청부사 · 대형 구단", "#005A9C"],
+    ["mlb-sd", "샌디에이고 파드리스", "SD", "NL 서부", "공격적인 영입 · 펫코 파크", "#2F241D"],
+    ["mlb-sf", "샌프란시스코 자이언츠", "SF", "NL 서부", "베이 지역 명문 · 오라클 파크", "#FD5A1E"],
+    ["mlb-ari", "애리조나 다이아몬드백스", "ARI", "NL 서부", "젊은 재능 · 체이스 필드", "#A71930"],
+    ["mlb-col", "콜로라도 로키스", "COL", "NL 서부", "고산지대 타격 · 쿠어스 필드", "#33006F"]
+  ];
+  const CAREER_CLUBS = { hs: [], kbo: [], mlb: [] };
+  CAREER_HS_TEAMS.forEach((t) => { CAREER_CLUBS.hs.push({ id: "hs-" + t[0], league: "hs", name: t[0], short: t[0], region: t[1], tag: "고교야구", color: "#94a3b8" }); });
+  CAREER_KBO_CLUBS.forEach((t) => { CAREER_CLUBS.kbo.push({ id: t[0], league: "kbo", name: t[1], short: t[2], region: t[3], tag: t[4], color: t[5] }); });
+  CAREER_MLB_CLUBS.forEach((t) => { CAREER_CLUBS.mlb.push({ id: t[0], league: "mlb", name: t[1], short: t[2], region: t[3], tag: t[4], color: t[5] }); });
+  const CAREER_DEFAULT_CLUB = { hs: "hs-광주제일고", kbo: "kbo-kia", mlb: "mlb-lad" };
+  function careerClub(id) {
+    for (const k in CAREER_CLUBS) { const arr = CAREER_CLUBS[k]; for (let i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i]; }
+    return null;
+  }
+  function careerClubName(id) { const c = careerClub(id); return c ? c.name : "—"; }
+  function careerClubShort(id) { const c = careerClub(id); return c ? c.short : "—"; }
+  function careerClubColor(id) { const c = careerClub(id); return c ? c.color : "#94a3b8"; }
+  function careerDefaultClub(league) {
+    const want = CAREER_DEFAULT_CLUB[league]; const wc = careerClub(want);
+    if (wc && wc.league === league) return want;
+    const arr = CAREER_CLUBS[league] || []; return arr.length ? arr[0].id : "";
+  }
+
   let career = null;        // 저장된 커리어 (S.career와 같은 객체)
   let careerResult = null;  // 마지막 커리어 경기 심사 결과
   let titlePanel = null;    // 열린 타이틀 패널 키
   let titleT = 0;           // 타이틀 카메라 회전 시간
   let setupPos = "SS";
+  let setupClub = CAREER_DEFAULT_CLUB.hs;   // 5차: 고교 신입 소속 학교
 
   function zeroCareerStats() { return { games: 0, po: 0, a: 0, errors: 0, dp: 0, great: 0, stealsCaught: 0, ofAssist: 0, outs: 0, runs: 0, hits: 0, k: 0, wins: 0 }; }
-  function newCareer(name, pos) {
-    return { v: 1, active: true, name: name || "박선우", pos: (CAREER_POS.indexOf(pos) >= 0 ? pos : "SS"), league: "hs",
+  function newCareer(name, pos, club) {
+    const p = (CAREER_POS.indexOf(pos) >= 0 ? pos : "SS");
+    const cb = careerClub(club);
+    const cid = (cb && cb.league === "hs") ? club : careerDefaultClub("hs");
+    return { v: 2, active: true, name: name || "박선우", pos: p, league: "hs", club: cid, year: 1,
+      stats: defaultCareerStats(p), history: [], lastGrade: null, lastScore: null, lastYear: null, pending: null,
       games: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0 };
   }
   function careerSanitize(c) {
@@ -12957,13 +13405,230 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!Array.isArray(c.badges)) c.badges = [];
     if (!c.goals || typeof c.goals !== "object") c.goals = {};
     c.promos = Math.max(0, Math.floor(Number(c.promos) || 0)); c.fails = Math.max(0, Math.floor(Number(c.fails) || 0));
+    // ── 5차 마이그레이션: 스텟 없는 옛 세이브 → 포지션 기본 스텟 자동 초기화 · 연차 · 클럽 · 히스토리 ──
+    c.stats = normalizeCareerStats(c.pos, c.stats);
+    c.year = Math.max(1, Math.min(99, Math.floor(Number(c.year) || 1)));
+    if (!c.club || !careerClub(c.club) || careerClub(c.club).league !== c.league) c.club = careerDefaultClub(c.league);
+    if (!Array.isArray(c.history)) c.history = [];
+    c.history = c.history.filter((h) => h && CAREER_LEAGUES[h.league]).slice(-CAREER_MAX_HISTORY).map((h) => ({
+      year: Math.max(1, Math.floor(Number(h.year) || 1)), league: h.league,
+      club: (h.club && careerClub(h.club)) ? h.club : careerDefaultClub(h.league),
+      grade: CAREER_GRADE_KEYS.indexOf(h.grade) >= 0 ? h.grade : "E",
+      score: Math.max(0, Math.min(100, Math.floor(Number(h.score) || 0))),
+      ovr: Math.max(30, Math.min(99, Math.floor(Number(h.ovr) || 50))),
+      delta: Math.max(-9, Math.min(9, Math.floor(Number(h.delta) || 0))),
+      verdict: String(h.verdict || ""), ok: !!h.ok, next: h.next || null, nextName: h.nextName || null,
+      era: h.era != null ? Number(h.era) : null, k: h.k != null ? Number(h.k) : null, fpct: h.fpct != null ? Number(h.fpct) : null
+    }));
+    const last = c.history.length ? c.history[c.history.length - 1] : null;
+    c.lastGrade = CAREER_GRADE_KEYS.indexOf(c.lastGrade) >= 0 ? c.lastGrade : (last ? last.grade : null);
+    c.lastScore = c.lastScore == null ? (last ? last.score : null) : Math.max(0, Math.min(100, Math.floor(Number(c.lastScore) || 0)));
+    c.lastYear = c.lastYear == null ? (last ? last.year : null) : Math.max(1, Math.floor(Number(c.lastYear) || 1));
+    if (!c.pending || typeof c.pending !== "object" || !c.pending.seasonEnd || !Array.isArray(c.pending.offers)) c.pending = null;
+    else if (c.pending.chosen === undefined) c.pending.chosen = null;
+    c.v = 2;
     return c;
   }
   function loadCareer() {
-    try { return careerSanitize(JSON.parse(localStorage.getItem(CAREER_KEY) || "null")); } catch (e) { return null; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CAREER_KEY) || "null");
+      const wasOld = !!(parsed && (parsed.v !== 2 || !parsed.stats || !parsed.club || !parsed.year || !Array.isArray(parsed.history)));
+      const c = careerSanitize(parsed);
+      if (c && wasOld) {
+        try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); } catch (e) {}   // 옛 세이브 자동 마이그레이션 저장
+      }
+      return c;
+    } catch (e) { return null; }
   }
   function saveCareer() {
     try { if (career) localStorage.setItem(CAREER_KEY, JSON.stringify(career)); else localStorage.removeItem(CAREER_KEY); } catch (e) {}
+  }
+
+  // ── 5차: 선수 스텟 · OVR · 플레이 배율 ───────────────────────
+  function careerStatKeys(pos) { return pos === "P" ? CAREER_STAT_KEYS.P : CAREER_STAT_KEYS.DEF; }
+  function defaultCareerStats(pos) {
+    const src = CAREER_START_STATS[pos] || CAREER_START_STATS.SS;
+    const keys = careerStatKeys(pos); const out = {};
+    keys.forEach((k) => { out[k] = clamp(Math.floor(Number(src[k]) || 50), CAREER_STAT_MIN, CAREER_STAT_MAX); });
+    return out;
+  }
+  function normalizeCareerStats(pos, stats) {
+    const src = (stats && typeof stats === "object") ? stats : null;
+    const base = CAREER_START_STATS[pos] || CAREER_START_STATS.SS;
+    const keys = careerStatKeys(pos); const out = {};
+    keys.forEach((k) => { const v = (src && src[k] != null) ? Number(src[k]) : Number(base[k]); out[k] = clamp(Math.round(isFinite(v) ? v : 50), CAREER_STAT_MIN, CAREER_STAT_MAX); });
+    return out;
+  }
+  function careerOvrFor(pos, stats) {
+    const w = pos === "P" ? CAREER_STAT_WEIGHTS.P : CAREER_STAT_WEIGHTS.DEF; let sum = 0, ws = 0;
+    for (const k in w) { const v = Number(stats && stats[k]); sum += clamp(isFinite(v) ? v : CAREER_STAT_BASE, CAREER_STAT_MIN, CAREER_STAT_MAX) * w[k]; ws += w[k]; }
+    return clamp(Math.round(sum / (ws || 1)), CAREER_STAT_MIN, CAREER_STAT_MAX);
+  }
+  function careerOvr(c) { return careerOvrFor(c ? c.pos : "SS", c && c.stats); }
+  function careerOvrGrade(ovr) { return ovr >= 90 ? "S" : ovr >= 80 ? "A" : ovr >= 72 ? "B" : ovr >= 64 ? "C" : ovr >= 56 ? "D" : ovr >= 48 ? "E" : "F"; }
+  function careerGradeClass(g) { return "g-" + String(g || "F").toLowerCase(); }
+  // 스텟 → 플레이 배율: 기준 60 = ×1.00 · 1점당 ±0.005 (45→×0.925 · 80→×1.10 · 99→×1.195, 0.85~1.195 범위)
+  // ★ 커리어 경기(S.careerOn === true)에서만 적용 · '바로 한 판'은 항상 정확히 ×1.000 (기존 밸런스 무변경)
+  function careerStatVal(k) {
+    if (!(S.careerOn && S.career && S.career.stats)) return CAREER_STAT_BASE;
+    const v = Number(S.career.stats[k]);
+    return isFinite(v) ? clamp(v, CAREER_STAT_MIN, CAREER_STAT_MAX) : CAREER_STAT_BASE;
+  }
+  function careerStatMul(k) {
+    if (!(S.careerOn && S.career && S.career.stats)) return 1;
+    const v = Number(S.career.stats[k]);
+    if (!isFinite(v)) return 1;
+    return clamp(1 + (clamp(v, CAREER_STAT_MIN, CAREER_STAT_MAX) - CAREER_STAT_BASE) * 0.005, 0.85, 1.195);
+  }
+  // 커리어 타석(시뮬레이션) — 내 타석에 컨택·파워·선구안 반영
+  function careerIsUserBatter(bat) {
+    if (!bat || !(S.careerOn && S.career) || S.mode !== "rtts" || S.rttsPos === "P") return false;
+    if (battingTeam() !== "home") return false;
+    if (S.rttsPos === "C") return bat === TEAMS.home.lineup[8];
+    const i = RTTS_FIELD_IDX[S.rttsPos];
+    if (!(i >= 0 && i < FIELDER_POS_NAMES.length)) return false;
+    return bat === lineupEntry(TEAMS.home, FIELDER_POS_NAMES[i]);
+  }
+  function careerBatSimRoll(r) {
+    if (!(S.careerOn && S.career && S.career.stats)) return r;
+    const con = careerStatVal("con"), eye = careerStatVal("eye"), pow = careerStatVal("pow");
+    const hitF = clamp(1 - ((con - 60) * 0.0030 + (eye - 60) * 0.0018), 0.62, 1.40);   // 컨택·선구안↑ → r↓ → 안타·볼넷↑
+    let r2 = r * hitF;
+    if (r2 > 0.085 && r2 < 0.82) {   // 파워↑ → 장타(2루타·3루타·홈런) 경계 확장
+      const pm = clamp(1 - (pow - 60) * 0.0022, 0.84, 1.12);
+      r2 = 0.085 + (r2 - 0.085) * pm;
+    }
+    return clamp(r2, 0.0005, 0.9995);
+  }
+
+  // ── 5차: 시즌(1년) S~F 평가 · 스텟 성장 ───────────────────────
+  function careerSeasonLen(c) { return c.league === "mlb" ? CAREER_MLB_SEASON : CAREER_LEAGUES[c.league].games; }
+  function careerGradeOfScore(score) { return score >= 92 ? "S" : score >= 82 ? "A" : score >= 72 ? "B" : score >= 62 ? "C" : score >= 52 ? "D" : score >= 42 ? "E" : "F"; }
+  // 0~100점: 야수 = 수비율30 + 처리25 + 실책억제15 + 빅플레이20 + 호수비10 / 투수 = 방어율35 + 탈삼진25 + 승리15 + 피안타15 + 이닝10
+  function careerScoreSeason(league, pos, s) {
+    const isP = pos === "P"; let score = 0; const detail = [];
+    if (isP) {
+      const out = Math.max(0, (s && s.outs) || 0), games = Math.max(1, (s && s.games) || 1);
+      const era = out > 0 ? (s.runs || 0) * 27 / out : 9.99;
+      const eraPts = out > 0 ? clamp((6.0 - era) / 4.5, 0, 1) * 35 : 0;
+      const kTarget = league === "hs" ? 5 : league === "kbo" ? 7 : 12;
+      const wTarget = league === "mlb" ? 3 : 2;
+      const kPts = clamp(((s && s.k) || 0) / kTarget, 0, 1) * 25;
+      const wPts = clamp(((s && s.wins) || 0) / wTarget, 0, 1) * 15;
+      const hpg = ((s && s.hits) || 0) / Math.max(1, out / 9);
+      const hitPts = clamp(1 - (hpg - 1.5) / 2.5, 0, 1) * 15;
+      const outsPts = clamp(out / (games * 9), 0, 1) * 10;
+      score = eraPts + kPts + wPts + hitPts + outsPts;
+      detail.push("방어율 " + (out > 0 ? era.toFixed(2) : "—"), "탈삼진 " + ((s && s.k) || 0), "승 " + ((s && s.wins) || 0), "피안타 " + ((s && s.hits) || 0));
+    } else {
+      const poA = ((s && s.po) || 0) + ((s && s.a) || 0), err = (s && s.errors) || 0;
+      const fp = (poA + err) > 0 ? poA / (poA + err) : 0.75;
+      const fpPts = clamp((fp - 0.78) / 0.22, 0, 1) * 30;
+      const poTarget = league === "hs" ? 6 : league === "kbo" ? 10 : 15;
+      const poPts = clamp(poA / poTarget, 0, 1) * 25;
+      const errPts = err === 0 ? 15 : err === 1 ? 9 : err === 2 ? 4 : 0;
+      const big = ((s && s.dp) || 0) + ((s && s.ofAssist) || 0) + ((s && s.stealsCaught) || 0);
+      const bigTarget = league === "hs" ? 1 : league === "kbo" ? 2 : 3;
+      const bigPts = clamp(big / bigTarget, 0, 1) * 20;
+      const greatPts = clamp(((s && s.great) || 0) * 4, 0, 10);
+      score = fpPts + poPts + errPts + bigPts + greatPts;
+      detail.push("수비율 " + ((poA + err) > 0 ? fpctText(fp) : "—"), "처리 " + poA, "실책 " + err, "빅플레이 " + big, "호수비 " + ((s && s.great) || 0));
+    }
+    score = clamp(Math.round(score), 0, 100);
+    return { score: score, grade: careerGradeOfScore(score), detail: detail.join(" · ") };
+  }
+  // S: 전체 +5 (핵심 2스텟 +6) · A +4 · B +3 · C +2 · D +1 · E ±0 · F: 핵심 2스텟 -1 (최하 30)
+  function careerApplySeasonGrowth(c, grade) {
+    const keys = careerStatKeys(c.pos), core = CAREER_CORE_STATS[c.pos] || [];
+    const base = CAREER_GRADE_GROWTH[grade] || 0;
+    const growth = {};
+    keys.forEach((k) => {
+      const before = c.stats[k];
+      let delta = base;
+      if (grade === "S" && core.indexOf(k) >= 0) delta += 1;
+      if (grade === "F") delta = core.indexOf(k) >= 0 ? -1 : 0;
+      const after = clamp(before + delta, CAREER_STAT_MIN, CAREER_STAT_MAX);
+      c.stats[k] = after;
+      growth[k] = { before: before, after: after, delta: after - before };
+    });
+    return growth;
+  }
+  function careerOvrReqRow(league, ovr) {
+    const need = CAREER_OVR_REQ[league]; if (need == null) return null;
+    return { label: "실력(OVR)", cur: String(ovr), target: "≥ " + need, ok: ovr >= need, pct: clamp(ovr / need, 0, 1), ovr: true };
+  }
+
+  // ── 5차: 클럽 오퍼 · 잔류/이적/입단 선택 ───────────────────────
+  function careerMakeOffers(league, excludeId, n) {
+    const pool = (CAREER_CLUBS[league] || []).filter((x) => x.id !== excludeId);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    const k = Math.max(0, Math.min(n == null ? 3 : n, pool.length));
+    return pool.slice(0, k).map((x) => ({ id: x.id, league: x.league, name: x.name, short: x.short, region: x.region, tag: x.tag, color: x.color }));
+  }
+  function careerStayOption(c) {
+    const cb = careerClub(c.club);
+    return { id: c.club, league: c.league, name: careerClubName(c.club), short: careerClubShort(c.club), region: cb ? cb.region : "", tag: "현 소속 잔류", color: careerClubColor(c.club), stay: true };
+  }
+  function careerClubTitleText(o) {
+    if (!o) return "";
+    if (o.verdict === "promoted") return o.from === "hs" ? "KBO 드래프트 지명 — 입단할 구단을 선택하세요" : "MLB 영입 오퍼 — 입단할 구단을 선택하세요";
+    return "클럽 선택 — 잔류할까, 이적할까?";
+  }
+  function careerClubOptionsHtml(o) {
+    if (!o || !Array.isArray(o.offers)) return "";
+    const opts = [];
+    const isBig = o.verdict === "promoted";
+    o.offers.forEach((x) => {
+      opts.push(`<button class="club-opt" data-club="${commEsc(x.id)}"><i class="co-dot" style="background:${x.color || careerClubColor(x.id)}"></i><span class="co-txt"><b>${commEsc(x.name)}</b><small>${commEsc((x.region ? x.region + " · " : "") + (x.tag || ""))}</small></span><span class="co-tag${isBig ? " big" : ""}">${isBig ? "영입" : "이적"}</span></button>`);
+    });
+    if (o.stayOption) {
+      const st = o.stayOption;
+      opts.push(`<button class="club-opt" data-club="${commEsc(st.id)}"><i class="co-dot" style="background:${st.color || careerClubColor(st.id)}"></i><span class="co-txt"><b>${commEsc(st.name)}</b><small>${commEsc(st.tag || "현 소속 잔류")}</small></span><span class="co-tag stay">잔류</span></button>`);
+    }
+    return opts.join("");
+  }
+  function careerChooseClub(clubId) {
+    const c = career || S.career; if (!c || !c.pending) return null;
+    const out = c.pending;
+    let opt = null;
+    if (out.stayOption && out.stayOption.id === clubId) opt = out.stayOption;
+    if (!opt && Array.isArray(out.offers)) for (let i = 0; i < out.offers.length; i++) if (out.offers[i].id === clubId) opt = out.offers[i];
+    if (!opt) return null;
+    const fromId = c.club, fromLeague = c.league, fromName = careerClubName(fromId);
+    const promoted = out.verdict === "promoted" && opt.league !== c.league;
+    if (promoted) {
+      c.league = opt.league;
+      c.promos = (c.promos || 0) + 1;
+      const badge = c.league === "kbo" ? "KBO 드래프트 지명" : "MLB 영입 오퍼";
+      if (c.badges.indexOf(badge) < 0) c.badges.push(badge);
+    } else if (opt.league && opt.league !== c.league) c.league = opt.league;
+    c.club = opt.id;
+    const chosen = { id: opt.id, league: opt.league, name: opt.name, color: opt.color || careerClubColor(opt.id), fromId: fromId, fromName: fromName, fromLeague: fromLeague,
+      moved: opt.id !== fromId, promoted: promoted,
+      text: promoted ? ("입단 완료: " + fromName + " → " + opt.name + " (" + CAREER_LEAGUES[opt.league].name + ")")
+        : (opt.id !== fromId ? ("이적 완료: " + fromName + " → " + opt.name) : ("잔류: " + opt.name)) };
+    out.chosen = chosen;
+    if (Array.isArray(c.history) && c.history.length) { const h = c.history[c.history.length - 1]; h.next = opt.id; h.nextName = opt.name; }
+    c.pending = null;
+    if (S.career) S.career = c;
+    saveCareer();
+    return chosen;
+  }
+  function careerClubPickFromResult(id) {
+    const out = careerResult; if (!out || !out.seasonEnd || out.chosen) return null;
+    const chosen = careerChooseClub(id); if (!chosen) return null;
+    out.chosen = chosen;
+    if (typeof playSound === "function") playSound("nice");
+    showCareerResult();
+    return chosen;
+  }
+  function careerClubPickFromStatus(id) {
+    const c = career; if (!c || !c.pending) return null;
+    const chosen = careerChooseClub(id); if (!chosen) return null;
+    if (careerResult && careerResult.seasonEnd) careerResult.chosen = chosen;
+    if (typeof playSound === "function") playSound("nice");
+    renderCareerStatus(); refreshTitleUI(); updateCareerHUD();
+    return chosen;
   }
   function leagueCfg() { return (S.careerOn && S.career && CAREER_LEAGUES[S.career.league]) ? CAREER_LEAGUES[S.career.league] : null; }
   function leaguePitchMul() { const L = leagueCfg(); return L ? L.pitch : 1; }
@@ -12982,7 +13647,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     return `<div class="req-row${r.ok ? "" : " no"}"><span class="rq-label">${r.label}</span><span class="rq-val">${r.cur}<small>${r.target}</small></span><span class="rq-ok">${r.ok ? "✓" : "✗"}</span><span class="rq-bar"><i style="width:${pct}%"></i></span></div>`;
   }
   // 리그별 승급(지명/포스팅) 조건 — 시즌 누적 기준
-  function careerReqs(league, pos, s) {
+  function careerReqs(league, pos, s, ovr) {
     const isP = pos === "P"; const rows = []; const g = (v) => Math.max(0, v || 0);
     if (league === "hs") {
       if (isP) {
@@ -13010,6 +13675,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         rows.push({ label: "병살·보살·도루저지", cur: String(careerBigPlays(s)), target: "≥ 2", ok: careerBigPlays(s) >= 2, pct: clamp(careerBigPlays(s) / 2, 0, 1) });
       }
     }
+    const orow = (ovr != null && CAREER_OVR_REQ[league] != null) ? careerOvrReqRow(league, ovr) : null;
+    if (orow) rows.unshift(orow);   // 5차: 실력(OVR) 조건은 승급/영입의 필수(AND) 조건
     return rows;
   }
   // MLB 진입 후 도전 목표
@@ -13029,7 +13696,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     ];
   }
   function careerAddStats(dst, src) { for (const k in dst) if (typeof dst[k] === "number" && typeof src[k] === "number") dst[k] += src[k]; }
-  // 경기 종료 시 호출: 이번 경기 성적을 시즌·통산에 합산하고 심사(승급/잔류/대기) 결과를 돌려준다
+  // 경기 종료 시 호출: 이번 경기 성적을 시즌·통산에 합산 → 시즌(1년)이 끝나면 S~F 평가·스텟 성장·승급 심사(성적 AND OVR)·클럽 선택 대기
   function careerApplyGame(result) {
     const c = S.career; if (!c) return null;
     const L = CAREER_LEAGUES[c.league]; const isP = c.pos === "P";
@@ -13046,36 +13713,63 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     c.games = (c.games || 0) + 1;
     careerAddStats(c.season, gs); careerAddStats(c.total, gs);
-    const out = { from: c.league, pos: c.pos, name: c.name, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [] };
-    if (c.league !== "mlb") {
-      const need = L.games; out.need = need; out.games = c.games;
-      if (c.games >= need) {
-        out.snapshot = JSON.parse(JSON.stringify(c.season));
-        out.reqs = careerReqs(c.league, c.pos, out.snapshot);
-        if (out.reqs.every((r) => r.ok)) {
-          out.verdict = "promoted"; out.to = L.next;
-          const badge = c.league === "hs" ? "KBO 드래프트 지명" : "MLB 포스팅 진출";
-          if (c.badges.indexOf(badge) < 0) c.badges.push(badge);
-          c.promos = (c.promos || 0) + 1;
-          c.league = L.next; c.games = 0; c.season = zeroCareerStats();
-        } else {
-          out.verdict = "stayed"; out.badge = null;
-          c.fails = (c.fails || 0) + 1;
-          c.games = 0; c.season = zeroCareerStats();
-        }
-      } else {
-        out.snapshot = JSON.parse(JSON.stringify(c.season));
-        out.reqs = careerReqs(c.league, c.pos, out.snapshot);
-        out.left = need - c.games;
-      }
-    } else {
-      out.games = c.games;
-      out.goals = careerMlbGoals(c);
+    const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
+    if (c.league === "mlb") {
+      out.games = c.games; out.goals = careerMlbGoals(c);
       for (let i = 0; i < out.goals.length; i++) {
         const gl = out.goals[i];
         if (gl.achieved && !c.goals[gl.key]) { c.goals[gl.key] = true; if (c.badges.indexOf(gl.name) < 0) c.badges.push(gl.name); out.goalsNew.push(gl.name); }
       }
       out.verdict = out.goalsNew.length ? "goal" : "mlb";
+    }
+    const need = careerSeasonLen(c);
+    if (c.league !== "mlb") { out.need = need; out.games = c.games; }
+    if (c.games >= need) {
+      // ── 1년(시즌) 결산 ────────────────────────────────────────
+      out.seasonEnd = true;
+      out.snapshot = JSON.parse(JSON.stringify(c.season));
+      out.year = c.year || 1;
+      out.seasonClub = c.club;
+      const ev = careerScoreSeason(c.league, c.pos, out.snapshot);
+      out.score = ev.score; out.grade = ev.grade; out.detail = ev.detail;
+      out.ovrBefore = careerOvr(c);
+      out.growth = careerApplySeasonGrowth(c, ev.grade);
+      out.ovrAfter = careerOvr(c);
+      out.ovrReq = CAREER_OVR_REQ[c.league] != null ? CAREER_OVR_REQ[c.league] : null;
+      out.ovrGrade = careerOvrGrade(out.ovrAfter);
+      if (c.league !== "mlb") {
+        const statReqs = careerReqs(c.league, c.pos, out.snapshot);
+        const okStat = statReqs.every((r) => r.ok);
+        const okOvr = out.ovrAfter >= out.ovrReq;
+        out.okStat = okStat; out.okOvr = okOvr;
+        const orow = careerOvrReqRow(c.league, out.ovrAfter);
+        out.reqs = orow ? [orow].concat(statReqs) : statReqs;
+        if (okStat && okOvr) {
+          out.verdict = "promoted"; out.to = L.next;
+          out.offers = careerMakeOffers(L.next, null, 3);           // 상위 리그 영입 오퍼 3곳
+          out.stayOption = careerStayOption(c);                     // 승격을 거절하고 현 소속 잔류
+        } else {
+          out.verdict = okStat ? "stay-ovr" : (okOvr ? "stay-stat" : "stay-both");
+          c.fails = (c.fails || 0) + 1;
+          out.offers = careerMakeOffers(c.league, c.club, 3);       // 같은 리그 이적 오퍼 3곳
+          out.stayOption = careerStayOption(c);
+        }
+      } else {
+        out.offers = careerMakeOffers("mlb", c.club, 3);
+        out.stayOption = careerStayOption(c);
+      }
+      const h = { year: out.year, league: out.from, club: c.club, grade: out.grade, score: out.score, ovr: out.ovrAfter, delta: out.ovrAfter - out.ovrBefore, verdict: out.verdict, ok: !!out.okStat, next: null, nextName: null, era: null, k: null, fpct: null };
+      if (isP) { h.era = (out.snapshot.outs || 0) > 0 ? Number(careerEra(out.snapshot).toFixed(2)) : null; h.k = out.snapshot.k || 0; }
+      else { h.fpct = (careerPoA(out.snapshot) + (out.snapshot.errors || 0)) > 0 ? Number(careerFpct(out.snapshot).toFixed(3)) : null; }
+      if (!Array.isArray(c.history)) c.history = [];
+      c.history.push(h); if (c.history.length > CAREER_MAX_HISTORY) c.history = c.history.slice(-CAREER_MAX_HISTORY);
+      c.lastGrade = out.grade; c.lastScore = out.score; c.lastYear = out.year;
+      c.year = Math.min(99, (c.year || 1) + 1);
+      c.games = 0; c.season = zeroCareerStats();
+      c.pending = out;   // 클럽(잔류/이적/입단) 선택 전까지 대기
+    } else {
+      out.snapshot = JSON.parse(JSON.stringify(c.season));
+      if (c.league !== "mlb") { out.reqs = careerReqs(c.league, c.pos, out.snapshot, careerOvr(c)); out.left = need - c.games; }
     }
     S.career = c;
     saveCareer();
@@ -13088,23 +13782,48 @@ window.addEventListener("unhandledrejection", function(ev) {
     const L = CAREER_LEAGUES[o.from];
     const $cr = (id) => document.getElementById(id);
     if (!$cr("career-result")) return;
+    const se = !!o.seasonEnd;
+    const clubName = careerClubName(o.seasonClub || o.club || (career && career.club));
+    const cardEl = $cr("career-result").querySelector(".cr-card");
+    if (cardEl && cardEl.classList) cardEl.classList.toggle("season", se);
     $cr("cr-league").textContent = L.name;
-    $cr("cr-player").textContent = o.pos + " " + o.name;
-    $cr("cr-season").textContent = o.from === "mlb" ? ("MLB " + o.games + "경기") : ((o.verdict === "promoted" || o.verdict === "stayed") ? (o.need + "/" + o.need + "경기 심사") : (o.games + "/" + o.need + "경기"));
+    $cr("cr-player").textContent = o.pos + " " + o.name + " · " + clubName;
+    $cr("cr-season").textContent = se ? ((o.year || 1) + "년차 결산") : (o.from === "mlb" ? ("MLB " + o.games + "경기") : ((o.verdict === "promoted" || o.verdict === "stayed") ? (o.need + "/" + o.need + "경기 심사") : (o.games + "/" + o.need + "경기")));
     const resTitle = o.result === "walkoff" ? "🏆 끝내기 승리!" : o.result === "win" ? "🏆 경기 승리!" : o.result === "loss" ? "아쉬운 패배" : "무승부";
     let title = resTitle, tip = "", vcls = "", nextLabel = "다음 경기 ▶";
-    if (o.verdict === "promoted") {
-      title = o.from === "hs" ? "🎉 KBO 드래프트 지명!" : "🎉 MLB 포스팅 성공!";
-      tip = o.to === "kbo" ? "고교야구를 졸업하고 KBO 리그로 승격! 이제 MLB 포스팅에 도전합니다." : "KBO를 떠나 MLB 무대로 진출! MLB 올스타 · 골드글러브에 도전합니다.";
-      vcls = " good"; nextLabel = o.to === "kbo" ? "KBO 리그 시작 ▶" : "MLB 데뷔 ▶";
-    } else if (o.verdict === "stayed") {
-      title = L.fail; tip = L.stay + " — 조건을 다시 채워 새 시즌에 재도전!"; vcls = " bad"; nextLabel = "재도전 ▶";
+    if (se) {
+      nextLabel = "다음 시즌 ▶";
+      const stayName = o.from === "hs" ? "고교야구 잔류" : "KBO 리그 잔류";
+      if (o.verdict === "promoted") {
+        if (o.from === "hs") { title = "🎉 KBO 드래프트 지명!"; tip = "성적과 실력(OVR " + o.ovrAfter + " ≥ " + o.ovrReq + ")을 모두 인정받았습니다! 아래에서 KBO 입단 구단을 선택하세요."; }
+        else { title = "🎉 MLB 영입 오퍼 도착!"; tip = "MLB 구단이 내 실력(OVR " + o.ovrAfter + " ≥ " + o.ovrReq + ")을 눈여겨봤습니다! 아래에서 입단할 MLB 구단을 선택하세요."; }
+        vcls = " good";
+      } else if (o.verdict === "stay-ovr") {
+        title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
+        tip = o.from === "hs" ? ("성적은 인상적이지만 스카우트 평가 실력 부족(OVR " + o.ovrAfter + " / " + o.ovrReq + ") — 고교야구 잔류") : ("호성적을 냈지만 MLB 영입 기준 실력 미달(OVR " + o.ovrAfter + " / " + o.ovrReq + ") — KBO 잔류");
+        vcls = " bad";
+      } else if (o.verdict === "stay-stat") {
+        title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
+        tip = "실력은 갖췄지만 시즌 성적 미달 — " + stayName;
+        vcls = " bad";
+      } else if (o.verdict === "stay-both") {
+        title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
+        tip = "시즌 성적과 실력(OVR " + o.ovrAfter + " / " + o.ovrReq + ") 모두 기준 미달 — " + stayName;
+        vcls = " bad";
+      } else if (o.verdict === "goal") {
+        tip = "🏆 " + (o.goalsNew || []).join(" · ") + " 달성! · " + (o.year || 1) + "년차 결산 " + o.grade + "등급"; vcls = " good";
+      } else {
+        tip = "MLB 도전 계속 — " + (o.year || 1) + "년차 결산 · 목표: MLB 올스타 · 골드글러브";
+      }
     } else if (o.verdict === "goal") {
       tip = "🏆 " + o.goalsNew.join(" · ") + " 달성!"; vcls = " good";
     } else if (o.verdict === "mlb") {
       tip = "MLB 도전 계속 — 목표: MLB 올스타 · 골드글러브";
     } else {
       tip = L.goal + " 심사까지 " + o.left + "경기 남음";
+    }
+    if (se && o.chosen) {
+      tip = (o.chosen.promoted ? "🎉 " : (o.chosen.moved ? "🔁 " : "🏠 ")) + o.chosen.text + (o.chosen.promoted ? " — 새 리그에서 다음 시즌을 시작하세요!" : " — 다음 시즌을 시작하세요.");
     }
     $cr("cr-title").textContent = title;
     $cr("cr-score").textContent = `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`;
@@ -13115,12 +13834,53 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gg = $cr("cr-game-grid");
     gg.style.gridTemplateColumns = "repeat(" + items.length + ", minmax(0, 1fr))";
     gg.innerHTML = items.map((it) => `<div class="cg-item"><span>${it[0]}</span><b>${it[1]}</b></div>`).join("");
+    // ── 시즌 결산: 등급 배지 + 스텟 성장 내역 ──
+    const evEl = $cr("cr-eval");
+    if (evEl) {
+      evEl.classList.toggle("hidden", !se);
+      if (se) {
+        const gEl = $cr("cr-grade");
+        if (gEl) { gEl.textContent = o.grade; gEl.className = "cr-grade " + careerGradeClass(o.grade); }
+        const et = $cr("cr-eval-title");
+        if (et) et.innerHTML = (o.year || 1) + "년차 결산 평가 <b>" + o.grade + "등급</b> · " + o.score + "점";
+        const es = $cr("cr-eval-sub");
+        if (es) es.textContent = L.name + " · " + clubName + " · OVR " + o.ovrBefore + " → " + o.ovrAfter + " (" + (o.ovrGrade || careerOvrGrade(o.ovrAfter)) + ") · " + (o.detail || "");
+        const gr = $cr("cr-growth");
+        if (gr) gr.innerHTML = careerStatKeys(o.pos).map((k) => {
+          const g = (o.growth && o.growth[k]) || { before: 0, after: 0, delta: 0 };
+          const cls = g.delta > 0 ? "up" : g.delta < 0 ? "dn" : "zero";
+          const sign = g.delta > 0 ? "+" + g.delta : (g.delta < 0 ? String(g.delta) : "±0");
+          return `<div class="cr-gcell"><span class="gk">${CAREER_STAT_LABEL[k]}</span><span class="gv">${g.before}<i>→</i>${g.after}<em class="${cls}">${sign}</em></span></div>`;
+        }).join("");
+      }
+    }
+    // ── 클럽 선택 (잔류 / 이적 / 상위 리그 입단) ──
+    const clEl = $cr("cr-club");
+    if (clEl) {
+      const showClub = !!(se && Array.isArray(o.offers) && (o.offers.length || o.stayOption));
+      clEl.classList.toggle("hidden", !showClub);
+      if (showClub) {
+        const tl = $cr("cr-club-title"), listEl = $cr("cr-club-list");
+        if (o.chosen) {
+          if (tl) tl.textContent = o.chosen.promoted ? "입단 완료" : (o.chosen.moved ? "이적 완료" : "잔류 확정");
+          if (listEl) listEl.innerHTML = `<div class="club-done">${o.chosen.moved ? (o.chosen.promoted ? "🎉 " : "🔁 ") : "🏠 "}${commEsc(o.chosen.text)}</div>`;
+        } else {
+          if (tl) tl.textContent = careerClubTitleText(o);
+          if (listEl) {
+            listEl.innerHTML = careerClubOptionsHtml(o);
+            listEl.querySelectorAll(".club-opt").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromResult(b.dataset.club); }));
+          }
+        }
+      }
+    }
+    $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
     const rq = $cr("cr-reqs");
     if (o.reqs) rq.innerHTML = o.reqs.map(reqRowHtml).join("");
     else if (o.goals) rq.innerHTML = o.goals.map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(o.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · 진행")}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
     else rq.innerHTML = "";
-    const vd = $cr("cr-verdict"); vd.textContent = tip; vd.className = "cr-verdict" + vcls;
-    $cr("cr-next-btn").textContent = nextLabel;
+    const nb = $cr("cr-next-btn");
+    nb.textContent = nextLabel;
+    nb.style.display = (se && !o.chosen) ? "none" : "";
     $cr("career-result").classList.add("show");
   }
 
@@ -13137,8 +13897,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const c = S.career, L = CAREER_LEAGUES[c.league];
     const lg = document.getElementById("cb-league"), nm = document.getElementById("cb-name"), pg = document.getElementById("cb-prog");
     if (lg) lg.textContent = L.short;
-    if (nm) nm.textContent = c.pos + " " + c.name;
-    if (pg) pg.textContent = c.league === "mlb" ? ("MLB " + (c.games + 1) + "번째 경기") : ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · " + L.goal + "까지 " + Math.max(0, L.games - c.games) + "경기");
+    if (nm) nm.textContent = c.pos + " " + c.name + " · " + careerClubShort(c.club);
+    if (pg) pg.textContent = c.league === "mlb" ? ("MLB " + (c.games + 1) + "번째 경기 · " + (c.year || 1) + "년차") : ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · " + (c.year || 1) + "년차 · " + L.goal + "까지 " + Math.max(0, L.games - c.games) + "경기");
   }
   function careerProgressText(c) {
     if (!c) return "";
@@ -13152,8 +13912,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (c) {
       const L = CAREER_LEAGUES[c.league];
       main.textContent = "커리어 이어하기";
-      if (sub) sub.textContent = L.name + " · " + c.pos + " " + c.name + " · " + careerProgressText(c);
-      if (ssub) ssub.textContent = L.name + " · " + c.pos + " " + c.name;
+      const ovrC = careerOvr(c), clC = careerClubName(c.club);
+      if (sub) sub.textContent = c.pending ? ("클럽 선택 대기 · " + (c.pending.year || 1) + "년차 " + c.pending.grade + "등급 · " + clC) : (L.name + " · " + clC + " · " + c.pos + " " + c.name + " · " + (c.year || 1) + "년차 · " + careerProgressText(c));
+      if (ssub) ssub.textContent = L.name + " · " + clC + " · OVR " + ovrC + " (" + careerOvrGrade(ovrC) + ") · " + (c.year || 1) + "년차";
     } else {
       main.textContent = "커리어 시작";
       if (sub) sub.textContent = "고교야구 → KBO → MLB";
@@ -13198,6 +13959,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function startCareerGame() {
     if (!career) return;
+    if (career.pending) { careerResult = career.pending; openTitlePanel("status"); return; }   // 5차: 클럽 선택(잔류/이적/입단)이 남아 있으면 현황에서 선택부터
     hideCareerResult();
     S.career = career; S.careerOn = true;
     RTTS_POS = career.pos;
@@ -13238,6 +14000,22 @@ window.addEventListener("unhandledrejection", function(ev) {
       : [["통산 경기", t.games], ["처리", careerPoA(t)], ["실책", t.errors], ["수비율", careerPoA(t) + t.errors > 0 ? fpctText(careerFpct(t)) : "—"], ["병살·보살", t.dp + t.ofAssist], ["호수비", t.great]];
     return cells.map((x) => `<div class="cs-cell"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
   }
+  function careerStatBarsHtml(c) {
+    const keys = careerStatKeys(c.pos);
+    return keys.map((k) => {
+      const v = c.stats[k];
+      const pct = Math.round(clamp((v - CAREER_STAT_MIN) / (CAREER_STAT_MAX - CAREER_STAT_MIN), 0, 1) * 100);
+      return `<div class="cs-stat"><span class="sk">${CAREER_STAT_LABEL[k]}</span><span class="sbar"><i style="width:${pct}%"></i></span><b>${v}</b></div>`;
+    }).join("");
+  }
+  function careerStatLine(c) {
+    return careerStatKeys(c.pos).map((k) => CAREER_STAT_LABEL[k] + " " + c.stats[k]).join(" · ");
+  }
+  function careerHistoryHtml(c) {
+    const h = Array.isArray(c.history) ? c.history : [];
+    if (!h.length) return "";
+    return `<div class="cs-hist">` + h.slice(-6).map((x) => `<span>${x.year}년 · ${careerClubShort(x.club)} · <em>${x.grade}</em> ${x.score}${x.next && x.next !== x.club ? " → " + careerClubShort(x.next) : ""}</span>`).join("") + `</div>`;
+  }
   function renderCareerStatus() {
     const body = document.getElementById("status-body"), playBtn = document.getElementById("status-play-btn");
     if (!body) return;
@@ -13248,6 +14026,23 @@ window.addEventListener("unhandledrejection", function(ev) {
       return;
     }
     const L = CAREER_LEAGUES[c.league], isP = c.pos === "P";
+    const ovr = careerOvr(c), og = careerOvrGrade(ovr), ogCls = careerGradeClass(og);
+    // ── 5차: 시즌 결산 후 클럽 선택 대기 중이면 선택 화면만 ──
+    if (c.pending) {
+      const p = c.pending;
+      const resTxt = p.verdict === "promoted" ? (p.from === "hs" ? "🎉 KBO 드래프트 지명!" : "🎉 MLB 영입 오퍼 도착!") : "시즌 결산 완료";
+      body.innerHTML = `<div class="cs-pending" id="status-pending">` +
+        `<div class="cs-pend-head"><span class="cs-grade ${careerGradeClass(p.grade)}">${p.grade}</span><div><b>${p.year || 1}년차 결산 · ${p.grade}등급 · ${p.score}점</b><small>${resTxt} · ${L.name} · ${commEsc(careerClubName(p.seasonClub || c.club))} · OVR ${p.ovrBefore} → ${p.ovrAfter} (${p.ovrGrade || og})</small><small>${commEsc(careerStatLine(c))}</small></div></div>` +
+        `<div class="cs-pend-title">${commEsc(careerClubTitleText(p))}</div>` +
+        `<div class="club-list" id="status-club-list">${careerClubOptionsHtml(p)}</div>` +
+        `<div class="cs-note">구단을 선택하면 다음 시즌(${c.year || 1}년차)을 시작할 수 있습니다.</div>` +
+        `</div>`;
+      const list = document.getElementById("status-club-list");
+      if (list) list.querySelectorAll(".club-opt").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromStatus(b.dataset.club); }));
+      if (playBtn) { playBtn.textContent = "클럽 선택 후 시작 ▶"; playBtn.style.display = "none"; }
+      return;
+    }
+    if (playBtn) playBtn.style.display = "";
     const order = ["hs", "kbo", "mlb"], ci = order.indexOf(c.league);
     const ladder = order.map((k, i) => {
       const cls = i === ci ? " on" : (i < ci ? " done" : "");
@@ -13255,31 +14050,54 @@ window.addEventListener("unhandledrejection", function(ev) {
       return `<div class="cs-step${cls}">${i < ci ? "✓ " : ""}${nm}</div>`;
     }).join('<span class="cs-arrow">→</span>');
     const badges = (c.badges || []).map((b) => `<span class="cs-badge">🏅 ${commEsc(b)}</span>`).join("");
+    const lastTxt = c.lastGrade ? `<div class="cs-season-line">직전 시즌 ${c.lastYear || Math.max(1, (c.year || 1) - 1)}년차 평가 <b>${c.lastGrade}등급</b>${c.lastScore != null ? " · " + c.lastScore + "점" : ""}</div>` : "";
     const left = `<div class="cs-left"><div class="cs-ladder">${ladder}</div>` +
-      `<div class="cs-player"><span class="cs-name">${commEsc(c.name)}</span><span class="cs-pos">${c.pos} · ${CAREER_POS_NAME[c.pos] || ""}</span>${badges}</div>` +
+      `<div class="cs-player"><span class="cs-name">${commEsc(c.name)}</span><span class="cs-pos">${c.pos} · ${CAREER_POS_NAME[c.pos] || ""}</span><span class="cs-club-chip"><i style="background:${careerClubColor(c.club)}"></i>${commEsc(careerClubName(c.club))} · ${c.year || 1}년차</span>${badges}</div>` +
+      `<div class="cs-stats"><div class="cs-stats-head"><span class="cs-stats-title">선수 스텟 <small>기준 60 = ×1.00</small></span><span class="cs-ovr">OVR <b>${ovr}</b><span class="cs-grade ${ogCls}">${og}</span></span></div>` +
+      `<div class="cs-stat-grid">${careerStatBarsHtml(c)}</div>${lastTxt}${careerHistoryHtml(c)}</div>` +
       `<div class="cs-totals">${careerTotalsCells(c.total, isP)}</div></div>`;
     let right = `<div class="cs-right">`;
     if (c.league !== "mlb") {
-      const reqs = careerReqs(c.league, c.pos, c.season);
+      const reqs = careerReqs(c.league, c.pos, c.season, ovr);
       right += `<div class="cs-sub">${L.goal} 조건 <span>${c.games}/${L.games}경기</span></div>` + reqs.map(reqRowHtml).join("") +
-        `<div class="cs-note">심사까지 ${Math.max(0, L.games - c.games)}경기 · 못 채우면 ${L.stay}</div>`;
+        `<div class="cs-note">심사까지 ${Math.max(0, L.games - c.games)}경기 · 성적 AND 실력(OVR ${CAREER_OVR_REQ[c.league]}+) 충족 시 승격 · 못 채우면 ${L.stay}</div>`;
     } else {
       const goals = careerMlbGoals(c);
-      right += `<div class="cs-sub">MLB 도전 목표 <span>MLB ${c.games}경기</span></div>` + goals.map((gl) =>
+      right += `<div class="cs-sub">MLB 도전 목표 <span>MLB ${c.games}경기 · ${c.year || 1}년차</span></div>` + goals.map((gl) =>
         `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(c.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · " + (gl.achieved ? "달성!" : "진행"))}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
     }
-    right += `<div class="cs-note">승격 ${c.promos}회 · 잔류 ${c.fails}회</div></div>`;
+    right += `<div class="cs-note">승격·영입 ${c.promos}회 · 잔류 ${c.fails}회 · 매년 결산 후 잔류/이적 선택</div></div>`;
     body.innerHTML = `<div class="cs-grid">${left}${right}</div>`;
     if (playBtn) playBtn.textContent = "다음 경기 시작 ▶";
   }
+  function fillSetupClubs() {
+    const sel = document.getElementById("setup-club"); if (!sel || sel._filled) return;
+    const regions = [];
+    CAREER_CLUBS.hs.forEach((x) => { if (regions.indexOf(x.region) < 0) regions.push(x.region); });
+    let html = "";
+    regions.forEach((rg) => {
+      html += `<optgroup label="${rg}">`;
+      CAREER_CLUBS.hs.filter((x) => x.region === rg).forEach((x) => { html += `<option value="${commEsc(x.id)}">${commEsc(x.name)}</option>`; });
+      html += `</optgroup>`;
+    });
+    sel.innerHTML = html; sel._filled = true;
+    const cnt = document.getElementById("setup-club-count");
+    if (cnt) cnt.textContent = CAREER_CLUBS.hs.length + "개교 · 2026 제54회 봉황대기";
+  }
+
   function openTitlePanel(kind) {
     titlePanel = kind;
     const wrap = document.getElementById("title-panel"); if (!wrap) return;
     wrap.classList.remove("hidden");
     ["setup", "quick", "status", "settings"].forEach((k) => { const el = document.getElementById("panel-" + k); if (el) el.classList.toggle("hidden", k !== kind); });
+    const card = wrap.querySelector && wrap.querySelector(".tp-card");
+    if (card && card.classList) card.classList.toggle("wide", kind === "status" || kind === "setup");   // 5차: 넓은 화면에서 2단 현황/입단 설정
     if (kind === "setup") {
       setupPos = (career && CAREER_POS.indexOf(career.pos) >= 0) ? career.pos : (setupPos || "SS");
       const inp = document.getElementById("setup-name"); if (inp) inp.value = (career && career.name) || "박선우";
+      fillSetupClubs();
+      setupClub = (career && career.league === "hs" && careerClub(career.club)) ? career.club : (setupClub || CAREER_DEFAULT_CLUB.hs);
+      const sel = document.getElementById("setup-club"); if (sel) sel.value = setupClub;
       syncSetupPosUI();
     } else if (kind === "status") renderCareerStatus();
     else if (kind === "settings") syncSettingsUI();
@@ -13314,11 +14132,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     const tp = document.getElementById("title-panel");
     if (tp) tp.addEventListener("click", (e) => { if (e && e.target === tp) closeTitlePanel(); });
     document.querySelectorAll("#setup-pos-grid .pos-pick").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setupPos = b.dataset.pos; syncSetupPosUI(); playSound("tick"); }));
+    on("setup-club", () => { const selC = document.getElementById("setup-club"); if (selC && selC.value) setupClub = selC.value; });
+    const selC0 = document.getElementById("setup-club"); if (selC0) selC0.addEventListener("change", () => { if (selC0.value) setupClub = selC0.value; });
     on("setup-start-btn", () => {
       if (!titleActive) return;
       const inp = document.getElementById("setup-name");
       const nm = (inp && inp.value ? inp.value : "").replace(/[<>"&]/g, "").trim().slice(0, 8) || "박선우";
-      career = newCareer(nm, setupPos);
+      const selC = document.getElementById("setup-club");
+      const sc = selC && selC.value ? selC.value : setupClub;
+      career = newCareer(nm, setupPos, sc);
       S.career = career; saveCareer();
       playSound("nice");
       startCareerGame();
@@ -13372,13 +14194,30 @@ window.addEventListener("unhandledrejection", function(ev) {
   };
   window.__BB.career = {
     get: function () { return career; },
-    load: function () { career = loadCareer(); S.career = career; return career; },
-    create: function (name, pos) { career = newCareer(name, pos); S.career = career; saveCareer(); return career; },
+    load: function () { career = loadCareer(); S.career = career; careerResult = (career && career.pending) ? career.pending : null; return career; },
+    create: function (name, pos, club) { career = newCareer(name, pos, club); S.career = career; careerResult = null; saveCareer(); return career; },
+    save: function () { saveCareer(); },
     start: startCareerGame, exit: exitToTitle, quick: startQuickGame,
     apply: careerApplyGame, showResult: showCareerResult, hideResult: hideCareerResult,
     lastResult: function () { return careerResult; },
-    muls: function () { return { pitch: leaguePitchMul(), power: leaguePowerMul(), run: leagueRunMul() }; },
-    reqs: function () { const c = career; return (c && c.league !== "mlb") ? careerReqs(c.league, c.pos, c.season) : []; },
+    muls: function () { return { pitch: leaguePitchMul(), power: leaguePowerMul(), run: leagueRunMul(), vel: careerStatMul("vel"), ctl: careerStatMul("ctl"), brk: careerStatMul("brk"), sta: careerStatMul("sta"), spd: careerStatMul("spd"), arm: careerStatMul("arm"), fld: careerStatMul("fld"), con: careerStatMul("con"), pow: careerStatMul("pow"), eye: careerStatMul("eye") }; },
+    statMuls: function () { const o = {}; ["con", "pow", "spd", "arm", "fld", "eye", "vel", "ctl", "brk", "sta"].forEach((k) => { o[k] = careerStatMul(k); }); return o; },
+    statMul: careerStatMul, statVal: careerStatVal,
+    stats: function () { return career ? career.stats : null; },
+    setStat: function (k, v) { if (career && career.stats && (k in career.stats)) { career.stats[k] = clamp(Math.floor(Number(v) || 60), CAREER_STAT_MIN, CAREER_STAT_MAX); saveCareer(); } return careerOvr(career); },
+    ovr: function () { return careerOvr(career); },
+    ovrFor: careerOvrFor, ovrGrade: careerOvrGrade, gradeOf: careerGradeOfScore, scoreSeason: careerScoreSeason,
+    seasonLen: function () { return career ? careerSeasonLen(career) : 0; },
+    clubs: function (lg) { return (CAREER_CLUBS[lg] || []).map(function (x) { return { id: x.id, name: x.name, region: x.region }; }); },
+    offers: careerMakeOffers, stayOption: careerStayOption,
+    clubCounts: function () { return { hs: CAREER_CLUBS.hs.length, kbo: CAREER_CLUBS.kbo.length, mlb: CAREER_CLUBS.mlb.length }; },
+    club: function () { return career ? { id: career.club, name: careerClubName(career.club), league: career.league } : null; },
+    chooseClub: function (id) { const r = careerChooseClub(id); if (r) { if (careerResult && careerResult.seasonEnd) careerResult.chosen = r; showCareerResult(); refreshTitleUI(); } return r; },
+    pickStatus: careerClubPickFromStatus,
+    pending: function () { return career ? career.pending : null; },
+    batSimRoll: careerBatSimRoll, isUserBatter: careerIsUserBatter,
+    refresh: function () { renderCareerStatus(); refreshTitleUI(); updateCareerHUD(); },
+    reqs: function () { const c = career; return (c && c.league !== "mlb") ? careerReqs(c.league, c.pos, c.season, careerOvr(c)) : []; },
     goals: function () { const c = career; return (c && c.league === "mlb") ? careerMlbGoals(c) : []; },
     panel: openTitlePanel, closePanel: closeTitlePanel,
     isTitle: function () { return !!titleActive; },
