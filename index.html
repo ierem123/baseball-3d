@@ -2339,8 +2339,11 @@ window.addEventListener("unhandledrejection", function(ev) {
   const TAG_SLIDE_DUR = 0.42; // 슬라이딩 태그(수비수 글러브를 낮게 찍어 내리는 동작) 지속 시간(초)
   const HOME_POS = { x: 0, z: 0.08 };
   const BATTER_BOX = { x: -0.74, z: 0.26 };
-  const MAX_INNINGS = 3;
-  const MAX_EXTRA_INNINGS = 6;
+  const MAX_INNINGS = 9;                        // 정규 9이닝 (커리어 하이라이트 경기 HL_INNINGS=9와 동일)
+  const MAX_EXTRA_INNINGS = MAX_INNINGS + 3;    // 연장 10~12회(최대 +3이닝)까지, 동점이면 무승부
+  const REG_FINAL_ARM_INN = MAX_INNINGS - 1;    // 8회부터 불펜·마무리 교체(하이라이트 경기와 동일한 타이밍)
+  // 9이닝 기준 투수 체력 밸런스: 선발이 6~7회까지 버티고 8회 교체 · 하이라이트 경기는 기존 수치(5.5/4.5/2/11) 그대로
+  const REG_STAM = { pitchAi: 1.3, pitchUserPerfect: 1.15, pitchUserOther: 1.45, simPa: 5, recover: 8 };
   const TAU = Math.PI * 2;
 
   function basePos(idx) { return idx === 4 ? HOME_POS : BASE_POS[idx]; }
@@ -3144,9 +3147,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.ball.visible = false; S.ball.trail = [];
     S.pitchFollow = 0; S.pitchAnim = 0;   // 새 이닝은 세트 자세에서 시작 (직전 타석의 투구·복귀 클럭 초기화)
     resetFielders(); resetPitcher();
-    // pitching change on the final regulation inning (fresh arm, V26 style)
+    // pitching change before the final regulation innings (fresh arm, V26 style — 9이닝 기준 8회)
     const _hlHalfNow = hlOn();
-    const _finalInn = _hlHalfNow ? Math.max(1, S.hl.innings - 1) : MAX_INNINGS;
+    const _finalInn = _hlHalfNow ? Math.max(1, S.hl.innings - 1) : REG_FINAL_ARM_INN;
     if (S.inning >= _finalInn) {
       if (_hlHalfNow) {
         // 7차: 하이라이트 경기 — 초(수비)에는 우리 팀 불펜, 말(공격)에는 상대 마무리가 등판
@@ -3167,7 +3170,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     const pitchingSide = fieldingTeam();
-    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + (_hlHalfNow ? 11 : 4) * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복 · 7차: 하이라이트 9이닝은 회복량 ↑
+    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + (_hlHalfNow ? 11 : REG_STAM.recover) * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복 · 7차: 하이라이트 9이닝은 회복량 ↑ · 9이닝 패치: 정규 경기 이닝 사이 +8
     if (isPitchCtrl()) S.staminaByTeam.home = Math.max(S.staminaByTeam.home, S.pitcherIdx.home === 1 ? 100 : S.staminaByTeam.home);
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; if (rttsCardOpen) rttsShowCard(false); }
     syncRunnersFromBases();
@@ -3305,7 +3308,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, -0.04, 0.84);
     S.pitchCount.away++;
-    S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - 5.5);
+    S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - (hlOn() ? 5.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기: 1구당 1.3%(하이라이트는 기존 5.5)
     S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0; S.swingAim = null;
     if (hlBatOn()) S.hl.bat.pitches++;
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (S.staminaByTeam.away / 100 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
@@ -3380,7 +3383,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, clamp(S.aim.x, -0.52, 0.52), clamp(S.aim.y, 0.34, 1.58));
     S.pitchCount.home++;
-    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? 4.8 : 6.2) / _staMul);   // 5차: 커리어 체력(소모↓)
+    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (grade === "perfect" ? REG_STAM.pitchUserPerfect : REG_STAM.pitchUserOther) / _staMul);   // 5차: 커리어 체력(소모↓) · 9이닝 정규 경기 기준 1구당 1.15~1.45%
     S.aiExecuted = false; S.swingAim = null;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (stam01 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
@@ -12352,7 +12355,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0;
     mittBegin(b, S.pitchInfo, -0.04, 0.84);
     S.pitchCount.home++;
-    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - 4.5);
+    S.staminaByTeam.home = Math.max(0, S.staminaByTeam.home - (hlOn() ? 4.5 : REG_STAM.pitchAi));   // 9이닝 정규 경기(RTTS 바로 한 판): 1구당 1.3%(하이라이트는 기존 4.5)
     S.aiExecuted = false; S.swingAim = null; S.userSwung = false;
     S.aiPlan = decideAiBatter(S.pitchInfo);
     if (S.mode === "rtts") rttsChanceOverridePlan();
@@ -13274,7 +13277,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (hit) S.hits[bt]++;
     if (runs > 0) { S.runs[bt] += runs; S.runsThisInning[bt] += runs; }
     S.pitchCount[ft] += 3 + Math.floor(Math.random() * 3);
-    S.staminaByTeam[ft] = Math.max(0, (S.staminaByTeam[ft] || 100) - 2);
+    S.staminaByTeam[ft] = Math.max(0, (S.staminaByTeam[ft] || 100) - (hlOn() ? 2 : REG_STAM.simPa));   // 9이닝 정규 경기: 시뮬 1타석(약 4구) = 5%(하이라이트는 기존 2)
     commSay(runs > 0 ? `(시뮬레이션) ${bn} ${text}! ${runs}점 홈인 · ${TEAMS.home.kor} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.kor}` : `(시뮬레이션) ${bn} ${text}`, tone);
     return { text: text, runs: runs };
   }
@@ -14379,7 +14382,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ── 5차: 시즌(1년) S~F 평가 · 스텟 성장 ───────────────────────
   function careerSeasonLen(c) { return c.league === "mlb" ? CAREER_MLB_SEASON : CAREER_LEAGUES[c.league].games; }
   function careerGradeOfScore(score) { return score >= 92 ? "S" : score >= 82 ? "A" : score >= 72 ? "B" : score >= 62 ? "C" : score >= 52 ? "D" : score >= 42 ? "E" : "F"; }
-  // 0~100점: 야수 = 수비율30 + 처리25 + 실책억제15 + 빅플레이20 + 호수비10 (수비 60%) + 타격(타율·장타율·홈런) 40% / 투수 = 방어율35 + 탈삼진25 + 승리15 + 피안타15 + 이닝10
+  // 0~100점: 야수 = 수비율30 + 처리25 + 실책억제15 + 빅플레이20 + 호수비10 (수비 35%) + 타격(타율·장타율·홈런) 65% / 투수 = 방어율35 + 탈삼진25 + 승리15 + 피안타15 + 이닝10
   function careerScoreSeason(league, pos, s) {
     const isP = pos === "P"; let score = 0; const detail = [];
     if (isP) {
@@ -14409,7 +14412,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const defScore = fpPts + poPts + errPts + bigPts + greatPts;
       score = defScore;
       detail.push("수비율 " + ((poA + err) > 0 ? fpctText(fp) : "—"), "처리 " + poA, "실책 " + err, "빅플레이 " + big, "호수비 " + ((s && s.great) || 0));
-      // 7차: 타격 기록(타율·장타율·홈런)을 수비 점수와 균형(수비 60% + 타격 40%) 반영 — 타석 기록이 없는 옛 세이브·투수는 기존 수비 100% 그대로
+      // 7차→8차: 타격 기록(타율·장타율·홈런) 반영 비중을 수비 35% + 타격 65%로 조정(유진님 지시) — 타석 기록이 없는 옛 세이브·투수는 기존 수비 100% 그대로
       const ab = Math.max(0, (s && s.ab) || 0);
       if (ab > 0) {
         const hh = Math.max(0, (s && s.h) || 0), d2 = Math.max(0, (s && s.b2) || 0), d3 = Math.max(0, (s && s.b3) || 0), hrr = Math.max(0, (s && s.hr) || 0);
@@ -14419,7 +14422,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const hrTarget = league === "hs" ? 1 : 2;
         const hrPts = clamp(hrr / hrTarget, 0, 1) * 25;
         const batScore = avgPts + slgPts + hrPts;
-        score = defScore * 0.60 + batScore * 0.40;
+        score = defScore * 0.35 + batScore * 0.65;
         detail.push("타율 " + avg.toFixed(3).replace(/^0/, "") + " · 장타율 " + slg.toFixed(3).replace(/^0/, "") + " · " + hh + "안타 " + hrr + "홈런");
       }
     }
