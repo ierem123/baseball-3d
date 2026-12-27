@@ -1175,6 +1175,477 @@
     .cs-note { margin-top: 6px; }
   }
 </style>
+<style id="hub6-css">
+  /* ═════════════════════════════════════════════════════════════
+     6차: 커리어 허브 (홈 / 집중 훈련 / 순위·일정 / 병역 / 커뮤니티)
+       · 타이틀과 같은 라이브 3D 스타디움 위에 덮이는 대시보드 (새 3D 메시 0)
+       · 기본(폰 세로) 1단 탭 전환 · 900px 이상 넓은 2단 카드 대시보드 · 높이 480px 이하 가로 컴팩트 2단
+     ═════════════════════════════════════════════════════════════ */
+  .career-hub {
+    position: absolute; inset: 0; z-index: 70; display: none; flex-direction: column; overflow: hidden;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px calc(env(safe-area-inset-bottom, 0px) + 8px);
+    background: radial-gradient(125% 90% at 50% 0%, rgba(6,18,32,0.80) 0%, rgba(3,11,20,0.90) 55%, rgba(2,7,13,0.97) 100%);
+    color: var(--text); font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+  }
+  body.hub-open .career-hub { display: flex; }
+  body.hub-open .title-screen, body.hub-open .title-panel { display: none !important; }
+  .hub-shell { width: 100%; max-width: 1200px; margin: 0 auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+
+  /* ── 상단 요약 바 ── */
+  .hub-top {
+    flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; padding: 6px 8px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(20,44,70,0.95), rgba(8,22,38,0.95));
+    border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 8px 22px rgba(0,0,0,0.42);
+  }
+  .hub-id { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; }
+  .hub-club-badge { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 999px; background: #0a1727; border: 1px solid rgba(255,255,255,0.24); }
+  .hub-club-badge i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.25); }
+  .hub-club-badge b { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 14px; font-weight: 900; letter-spacing: 0.02em; color: #fff; line-height: 1.1; white-space: nowrap; }
+  .hub-name { font-size: 15px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+  .hub-meta { font-size: 10px; font-weight: 800; color: #b9cde0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-league { flex: none; font-size: 9px; font-weight: 900; color: #1a1203; background: var(--gold); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+  .hub-chips { display: flex; align-items: center; gap: 4px; flex: none; }
+  .hub-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 999px; padding: 2px 7px; white-space: nowrap; line-height: 1.25; }
+  .hub-chip.hub-ovr b { font-family: "Barlow Condensed", sans-serif; font-size: 16px; font-weight: 900; color: var(--gold); line-height: 1; }
+  .hub-chip.hub-ovr em { font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 900; border-radius: 4px; padding: 0 4px; line-height: 1.3; }
+  .hub-chip.hub-sal b { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12px; font-weight: 900; color: #fff; }
+  .hub-mil-chip.mil-none { color: #ffe6a6; border-color: rgba(255,209,102,0.45); }
+  .hub-mil-chip.mil-defer { color: #93c5fd; border-color: rgba(96,165,250,0.5); }
+  .hub-mil-chip.mil-sangmu, .hub-mil-chip.mil-active { color: #fca5a5; border-color: rgba(248,113,113,0.55); }
+  .hub-mil-chip.mil-done, .hub-mil-chip.mil-exempt { color: #86efac; border-color: rgba(74,222,128,0.55); }
+  .hub-actions { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+  .hub-play-btn { min-height: 32px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.4); background: linear-gradient(180deg, #ffe28a, #ffc233); color: #1b1303; font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 #a06a05; touch-action: manipulation; }
+  .hub-play-btn:active { transform: translateY(1px); }
+  .hub-title-btn { min-height: 32px; padding: 0 9px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.06); color: #cfe3f3; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+
+  /* ── 탭 5개 ── */
+  .hub-tabs { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .hub-tab { min-width: 0; min-height: 30px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.13); background: rgba(8,20,34,0.85); color: #a9bfd3; font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; touch-action: manipulation; }
+  .hub-tab .hi { font-style: normal; margin-right: 2px; }
+  .hub-tab.active { background: var(--gold); color: #1a1203; border-color: var(--gold); box-shadow: 0 2px 8px rgba(255,209,102,0.3); }
+  @media (max-width: 520px) { .hub-tab .hi { display: none; } }
+
+  /* ── 본문 · 카드 ── */
+  .hub-body { flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
+  .hub-pane { display: none; flex: 1 1 auto; min-height: 0; min-width: 0; }
+  .hub-pane.active { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: min-content; gap: 6px; align-content: start; overflow: hidden; }
+  .hub-card { min-width: 0; border-radius: 14px; border: 1px solid rgba(255,255,255,0.13); background: linear-gradient(180deg, rgba(17,40,64,0.93), rgba(7,20,34,0.93)); padding: 8px 9px 9px; overflow: hidden; box-shadow: 0 5px 16px rgba(0,0,0,0.28); }
+  .hub-card.wide { grid-column: 1 / -1; }
+  .hub-card-title { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 5px; font-size: 11.5px; font-weight: 900; color: #eef5fb; line-height: 1.25; }
+  .hub-card-title > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-card-title small { flex: none; font-size: 9px; font-weight: 700; color: #9db3c8; white-space: nowrap; }
+  .hub-card-sub { margin-top: 5px; font-size: 9.5px; font-weight: 800; color: #8fb0cb; letter-spacing: 0.02em; }
+
+  /* ── 홈 탭 ── */
+  .hb-ovr { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .hb-ovr b { font-family: "Barlow Condensed", sans-serif; font-size: 21px; font-weight: 900; color: var(--gold); line-height: 1; }
+  .hb-ovr em { font-style: normal; display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border-radius: 6px; font-family: "Barlow Condensed", sans-serif; font-size: 13px; font-weight: 900; }
+  .hb-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 4px; }
+  .hb-stat { display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px; align-items: center; column-gap: 4px; min-width: 0; }
+  .hb-stat .sk { font-size: 9.5px; font-weight: 800; color: #cfe3f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-stat .sbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.10); overflow: hidden; }
+  .hb-stat .sbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #38bdf8, #ffd166); }
+  .hb-stat b { font-family: "Barlow Condensed", sans-serif; font-size: 14px; font-weight: 800; color: #fff; text-align: right; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hb-lines { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 9.5px; font-weight: 700; color: #9db3c8; line-height: 1.35; }
+  .hb-lines b { color: #ffe6a6; font-weight: 800; }
+  .hb-prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.10); overflow: hidden; margin-bottom: 5px; }
+  .hb-prog i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #22c55e, #a3e635); }
+  .hb-reqs .req-row { margin-top: 3px; }
+  .hb-reqs .cs-goal { margin-top: 4px; }
+  .hb-hist { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .hb-hist span { font-size: 9px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+  .hb-hist span em { font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 11px; margin-left: 2px; color: var(--gold); }
+  .hb-pending { border-color: rgba(255,209,102,0.5); background: linear-gradient(180deg, rgba(60,44,10,0.5), rgba(10,20,32,0.92)); }
+  .hb-pend-title { font-size: 11px; font-weight: 900; color: #ffe6a6; text-align: center; margin-bottom: 5px; line-height: 1.3; word-break: keep-all; }
+
+  /* ── 계약서 카드 (결과 카드 · 허브 공용) ── */
+  .club-opt.contract { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 9px 6px; }
+  .club-opt.contract .co-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .club-opt.contract .co-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .club-opt.contract .co-terms { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 9.5px; font-weight: 700; color: #9db3c8; white-space: nowrap; }
+  .club-opt.contract .co-terms b { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12px; font-weight: 900; color: #ffe6a6; margin-left: 2px; }
+  .club-opt.contract .co-eval { font-size: 9px; font-weight: 700; color: #8fb0cb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .club-opt.contract .co-sign { display: block; margin-top: 2px; padding: 3px 0 2px; border-radius: 7px; background: rgba(255,209,102,0.92); color: #1a1203; font-size: 11px; font-weight: 900; text-align: center; white-space: nowrap; }
+  .club-opt.contract[data-kind="promote"] .co-sign { background: rgba(244,114,182,0.94); color: #2a0620; }
+  .club-opt.contract[data-kind="stay"] .co-sign { background: rgba(125,211,252,0.92); color: #062033; }
+  .hb-pend-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .cr-club .club-list .club-opt.contract { min-height: 0; padding: 5px 8px 6px; }
+
+  /* ── 집중 훈련 탭 ── */
+  .hb-train-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .hb-train-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 42px; padding: 5px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.045); color: #e7f0f7; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; min-width: 0; }
+  .hb-train-opt b { font-size: 12px; font-weight: 900; color: #fff; white-space: nowrap; }
+  .hb-train-opt small { font-size: 9px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hb-train-opt.on { border-color: var(--gold); background: rgba(255,209,102,0.18); box-shadow: inset 0 0 0 1px rgba(255,209,102,0.5); }
+  .hb-train-opt.on b { color: var(--gold); }
+  .hb-train-opt.on small { color: #ffe6a6; }
+  .hb-train-cur { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255,209,102,0.4); background: rgba(255,209,102,0.10); }
+  .hb-train-cur b { font-size: 13px; font-weight: 900; color: #ffe6a6; }
+  .hb-train-cur span { font-size: 9.5px; font-weight: 700; color: #c9dcec; }
+  .hb-train-cur em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 900; color: #4ade80; white-space: nowrap; }
+  .hb-train-preview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; margin-top: 6px; }
+  .hb-train-preview span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 10px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,0.045); border-radius: 7px; padding: 3px 6px; white-space: nowrap; }
+  .hb-train-preview b { font-weight: 800; color: #9db3c8; }
+  .hb-train-preview em { font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 900; color: #4ade80; }
+  .hb-train-note { margin-top: 6px; font-size: 9.5px; font-weight: 700; color: #9db3c8; line-height: 1.4; word-break: keep-all; }
+  .hb-train-note b { color: #ffe6a6; }
+  .hb-grade-row { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .hb-grade-row span { font-size: 9px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.09); border-radius: 6px; padding: 1px 5px; white-space: nowrap; }
+  .hb-grade-row b { font-family: "Barlow Condensed", sans-serif; font-size: 11px; color: var(--gold); margin-left: 2px; }
+
+  /* ── 순위 / 일정 탭 ── */
+  .hb-table { display: flex; flex-direction: column; gap: 2px; }
+  .hb-tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px 20px 32px 28px; align-items: center; column-gap: 2px; padding: 2px 4px; border-radius: 6px; font-size: 10px; font-weight: 800; color: #cfe3f3; text-align: center; font-variant-numeric: tabular-nums; }
+  .hb-tr > span:nth-child(3), .hb-tr > span:nth-child(4), .hb-tr > span:nth-child(5), .hb-tr > span:nth-child(6) { font-family: "Barlow Condensed", sans-serif; font-size: 11.5px; }
+  .hb-tr.hd { padding: 0 4px 1px; font-size: 8px; font-weight: 700; color: #8ba0b4; }
+  .hb-tr.hd > span { font-family: "Pretendard", sans-serif !important; font-size: 8px !important; }
+  .hb-tr.me { background: rgba(255,209,102,0.16); border: 1px solid rgba(255,209,102,0.5); color: #fff3c9; }
+  .hb-tr .rk { font-family: "Barlow Condensed", sans-serif; font-size: 12px; font-weight: 900; color: var(--gold); }
+  .hb-tr .tm { display: flex; align-items: center; gap: 3px; min-width: 0; text-align: left; }
+  .hb-tr .tm i { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+  .hb-tr .tm b { font-weight: 800; color: #eef5fb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+  .hb-sched-list { display: flex; flex-direction: column; gap: 3px; }
+  .hb-sched-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; column-gap: 5px; padding: 3px 6px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); font-size: 10px; font-weight: 800; color: #cfe3f3; }
+  .hb-sched-row .no { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 10px; color: #8fb0cb; white-space: nowrap; }
+  .hb-sched-row .opp { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .hb-sched-row .opp i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+  .hb-sched-row .opp b { font-size: 11px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-sched-row .opp small { flex: none; font-size: 8.5px; font-weight: 800; color: var(--gold); }
+  .hb-sched-row .res { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 11px; font-weight: 900; color: #8fb0cb; white-space: nowrap; }
+  .hb-sched-row .res.win { color: #86efac; }
+  .hb-sched-row .res.lose { color: #fca5a5; }
+  .hb-sched-row .res.draw { color: #cbd5e1; }
+  .hb-sched-row.next { border-color: rgba(255,209,102,0.65); background: rgba(255,209,102,0.14); }
+
+  /* ── 병역 탭 ── */
+  .hb-mil-status { display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09); }
+  .hb-mil-status p { margin: 0; flex: 1; min-width: 0; font-size: 10px; font-weight: 700; color: #cfe3f3; line-height: 1.45; word-break: keep-all; }
+  .hb-mil-actions { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .hb-mil-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 1px; align-items: center; width: 100%; padding: 5px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(180deg, rgba(22,48,76,0.92), rgba(8,22,38,0.92)); color: #e7f0f7; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+  .hb-mil-btn b { font-size: 11.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-mil-btn small { grid-column: 1; font-size: 9px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-mil-btn em { grid-column: 2; grid-row: 1; font-style: normal; font-size: 9px; font-weight: 900; color: #1a1203; background: var(--gold); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+  .hb-mil-btn:disabled, .hb-mil-btn.off { opacity: 0.48; cursor: default; }
+  .hb-mil-btn.defer { border-color: rgba(96,165,250,0.5); }
+  .hb-mil-btn.defer em { background: #93c5fd; color: #062033; }
+  .hb-mil-btn.ag { border-color: rgba(255,209,102,0.65); background: linear-gradient(180deg, rgba(72,52,10,0.86), rgba(14,26,42,0.92)); }
+  .hb-mil-btn.ag em { background: #ffc233; }
+  .hb-mil-btn.serve { border-color: rgba(248,113,113,0.6); }
+  .hb-mil-btn.serve em { background: #fca5a5; }
+  .hb-mil-facts { display: flex; flex-direction: column; gap: 2px; font-size: 9.5px; font-weight: 700; color: #cfe3f3; line-height: 1.4; }
+  .hb-mil-facts b { color: #ffe6a6; }
+  .hb-mil-loglist { display: flex; flex-direction: column; gap: 2px; margin-top: 5px; }
+  .hb-mil-loglist span { font-size: 9.5px; font-weight: 700; color: #9db3c8; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-mil-loglist b { color: #ffe6a6; font-weight: 800; }
+
+  /* ── 커뮤니티 탭 ── */
+  .hb-feed-list { display: flex; flex-direction: column; gap: 4px; }
+  .hb-post { padding: 5px 7px 5px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.09); background: rgba(255,255,255,0.04); min-width: 0; }
+  .hb-post-top { display: flex; align-items: center; gap: 4px; margin-bottom: 1px; }
+  .hb-src { flex: none; font-size: 8px; font-weight: 900; border-radius: 4px; padding: 0 4px; line-height: 1.5; color: #062033; background: #93c5fd; }
+  .hb-src.s-news { background: #fca5a5; color: #3a0505; }
+  .hb-src.s-fm { background: #86efac; color: #052e16; }
+  .hb-src.s-yg { background: #c4b5fd; color: #21083a; }
+  .hb-tag { flex: none; font-size: 8px; font-weight: 800; color: #ffe6a6; background: rgba(255,209,102,0.13); border: 1px solid rgba(255,209,102,0.35); border-radius: 4px; padding: 0 4px; line-height: 1.5; }
+  .hb-time { margin-left: auto; font-size: 8px; font-weight: 700; color: #7f95aa; white-space: nowrap; }
+  .hb-post h4 { margin: 0; font-size: 11px; font-weight: 900; color: #fff; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-post p { margin: 1px 0 0; font-size: 9.5px; font-weight: 700; color: #b9cde0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hb-post-foot { display: flex; gap: 7px; margin-top: 2px; font-size: 8.5px; font-weight: 800; color: #8fb0cb; }
+  .hb-post-comment { margin-top: 2px; font-size: 9px; font-weight: 700; color: #cfe3f3; background: rgba(255,255,255,0.05); border-radius: 6px; padding: 1px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-feed .hb-post:nth-child(n+4) { display: none; }
+  .hb-hot-list { display: flex; flex-direction: column; gap: 4px; }
+  .hb-hot-item { display: flex; flex-direction: column; gap: 0; padding: 5px 7px; border-radius: 9px; background: rgba(255,209,102,0.07); border: 1px solid rgba(255,209,102,0.24); }
+  .hb-hot-item b { font-size: 10px; font-weight: 900; color: #ffe6a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-hot-item span { font-size: 9.5px; font-weight: 700; color: #cfe3f3; line-height: 1.35; }
+  .hb-comm-more { display: block; width: 100%; min-height: 30px; margin-top: 6px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07); color: #e7f0f7; font-family: inherit; font-size: 10.5px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+
+  /* ── 데스크톱 · 노트북 · 태블릿 넓은 화면 (960×600 · 1024×768 · 1280×720 · 1440×900) ── */
+  @media (min-width: 900px) {
+    .career-hub { padding: calc(env(safe-area-inset-top, 0px) + 16px) 22px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+    .hub-shell { gap: 10px; max-width: 1240px; }
+    .hub-top { padding: 10px 14px; gap: 8px 10px; border-radius: 18px; }
+    .hub-club-badge { padding: 3px 10px 3px 8px; gap: 6px; }
+    .hub-club-badge i { width: 12px; height: 12px; }
+    .hub-club-badge b { font-size: 19px; }
+    .hub-name { font-size: 22px; max-width: 160px; }
+    .hub-meta { font-size: 13px; }
+    .hub-league { font-size: 11px; padding: 2px 8px; }
+    .hub-chip { font-size: 12px; padding: 4px 11px; gap: 5px; }
+    .hub-chip.hub-ovr b { font-size: 23px; }
+    .hub-chip.hub-ovr em { font-size: 15px; padding: 1px 6px; }
+    .hub-chip.hub-sal b { font-size: 16px; }
+    .hub-play-btn { min-height: 46px; padding: 0 20px; font-size: 16px; border-radius: 13px; }
+    .hub-title-btn { min-height: 46px; padding: 0 16px; font-size: 14px; border-radius: 13px; }
+    .hub-tab { min-height: 42px; font-size: 14px; border-radius: 12px; }
+    .hub-pane.active { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: stretch; }
+    .hub-card { padding: 13px 15px 14px; border-radius: 18px; }
+    .hub-card-title { font-size: 16px; margin-bottom: 8px; }
+    .hub-card-title small { font-size: 12px; }
+    .hub-card-sub { font-size: 12.5px; margin-top: 8px; }
+    .hb-ovr { font-size: 13px; gap: 6px; }
+    .hb-ovr b { font-size: 32px; }
+    .hb-ovr em { width: 27px; height: 27px; font-size: 19px; border-radius: 8px; }
+    .hb-bars { column-gap: 16px; row-gap: 8px; }
+    .hb-stat { grid-template-columns: 46px minmax(0, 1fr) 28px; column-gap: 8px; }
+    .hb-stat .sk { font-size: 12.5px; }
+    .hb-stat .sbar { height: 9px; border-radius: 5px; }
+    .hb-stat b { font-size: 20px; }
+    .hb-lines { font-size: 12.5px; margin-top: 10px; gap: 4px; }
+    .hb-prog { height: 9px; border-radius: 5px; margin-bottom: 9px; }
+    .hb-reqs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 9px; }
+    .hb-reqs .req-row { margin-top: 0; padding: 6px 10px 5px; column-gap: 7px; }
+    .hb-reqs .req-row .rq-label { font-size: 12.5px; }
+    .hb-reqs .req-row .rq-val { font-size: 17px; }
+    .hb-reqs .req-row .rq-val small { font-size: 11px; }
+    .hb-reqs .cs-goal { margin-top: 0; }
+    .hb-hist span { font-size: 11.5px; padding: 2px 9px; }
+    .hb-hist span em { font-size: 14px; }
+    .hb-pend-title { font-size: 14px; margin-bottom: 8px; }
+    .hb-pend-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .club-opt.contract { padding: 8px 12px 9px; gap: 3px; }
+    .club-opt.contract .co-name { font-size: 16px; }
+    .club-opt.contract .co-terms { font-size: 11.5px; gap: 3px 12px; }
+    .club-opt.contract .co-terms b { font-size: 15px; }
+    .club-opt.contract .co-eval { font-size: 10.5px; }
+    .club-opt.contract .co-sign { font-size: 13px; padding: 5px 0 4px; border-radius: 9px; }
+    .cr-club .club-list .club-opt.contract { padding: 6px 10px 7px; }
+    .hb-train-grid { gap: 8px; }
+    .hb-train-opt { min-height: 64px; padding: 9px 12px; gap: 2px; border-radius: 13px; }
+    .hb-train-opt b { font-size: 16px; }
+    .hb-train-opt small { font-size: 12px; }
+    .hb-train-cur { padding: 10px 12px; gap: 4px 10px; border-radius: 13px; }
+    .hb-train-cur b { font-size: 18px; }
+    .hb-train-cur span { font-size: 12px; }
+    .hb-train-cur em { font-size: 15px; }
+    .hb-train-preview { gap: 6px 12px; margin-top: 10px; }
+    .hb-train-preview span { font-size: 13px; padding: 6px 10px; border-radius: 9px; }
+    .hb-train-preview em { font-size: 14px; }
+    .hb-train-note { font-size: 12.5px; margin-top: 10px; }
+    .hb-grade-row span { font-size: 11.5px; padding: 3px 8px; }
+    .hb-grade-row b { font-size: 14px; }
+    .hb-tr { grid-template-columns: 34px minmax(0, 1fr) 30px 30px 46px 40px; padding: 5px 7px; font-size: 13px; border-radius: 8px; column-gap: 4px; }
+    .hb-tr > span:nth-child(3), .hb-tr > span:nth-child(4), .hb-tr > span:nth-child(5), .hb-tr > span:nth-child(6) { font-size: 15px; }
+    .hb-tr.hd { font-size: 10px; }
+    .hb-tr.hd > span { font-size: 10px !important; }
+    .hb-tr .rk { font-size: 16px; }
+    .hb-tr .tm i { width: 10px; height: 10px; }
+    .hb-tr .tm b { font-size: 13px; gap: 5px; }
+    .hb-sched-list { gap: 5px; }
+    .hb-sched-row { padding: 6px 10px; border-radius: 11px; font-size: 13px; column-gap: 8px; grid-template-columns: 48px minmax(0, 1fr) auto; }
+    .hb-sched-row .no { font-size: 13px; }
+    .hb-sched-row .opp i { width: 11px; height: 11px; }
+    .hb-sched-row .opp b { font-size: 15px; }
+    .hb-sched-row .opp small { font-size: 11px; }
+    .hb-sched-row .res { font-size: 14px; }
+    .hb-mil-status { padding: 9px 11px; border-radius: 13px; gap: 10px; }
+    .hb-mil-status p { font-size: 13px; }
+    .hb-mil-actions { gap: 6px; margin-top: 9px; }
+    .hb-mil-btn { padding: 8px 12px; border-radius: 13px; column-gap: 10px; }
+    .hb-mil-btn b { font-size: 15px; }
+    .hb-mil-btn small { font-size: 11.5px; }
+    .hb-mil-btn em { font-size: 11px; padding: 2px 8px; border-radius: 6px; }
+    .hb-mil-facts { font-size: 12.5px; gap: 4px; }
+    .hb-mil-loglist span { font-size: 12px; }
+    .hb-feed-list { gap: 7px; }
+    .hb-post { padding: 9px 11px; border-radius: 12px; }
+    .hb-src { font-size: 10px; padding: 1px 6px; }
+    .hb-tag { font-size: 10px; padding: 1px 6px; }
+    .hb-time { font-size: 10px; }
+    .hb-post h4 { font-size: 14.5px; }
+    .hb-post p { font-size: 12px; margin-top: 2px; }
+    .hb-post-foot { font-size: 10.5px; margin-top: 3px; }
+    .hb-post-comment { font-size: 11.5px; padding: 2px 7px; border-radius: 7px; }
+    .hb-feed .hb-post:nth-child(n+4) { display: block; }
+    .hb-feed .hb-post:nth-child(n+5) { display: none; }
+    .hb-hot-list { gap: 6px; }
+    .hb-hot-item { padding: 8px 11px; border-radius: 11px; }
+    .hb-hot-item b { font-size: 13px; }
+    .hb-hot-item span { font-size: 12px; }
+    .hb-comm-more { min-height: 40px; font-size: 13px; margin-top: 9px; border-radius: 11px; }
+  }
+  /* 960×600 · 1024×768 같은 중간 높이: 넓은 2단은 유지하되 높이를 아껴서 */
+  @media (min-width: 900px) and (max-height: 700px) {
+    .hb-feed .hb-post:nth-child(n+4) { display: none; }   /* 낮은 데스크톱: 최신 3건 */
+    .career-hub { padding-top: calc(env(safe-area-inset-top, 0px) + 9px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 9px); }
+    .hub-shell { gap: 6px; }
+    .hub-top { padding: 6px 11px; border-radius: 14px; }
+    .hub-club-badge b { font-size: 16px; }
+    .hub-name { font-size: 18px; }
+    .hub-meta { font-size: 11.5px; }
+    .hub-chip { font-size: 10.5px; padding: 2px 8px; }
+    .hub-chip.hub-ovr b { font-size: 19px; }
+    .hub-chip.hub-sal b { font-size: 13px; }
+    .hub-play-btn { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
+    .hub-title-btn { min-height: 36px; padding: 0 11px; font-size: 12px; }
+    .hub-tab { min-height: 32px; font-size: 12px; }
+    .hub-card { padding: 8px 10px 9px; border-radius: 14px; }
+    .hub-card-title { font-size: 13px; margin-bottom: 5px; }
+    .hub-card-title small { font-size: 10px; }
+    .hub-card-sub { font-size: 10.5px; margin-top: 5px; }
+    .hb-ovr b { font-size: 24px; }
+    .hb-ovr em { width: 21px; height: 21px; font-size: 14px; }
+    .hb-stat { grid-template-columns: 38px minmax(0, 1fr) 24px; }
+    .hb-stat .sk { font-size: 11px; }
+    .hb-stat b { font-size: 16px; }
+    .hb-stat .sbar { height: 7px; }
+    .hb-lines { font-size: 10.5px; margin-top: 6px; }
+    .hb-prog { height: 7px; margin-bottom: 6px; }
+    .hb-reqs .req-row { padding: 4px 8px 3px; margin-top: 3px; }
+    .hb-reqs .req-row .rq-label { font-size: 11px; }
+    .hb-reqs .req-row .rq-val { font-size: 14px; }
+    .hb-reqs .req-row .rq-val small { font-size: 9.5px; }
+    .hb-hist span { font-size: 10px; padding: 1px 7px; }
+    .hb-train-opt { min-height: 46px; padding: 5px 9px; }
+    .hb-train-opt b { font-size: 13.5px; }
+    .hb-train-opt small { font-size: 10px; }
+    .hb-train-cur { padding: 6px 9px; }
+    .hb-train-cur b { font-size: 15px; }
+    .hb-train-preview span { font-size: 11px; padding: 3px 7px; }
+    .hb-train-note { font-size: 10.5px; margin-top: 6px; }
+    .hb-tr { padding: 3px 6px; font-size: 11.5px; }
+    .hb-tr > span:nth-child(3), .hb-tr > span:nth-child(4), .hb-tr > span:nth-child(5), .hb-tr > span:nth-child(6) { font-size: 13px; }
+    .hb-tr .tm b { font-size: 11.5px; }
+    .hb-sched-row { padding: 4px 8px; }
+    .hb-sched-row .opp b { font-size: 13px; }
+    .hb-mil-status p { font-size: 11.5px; }
+    .hb-mil-btn { padding: 5px 9px; }
+    .hb-mil-btn b { font-size: 13px; }
+    .hb-mil-btn small { font-size: 10px; }
+    .hb-mil-facts { font-size: 11px; }
+    .hb-mil-loglist span { font-size: 10.5px; }
+    .hb-post { padding: 6px 8px; }
+    .hb-post h4 { font-size: 12.5px; }
+    .hb-post p { font-size: 10.5px; }
+    .hb-hot-item b { font-size: 11.5px; }
+    .hb-hot-item span { font-size: 10.5px; }
+    .hb-comm-more { min-height: 32px; font-size: 11.5px; margin-top: 5px; }
+  }
+  /* ── 가로 폰 (844×390 · 800×360): 2단 컴팩트, 내부 스크롤 0 ── */
+  @media (max-height: 480px) {
+    .career-hub { padding: calc(env(safe-area-inset-top, 0px) + 4px) 7px calc(env(safe-area-inset-bottom, 0px) + 4px); }
+    .hub-shell { gap: 3px; max-width: 100%; }
+    .hub-top { padding: 3px 7px; gap: 3px 6px; border-radius: 11px; flex-wrap: nowrap; }
+    .hub-id { flex: 1 1 auto; gap: 4px; }
+    .hub-club-badge { padding: 1px 6px 1px 4px; }
+    .hub-club-badge i { width: 7px; height: 7px; }
+    .hub-club-badge b { font-size: 12px; }
+    .hub-name { font-size: 13px; max-width: 74px; }
+    .hub-meta { font-size: 9px; }
+    .hub-league { font-size: 8px; padding: 0 4px; }
+    .hub-chips { gap: 3px; }
+    .hub-chip { font-size: 8.5px; padding: 1px 5px; gap: 2px; }
+    .hub-chip.hub-ovr b { font-size: 13px; }
+    .hub-chip.hub-ovr em { font-size: 9px; padding: 0 3px; }
+    .hub-chip.hub-sal b { font-size: 10.5px; }
+    .hub-actions { gap: 3px; }
+    .hub-play-btn { min-height: 26px; padding: 0 8px; font-size: 10.5px; border-radius: 8px; }
+    .hub-title-btn { min-height: 26px; padding: 0 7px; font-size: 9.5px; border-radius: 8px; }
+    .hub-tabs { gap: 2px; }
+    .hub-tab { min-height: 22px; font-size: 9px; border-radius: 7px; }
+    .hub-tab .hi { display: none; }
+    .hub-pane.active { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; align-content: start; }
+    .hub-card { padding: 4px 6px 5px; border-radius: 9px; }
+    .hub-card-title { font-size: 9.5px; margin-bottom: 3px; }
+    .hub-card-title small { font-size: 7.5px; }
+    .hub-card-sub { font-size: 8px; margin-top: 3px; }
+    .hb-ovr { font-size: 8px; gap: 3px; }
+    .hb-ovr b { font-size: 16px; }
+    .hb-ovr em { width: 15px; height: 15px; font-size: 10px; border-radius: 4px; }
+    .hb-bars { column-gap: 7px; row-gap: 2px; }
+    .hb-stat { grid-template-columns: 27px minmax(0, 1fr) 17px; column-gap: 3px; }
+    .hb-stat .sk { font-size: 8px; }
+    .hb-stat .sbar { height: 4px; }
+    .hb-stat b { font-size: 11px; }
+    .hb-lines { font-size: 8px; margin-top: 3px; gap: 1px; }
+    .hb-prog { height: 4px; margin-bottom: 3px; }
+    .hb-reqs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 5px; }
+    .hb-reqs .req-row { margin-top: 0; padding: 2px 5px 2px; column-gap: 4px; border-radius: 6px; grid-template-columns: minmax(0, 1fr) auto 12px; }
+    .hb-reqs .req-row .rq-label { font-size: 8px; }
+    .hb-reqs .req-row .rq-val { font-size: 10px; }
+    .hb-reqs .req-row .rq-val small { font-size: 7px; margin-left: 2px; }
+    .hb-reqs .req-row .rq-ok { font-size: 9px; }
+    .hb-reqs .req-row .rq-bar { height: 2px; margin-top: 1px; }
+    .hb-reqs .cs-goal { margin-top: 0; padding: 2px 4px 3px; border-radius: 7px; }
+    .hb-reqs .cs-goal-head { font-size: 8px; margin-bottom: 0; }
+    .hb-hist span { font-size: 7.5px; padding: 0 4px; }
+    .hb-hist span em { font-size: 9px; }
+    .hb-pend-title { font-size: 9px; margin-bottom: 3px; }
+    .hb-pend-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+    .club-opt.contract { padding: 3px 5px 4px; border-radius: 8px; gap: 1px; min-height: 0; }
+    .club-opt.contract .co-top { gap: 3px; }
+    .club-opt.contract .co-dot { width: 7px; height: 7px; }
+    .club-opt.contract .co-name { font-size: 9.5px; }
+    .club-opt.contract .co-terms { font-size: 7.5px; gap: 1px 5px; }
+    .club-opt.contract .co-terms b { font-size: 9px; }
+    .club-opt.contract .co-eval { display: none; }
+    .club-opt.contract .co-sign { font-size: 8.5px; padding: 1px 0; border-radius: 5px; margin-top: 1px; }
+    .club-opt.contract .co-tag { font-size: 7.5px; padding: 0 3px; }
+    .cr-club .club-list .club-opt.contract .co-eval { display: none; }
+    .hb-train-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    .hb-train-opt { min-height: 32px; padding: 3px 5px; border-radius: 7px; }
+    .hb-train-opt b { font-size: 9.5px; }
+    .hb-train-opt small { font-size: 7.5px; }
+    .hb-train-cur { padding: 3px 6px; border-radius: 7px; gap: 2px 5px; }
+    .hb-train-cur b { font-size: 10px; }
+    .hb-train-cur span { font-size: 8px; }
+    .hb-train-cur em { font-size: 8.5px; }
+    .hb-train-preview { gap: 2px 6px; margin-top: 4px; }
+    .hb-train-preview span { font-size: 8px; padding: 2px 4px; border-radius: 5px; }
+    .hb-train-preview em { font-size: 8.5px; }
+    .hb-train-note { font-size: 8px; margin-top: 4px; line-height: 1.3; }
+    .hb-grade-row { gap: 2px; margin-top: 2px; }
+    .hb-grade-row span { font-size: 7.5px; padding: 0 3px; }
+    .hb-grade-row b { font-size: 9px; }
+    .hb-table { gap: 1px; }
+    .hb-tr { grid-template-columns: 16px minmax(0, 1fr) 16px 16px 25px 21px; padding: 1px 3px; font-size: 8px; border-radius: 5px; column-gap: 1px; }
+    .hb-tr > span:nth-child(3), .hb-tr > span:nth-child(4), .hb-tr > span:nth-child(5), .hb-tr > span:nth-child(6) { font-size: 9px; }
+    .hb-tr.hd { font-size: 6.5px; padding: 0 3px; }
+    .hb-tr.hd > span { font-size: 6.5px !important; }
+    .hb-tr .rk { font-size: 9.5px; }
+    .hb-tr .tm { gap: 2px; }
+    .hb-tr .tm i { width: 6px; height: 6px; }
+    .hb-tr .tm b { font-size: 8px; }
+    .hb-sched-list { gap: 2px; }
+    .hb-sched-row { padding: 2px 5px; border-radius: 6px; font-size: 8px; column-gap: 4px; grid-template-columns: 26px minmax(0, 1fr) auto; }
+    .hb-sched-row .no { font-size: 7.5px; }
+    .hb-sched-row .opp i { width: 6px; height: 6px; }
+    .hb-sched-row .opp b { font-size: 9px; }
+    .hb-sched-row .opp small { font-size: 7px; }
+    .hb-sched-row .res { font-size: 9px; }
+    .hb-mil-status { padding: 3px 5px; border-radius: 7px; gap: 4px; }
+    .hb-mil-status p { font-size: 8px; line-height: 1.3; }
+    .hb-mil-actions { gap: 2px; margin-top: 3px; }
+    .hb-mil-btn { padding: 3px 5px; border-radius: 7px; column-gap: 4px; }
+    .hb-mil-btn b { font-size: 9px; }
+    .hb-mil-btn small { font-size: 7.5px; }
+    .hb-mil-btn em { font-size: 7px; padding: 0 4px; border-radius: 4px; }
+    .hb-mil-facts { font-size: 7.5px; gap: 1px; line-height: 1.3; }
+    .hb-mil-loglist { margin-top: 2px; gap: 1px; }
+    .hb-mil-loglist span { font-size: 7.5px; }
+    .hb-feed-list { gap: 3px; }
+    .hb-post { padding: 3px 5px; border-radius: 7px; }
+    .hb-src, .hb-tag { font-size: 6.5px; padding: 0 3px; }
+    .hb-time { font-size: 6.5px; }
+    .hb-post h4 { font-size: 8.5px; }
+    .hb-post p { font-size: 7.5px; -webkit-line-clamp: 1; }
+    .hb-post-foot { font-size: 7px; margin-top: 1px; }
+    .hb-post-comment { font-size: 7.5px; padding: 0 4px; }
+    .hb-feed .hb-post:nth-child(n+3) { display: none; }
+    .hb-hot-list { gap: 2px; }
+    .hb-hot-item { padding: 3px 5px; border-radius: 6px; }
+    .hb-hot-item b { font-size: 8px; }
+    .hb-hot-item span { font-size: 7.5px; line-height: 1.3; }
+    .hb-comm-more { min-height: 22px; font-size: 8px; margin-top: 3px; border-radius: 6px; }
+    .cs-note { font-size: 7.5px !important; margin-top: 3px !important; line-height: 1.3 !important; }
+  }
+  /* 아주 좁은 폰(360×800)에서 허브 상단을 살짝 더 조밀하게 */
+  @media (max-width: 380px) and (min-height: 481px) {
+    .hub-name { font-size: 14px; max-width: 76px; }
+    .hub-chip { font-size: 9px; padding: 2px 6px; }
+    .hub-play-btn { font-size: 11.5px; padding: 0 9px; }
+    .hb-stat { grid-template-columns: 32px minmax(0, 1fr) 19px; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -1456,6 +1927,43 @@
           </div>
           <div class="modal-switch"><button class="ghost-btn" data-close-panel>닫기</button></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6차: 커리어 전용 메인 화면(허브) — 홈 / 집중 훈련 / 순위·일정 / 병역 / 커뮤니티 -->
+  <div class="career-hub" id="career-hub" aria-label="커리어 허브">
+    <div class="hub-shell">
+      <header class="hub-top" id="hub-top">
+        <div class="hub-id">
+          <span class="hub-club-badge" id="hub-club-badge"><i></i><b id="hub-club-short">KIA</b></span>
+          <span class="hub-name" id="hub-name">박선우</span>
+          <span class="hub-meta" id="hub-meta">SS · 19세 · 1년차</span>
+          <span class="hub-league" id="hub-league">고교</span>
+        </div>
+        <div class="hub-chips">
+          <span class="hub-chip hub-ovr">OVR <b id="hub-ovr">57</b><em id="hub-ovr-grade" class="g-d">D</em></span>
+          <span class="hub-chip hub-mil-chip mil-none" id="hub-mil-chip">미필</span>
+          <span class="hub-chip hub-sal">연봉 <b id="hub-salary">—</b></span>
+        </div>
+        <div class="hub-actions">
+          <button class="hub-play-btn" id="hub-play-btn" type="button">다음 경기 시작 ▶</button>
+          <button class="hub-title-btn" id="hub-title-btn" type="button">타이틀</button>
+        </div>
+      </header>
+      <nav class="hub-tabs" id="hub-tabs" role="tablist" aria-label="커리어 허브 탭">
+        <button class="hub-tab active" id="hub-tab-home" data-tab="home" role="tab" type="button"><i class="hi">📊</i>홈 / 요약</button>
+        <button class="hub-tab" id="hub-tab-train" data-tab="train" role="tab" type="button"><i class="hi">🎯</i>집중 훈련</button>
+        <button class="hub-tab" id="hub-tab-stand" data-tab="stand" role="tab" type="button"><i class="hi">🏆</i>순위/일정</button>
+        <button class="hub-tab" id="hub-tab-mil" data-tab="mil" role="tab" type="button"><i class="hi">🎖️</i>병역</button>
+        <button class="hub-tab" id="hub-tab-comm" data-tab="comm" role="tab" type="button"><i class="hi">💬</i>커뮤니티</button>
+      </nav>
+      <div class="hub-body" id="hub-body">
+        <section class="hub-pane active" id="hub-pane-home" data-tab="home" role="tabpanel"></section>
+        <section class="hub-pane" id="hub-pane-train" data-tab="train" role="tabpanel"></section>
+        <section class="hub-pane" id="hub-pane-stand" data-tab="stand" role="tabpanel"></section>
+        <section class="hub-pane" id="hub-pane-mil" data-tab="mil" role="tabpanel"></section>
+        <section class="hub-pane" id="hub-pane-comm" data-tab="comm" role="tabpanel"></section>
       </div>
     </div>
   </div>
@@ -1808,6 +2316,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       ]
     }
   };
+  const TEAMS_BASE = { home: TEAMS.home, away: TEAMS.away };   // 6차: 커리어 경기 팀 테마 복원용 원본 (바로 한 판은 항상 이 값 ×1.000)
 
   // Pitch arsenal: speed (km/h), acceleration (m/s²) applied along the flight
   const PITCH_BOOK = {
@@ -2575,7 +3084,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     updateHUD();
     beginAtBat();
     if (firstHalf) {
-      showCallout(S.mode === "bat" ? `${S.inning}회말 공격` : `${S.inning}회초 수비`, S.mode === "bat" ? "LIONS 타격" : "EAGLES 타격", "#ffd166", 850);
+      showCallout(S.mode === "bat" ? `${S.inning}회말 공격` : `${S.inning}회초 수비`, TEAMS[battingTeam()].name + " 타격", "#ffd166", 850);   // 6차: 커리어 팀 이름 반영 (기본 LIONS/EAGLES 동일)
     }
     const _cb0 = currentBatter();
     commSay(`${S.inning}회${S.half === "bottom" ? "말" : "초"} ${TEAMS[battingTeam()].kor} 공격 시작! 선두 타자 #${_cb0.num} ${_cb0.name}`, "info");
@@ -2664,7 +3173,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.away / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + (Math.random() * 4 - 2));
+    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + careerStarPitchKmh(p) + (Math.random() * 4 - 2));   // 6차: KBO 스타 투수 구속 소폭
     const mps = kmh / 3.6;
     let inZoneProb = 0.58;
     if (S.balls === 3) inZoneProb = 0.86;
@@ -2857,6 +3366,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     else contactProb *= borderDist < 0.08 ? 0.70 : 0.50;
     if (S.strikes === 2) contactProb *= 0.95;
     if (info.kmh >= 148) contactProb *= 0.96;
+    // 6차: 커리어 KBO — 상대 스타 타자 스텟을 소폭 반영 (바로 한 판은 _sb=null → 0)
+    const _sb = (S.careerOn && S.career && S.career.league === "kbo" && typeof careerStarBatScalars === "function") ? careerStarBatScalars(currentBatter()) : null;
+    if (_sb) contactProb *= _sb.contact;
     contactProb = clamp(contactProb, 0.12, 0.93);
     if (Math.random() > contactProb) return { swing: true, contact: false, inZ: inZ, foul: false };
 
@@ -2871,6 +3383,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       q += 0.14 * (1 - Math.min(1, cd));
       if (fast) q += 0.04;
       if (app.key === "power") q += 0.05;
+      if (_sb) q += _sb.pow;
     }
     q = clamp(q, 0, 1);
     if (!inZ) return { swing: true, contact: true, foul: true, q: q, inZ: false };
@@ -5549,8 +6062,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (ui.modalDesc) ui.modalDesc.textContent = desc;
     if (ui.boxBody) {
       ui.boxBody.innerHTML =
-        `<tr><td class="bs-team home">LIONS</td><td class="bs-num">${S.runs.home}</td><td class="bs-num">${S.hits.home}</td><td class="bs-num">0</td></tr>` +
-        `<tr><td class="bs-team away">EAGLES</td><td class="bs-num">${S.runs.away}</td><td class="bs-num">${S.hits.away}</td><td class="bs-num">0</td></tr>`;
+        `<tr><td class="bs-team home">${commEsc(TEAMS.home.name)}</td><td class="bs-num">${S.runs.home}</td><td class="bs-num">${S.hits.home}</td><td class="bs-num">0</td></tr>` +
+        `<tr><td class="bs-team away">${commEsc(TEAMS.away.name)}</td><td class="bs-num">${S.runs.away}</td><td class="bs-num">${S.hits.away}</td><td class="bs-num">0</td></tr>`;
     }
     if (ui.modalPoints) ui.modalPoints.textContent = String(S.points);
     if (ui.modalBest) ui.modalBest.textContent = String(best);
@@ -5559,7 +6072,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       careerApplyGame(result); showCareerResult(); updateCareerHUD();
     } else if (ui.modal) ui.modal.classList.add("show");
     if (result === "win" || result === "walkoff") { playSound("cheer"); playSound("nice"); }
-    commSay(`경기 종료! ${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name} · ${result === "walkoff" ? "극적인 끝내기 승리!" : result === "win" ? "라이온즈 승리!" : result === "loss" ? "아쉬운 패배" : "무승부"}`, "score");
+    commSay(`경기 종료! ${TEAMS.home.name} ${S.runs.home} : ${S.runs.away} ${TEAMS.away.name} · ${result === "walkoff" ? "극적인 끝내기 승리!" : result === "win" ? (TEAMS.home.kor + " 승리!") : result === "loss" ? "아쉬운 패배" : "무승부"}`, "score");
     setCameraView(false);
     updateHUD();
   }
@@ -6446,8 +6959,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       g.strokeStyle = "rgba(140,180,220,0.42)"; g.lineWidth = 3; g.strokeRect(bx, by, bwid, bh);
       drawFit(g, String(score), x0 + bw / 2, by + bh / 2 + 6, bwid - 40, 158, { weight: 800, fill: "#ffffff" });
     }
-    teamBlock(38, "LIONS", "#ff6b6b", S.runs.home, "left");
-    teamBlock(Wd - 338, "EAGLES", "#6fb1ff", S.runs.away, "right");
+    teamBlock(38, TEAMS.home.name || "LIONS", TEAMS.home.sb || "#ff6b6b", S.runs.home, "left");    // 6차: 팀 테마 반영 (기본 LIONS/EAGLES 동일)
+    teamBlock(Wd - 338, TEAMS.away.name || "EAGLES", TEAMS.away.sb || "#6fb1ff", S.runs.away, "right");
     drawFit(g, ":", Wd / 2, 230, 56, 132, { weight: 800, fill: "#ffd166" });
     drawFit(g, "vs", Wd / 2, 158, 56, 24, { weight: 700, fill: "#6f8fae" });
 
@@ -11690,7 +12203,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + (Math.random() * 4 - 2));
+    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + careerStarPitchKmh(p) + (Math.random() * 4 - 2));   // 6차: KBO 스타 투수 구속 소폭
     const mps = kmh / 3.6;
     let inZoneProb = 0.58;
     if (S.balls === 3) inZoneProb = 0.86; else if (S.strikes === 2) inZoneProb = 0.50;
@@ -12619,6 +13132,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     let r = Math.random();
     // 5차: 커리어에서는 내 타석(시뮬레이션)에 컨택·파워·선구안 스텟을 반영
     if (S.careerOn && S.career && S.mode === "rtts" && careerIsUserBatter(bat)) r = careerBatSimRoll(r);
+    if (S.careerOn && S.career && S.career.league === "kbo" && typeof careerStarBatRoll === "function") r = careerStarBatRoll(bat, r);   // 6차: KBO 스타 타자 소폭 보정
     // 포수 모드: 주자가 없으면 출루 확률을 살짝 올려 도루·번트 찬스가 빨리 찾아오게 한다(내러티브 보정)
     if (S.rttsPos === "C" && !on[0] && !on[1] && !on[2] && S.outs < 2) r *= 0.72;
     const nb = [on[0], on[1], on[2]];
@@ -13393,7 +13907,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     const cid = (cb && cb.league === "hs") ? club : careerDefaultClub("hs");
     return { v: 2, active: true, name: name || "박선우", pos: p, league: "hs", club: cid, year: 1,
       stats: defaultCareerStats(p), history: [], lastGrade: null, lastScore: null, lastYear: null, pending: null,
-      games: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0 };
+      games: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0,
+      salary: 0, training: null, contract: null, military: { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, log: [] },
+      community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null };
   }
   function careerSanitize(c) {
     if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
@@ -13426,6 +13942,23 @@ window.addEventListener("unhandledrejection", function(ev) {
     c.lastYear = c.lastYear == null ? (last ? last.year : null) : Math.max(1, Math.floor(Number(c.lastYear) || 1));
     if (!c.pending || typeof c.pending !== "object" || !c.pending.seasonEnd || !Array.isArray(c.pending.offers)) c.pending = null;
     else if (c.pending.chosen === undefined) c.pending.chosen = null;
+    // ── 6차 마이그레이션: 연봉·집중 훈련·병역·커뮤니티·순위표·계약·최근 경기 ──
+    c.salary = Math.max(0, Math.round(Number(c.salary) || 0));
+    c.training = (c.training && careerTrainingOption(c.pos, c.training).key !== "none") ? careerTrainingOption(c.pos, c.training).key : null;
+    if (!c.military || typeof c.military !== "object") c.military = { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, log: [] };
+    careerMil(c);
+    if (!Array.isArray(c.community)) c.community = [];
+    c.community = c.community.filter(function (x) { return x && typeof x === "object" && x.title; }).slice(0, 24).map(function (p) {
+      return { id: String(p.id || ("c" + Math.floor(Math.random() * 1e9))), src: String(p.src || "엠팍"), srcCls: p.srcCls || careerCommSrcCls(p.src || "엠팍"), tag: String(p.tag || "잡담"),
+        title: String(p.title).slice(0, 120), body: String(p.body || "").slice(0, 300), time: String(p.time || "방금 전"), likes: Math.max(0, Math.floor(Number(p.likes) || 0)),
+        comments: Array.isArray(p.comments) ? p.comments.map(function (s) { return String(s).slice(0, 120); }).slice(0, 5) : [] };
+    });
+    if (!Array.isArray(c.commFlags)) c.commFlags = [];
+    c.commFlags = c.commFlags.map(String).slice(-80);
+    if (!c.standings || typeof c.standings !== "object" || !Array.isArray(c.standings.teams) || !Array.isArray(c.standings.schedule)) c.standings = null;
+    if (!c.streak || typeof c.streak !== "object") c.streak = { type: null, n: 0 };
+    c.contract = (c.contract && typeof c.contract === "object") ? { years: Math.max(1, Math.floor(Number(c.contract.years) || 1)), startYear: Math.max(1, Math.floor(Number(c.contract.startYear) || 1)), salary: Math.max(0, Math.round(Number(c.contract.salary) || 0)) } : null;
+    c.lastGame = (c.lastGame && typeof c.lastGame === "object") ? c.lastGame : null;
     c.v = 2;
     return c;
   }
@@ -13538,18 +14071,22 @@ window.addEventListener("unhandledrejection", function(ev) {
     return { score: score, grade: careerGradeOfScore(score), detail: detail.join(" · ") };
   }
   // S: 전체 +5 (핵심 2스텟 +6) · A +4 · B +3 · C +2 · D +1 · E ±0 · F: 핵심 2스텟 -1 (최하 30)
-  function careerApplySeasonGrowth(c, grade) {
+  function careerApplySeasonGrowth(c, grade, trainingKey) {
     const keys = careerStatKeys(c.pos), core = CAREER_CORE_STATS[c.pos] || [];
     const base = CAREER_GRADE_GROWTH[grade] || 0;
+    const tKey = trainingKey || c.training || "none";
+    const tBonus = (typeof careerTrainingBonus === "function") ? careerTrainingBonus(c.pos, tKey) : {};   // 6차: 집중 훈련 보너스 (+1~+2), 미선택이면 0
     const growth = {};
     keys.forEach((k) => {
       const before = c.stats[k];
       let delta = base;
       if (grade === "S" && core.indexOf(k) >= 0) delta += 1;
       if (grade === "F") delta = core.indexOf(k) >= 0 ? -1 : 0;
-      const after = clamp(before + delta, CAREER_STAT_MIN, CAREER_STAT_MAX);
+      const gradeAfter = clamp(before + delta, CAREER_STAT_MIN, CAREER_STAT_MAX);
+      const bonus = Math.max(0, tBonus[k] || 0);
+      const after = clamp(gradeAfter + bonus, CAREER_STAT_MIN, CAREER_STAT_MAX);
       c.stats[k] = after;
-      growth[k] = { before: before, after: after, delta: after - before };
+      growth[k] = { before: before, after: after, delta: after - before, bonus: after - gradeAfter };
     });
     return growth;
   }
@@ -13578,13 +14115,21 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!o || !Array.isArray(o.offers)) return "";
     const opts = [];
     const isBig = o.verdict === "promoted";
-    o.offers.forEach((x) => {
-      opts.push(`<button class="club-opt" data-club="${commEsc(x.id)}"><i class="co-dot" style="background:${x.color || careerClubColor(x.id)}"></i><span class="co-txt"><b>${commEsc(x.name)}</b><small>${commEsc((x.region ? x.region + " · " : "") + (x.tag || ""))}</small></span><span class="co-tag${isBig ? " big" : ""}">${isBig ? "영입" : "이적"}</span></button>`);
-    });
-    if (o.stayOption) {
-      const st = o.stayOption;
-      opts.push(`<button class="club-opt" data-club="${commEsc(st.id)}"><i class="co-dot" style="background:${st.color || careerClubColor(st.id)}"></i><span class="co-txt"><b>${commEsc(st.name)}</b><small>${commEsc(st.tag || "현 소속 잔류")}</small></span><span class="co-tag stay">잔류</span></button>`);
-    }
+    const card = (x, kind) => {
+      if (typeof careerDecorateOffer === "function") careerDecorateOffer(o, x, kind);   // 6차: 계약 기간 · 연봉 · 팀 순위 · 구단 평가
+      const label = kind === "stay" ? "재계약 서명" : (kind === "promote" ? "영입 계약서 서명" : "계약서 서명 (이적)");
+      const tagTxt = kind === "stay" ? "재계약" : (kind === "promote" ? "영입" : "이적");
+      const tagCls = kind === "stay" ? " stay" : (kind === "promote" ? " big" : "");
+      const sal = (x.salary > 0) ? (careerSalaryText(x.salary) + "원") : "—";
+      const rank = x.rank ? (x.rank + "위") : "—";
+      return `<button class="club-opt contract" data-club="${commEsc(x.id)}" data-kind="${kind}" type="button">` +
+        `<span class="co-top"><i class="co-dot" style="background:${x.color || careerClubColor(x.id)}"></i><b class="co-name">${commEsc(x.name)}</b><span class="co-tag${tagCls}">${tagTxt}</span></span>` +
+        `<span class="co-terms"><span>기간 <b>${Math.max(1, Math.floor(Number(x.years) || 1))}년</b></span><span>연봉 <b>${sal}</b></span><span>팀 순위 <b>${rank}</b></span></span>` +
+        `<span class="co-eval">“${commEsc(x.evalLine || x.tag || "전통의 명문 구단")}”</span>` +
+        `<span class="co-sign">✍️ ${label}</span></button>`;
+    };
+    o.offers.forEach((x) => opts.push(card(x, isBig ? "promote" : "transfer")));
+    if (o.stayOption) opts.push(card(o.stayOption, "stay"));
     return opts.join("");
   }
   function careerChooseClub(clubId) {
@@ -13603,14 +14148,29 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (c.badges.indexOf(badge) < 0) c.badges.push(badge);
     } else if (opt.league && opt.league !== c.league) c.league = opt.league;
     c.club = opt.id;
+    // 6차: 계약서 — 연봉 · 계약 기간 · 순위표 새 시즌 준비
+    if (typeof careerDecorateOffer === "function") careerDecorateOffer(out, opt, promoted ? "promote" : (opt.id !== fromId ? "transfer" : "stay"));
+    const optSalary = Math.max(0, Math.round(Number(opt.salary) || 0));
+    const optYears = Math.max(1, Math.min(6, Math.floor(Number(opt.years) || 1)));
+    const kind = promoted ? "promote" : (opt.id !== fromId ? "transfer" : "stay");
+    c.salary = optSalary;
+    c.contract = { years: optYears, startYear: c.year || 1, salary: optSalary, club: opt.id };
+    c.standings = null;   // 새 소속·새 시즌 순위표/일정 재생성
     const chosen = { id: opt.id, league: opt.league, name: opt.name, color: opt.color || careerClubColor(opt.id), fromId: fromId, fromName: fromName, fromLeague: fromLeague,
-      moved: opt.id !== fromId, promoted: promoted,
+      moved: opt.id !== fromId, promoted: promoted, kind: kind, years: optYears, salary: optSalary,
       text: promoted ? ("입단 완료: " + fromName + " → " + opt.name + " (" + CAREER_LEAGUES[opt.league].name + ")")
         : (opt.id !== fromId ? ("이적 완료: " + fromName + " → " + opt.name) : ("잔류: " + opt.name)) };
     out.chosen = chosen;
     if (Array.isArray(c.history) && c.history.length) { const h = c.history[c.history.length - 1]; h.next = opt.id; h.nextName = opt.name; }
     c.pending = null;
     if (S.career) S.career = c;
+    // 6차: 계약서 서명 속보를 커뮤니티에 추가
+    if (typeof careerCommAdd === "function") {
+      careerCommAdd(c, { src: "뉴스", tag: "속보", title: "속보: " + c.name + " " + opt.name + " 계약서 서명!",
+        body: (promoted ? (fromName + " → " + opt.name + " " + (opt.league === "kbo" ? "KBO" : "MLB") + " 입단. ") : (opt.id !== fromId ? (fromName + "에서 " + opt.name + "으로 이적. ") : (opt.name + " 잔류. "))) +
+          "계약 기간 " + optYears + "년 · 연봉 " + (optSalary > 0 ? careerSalaryText(optSalary) + "원" : "—") + ". " + (opt.evalLine || opt.tag || ""),
+        comments: ["계약서 사인 떴다!!", kind === "stay" ? "잔류가 답이었지" : "새 팀에서 잘하자"] });
+    }
     saveCareer();
     return chosen;
   }
@@ -13700,6 +14260,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function careerApplyGame(result) {
     const c = S.career; if (!c) return null;
     const L = CAREER_LEAGUES[c.league]; const isP = c.pos === "P";
+    const gameNo = c.games || 0;   // 6차: 이번 시즌 몇 번째 경기인지(0-기반) — 순위표/일정 기록용
     const gs = zeroCareerStats(); gs.games = 1;
     if (isP) {
       const topInn = (S.lineScore && S.lineScore.away && S.lineScore.away.length) || 0;
@@ -13713,6 +14274,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     c.games = (c.games || 0) + 1;
     careerAddStats(c.season, gs); careerAddStats(c.total, gs);
+    if (typeof careerRecordSeasonResult === "function") careerRecordSeasonResult(c, result, gameNo);   // 6차: 순위표·일정·연승연패 갱신
     const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
     if (c.league === "mlb") {
       out.games = c.games; out.goals = careerMlbGoals(c);
@@ -13733,7 +14295,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       const ev = careerScoreSeason(c.league, c.pos, out.snapshot);
       out.score = ev.score; out.grade = ev.grade; out.detail = ev.detail;
       out.ovrBefore = careerOvr(c);
-      out.growth = careerApplySeasonGrowth(c, ev.grade);
+      out.training = (typeof careerTrainingKey === "function") ? careerTrainingKey(c) : "none";
+      out.trainingName = careerTrainingOption(c.pos, out.training).name;
+      out.growth = careerApplySeasonGrowth(c, ev.grade, out.training);   // 6차: 등급 성장 + 집중 훈련 보너스
       out.ovrAfter = careerOvr(c);
       out.ovrReq = CAREER_OVR_REQ[c.league] != null ? CAREER_OVR_REQ[c.league] : null;
       out.ovrGrade = careerOvrGrade(out.ovrAfter);
@@ -13758,6 +14322,12 @@ window.addEventListener("unhandledrejection", function(ev) {
         out.offers = careerMakeOffers("mlb", c.club, 3);
         out.stayOption = careerStayOption(c);
       }
+      // 6차: 계약서 조건(기간·연봉·팀 순위·구단 평가)을 오퍼마다 확정
+      if (typeof careerDecorateOffer === "function") {
+        const _okind = out.verdict === "promoted" ? "promote" : "transfer";
+        out.offers.forEach((x) => careerDecorateOffer(out, x, _okind));
+        if (out.stayOption) careerDecorateOffer(out, out.stayOption, "stay");
+      }
       const h = { year: out.year, league: out.from, club: c.club, grade: out.grade, score: out.score, ovr: out.ovrAfter, delta: out.ovrAfter - out.ovrBefore, verdict: out.verdict, ok: !!out.okStat, next: null, nextName: null, era: null, k: null, fpct: null };
       if (isP) { h.era = (out.snapshot.outs || 0) > 0 ? Number(careerEra(out.snapshot).toFixed(2)) : null; h.k = out.snapshot.k || 0; }
       else { h.fpct = (careerPoA(out.snapshot) + (out.snapshot.errors || 0)) > 0 ? Number(careerFpct(out.snapshot).toFixed(3)) : null; }
@@ -13767,11 +14337,14 @@ window.addEventListener("unhandledrejection", function(ev) {
       c.year = Math.min(99, (c.year || 1) + 1);
       c.games = 0; c.season = zeroCareerStats();
       c.pending = out;   // 클럽(잔류/이적/입단) 선택 전까지 대기
+      out.age = (typeof careerAge === "function") ? careerAge(c) : (18 + c.year);
+      out.militaryEvent = (typeof careerMilSeasonCheck === "function") ? careerMilSeasonCheck(c) : null;   // 6차: 만 27세 경고 · 초과 시 강제 입대
     } else {
       out.snapshot = JSON.parse(JSON.stringify(c.season));
       if (c.league !== "mlb") { out.reqs = careerReqs(c.league, c.pos, out.snapshot, careerOvr(c)); out.left = need - c.games; }
     }
     S.career = c;
+    if (typeof careerCommAddState === "function") careerCommAddState(c);   // 6차: 평가·연승·실책·이적 루머 커뮤니티 글
     saveCareer();
     careerResult = out;
     return out;
@@ -13826,11 +14399,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       tip = (o.chosen.promoted ? "🎉 " : (o.chosen.moved ? "🔁 " : "🏠 ")) + o.chosen.text + (o.chosen.promoted ? " — 새 리그에서 다음 시즌을 시작하세요!" : " — 다음 시즌을 시작하세요.");
     }
     $cr("cr-title").textContent = title;
-    $cr("cr-score").textContent = `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`;
+    $cr("cr-score").textContent = (typeof TEAMS !== "undefined" ? (TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name) : `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`);
     if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : "이번 경기 수비";
+    const gsR = o.gs || zeroCareerStats();   // 6차: 저장된 대기 결과에 경기 기록이 없어도 안전하게
     const items = o.isP
-      ? [["이닝", careerIp(o.gs)], ["실점", o.gs.runs], ["피안타", o.gs.hits], ["탈삼진", o.gs.k], ["승리", o.gs.wins ? "승" : "—"]]
-      : [["처리", o.gs.po + "/" + o.gs.a], ["실책", o.gs.errors], ["병살", o.gs.dp], ["호수비", o.gs.great], ["도루저지", o.gs.stealsCaught], ["보살", o.gs.ofAssist]];
+      ? [["이닝", careerIp(gsR)], ["실점", gsR.runs], ["피안타", gsR.hits], ["탈삼진", gsR.k], ["승리", gsR.wins ? "승" : "—"]]
+      : [["처리", gsR.po + "/" + gsR.a], ["실책", gsR.errors], ["병살", gsR.dp], ["호수비", gsR.great], ["도루저지", gsR.stealsCaught], ["보살", gsR.ofAssist]];
     const gg = $cr("cr-game-grid");
     gg.style.gridTemplateColumns = "repeat(" + items.length + ", minmax(0, 1fr))";
     gg.innerHTML = items.map((it) => `<div class="cg-item"><span>${it[0]}</span><b>${it[1]}</b></div>`).join("");
@@ -13844,13 +14418,14 @@ window.addEventListener("unhandledrejection", function(ev) {
         const et = $cr("cr-eval-title");
         if (et) et.innerHTML = (o.year || 1) + "년차 결산 평가 <b>" + o.grade + "등급</b> · " + o.score + "점";
         const es = $cr("cr-eval-sub");
-        if (es) es.textContent = L.name + " · " + clubName + " · OVR " + o.ovrBefore + " → " + o.ovrAfter + " (" + (o.ovrGrade || careerOvrGrade(o.ovrAfter)) + ") · " + (o.detail || "");
+        if (es) es.textContent = L.name + " · " + clubName + " · OVR " + o.ovrBefore + " → " + o.ovrAfter + " (" + (o.ovrGrade || careerOvrGrade(o.ovrAfter)) + ") · " + (o.detail || "") + ((o.training && o.training !== "none") ? (" · 집중 훈련 " + (o.trainingName || "") + " 보너스 반영") : "");
         const gr = $cr("cr-growth");
         if (gr) gr.innerHTML = careerStatKeys(o.pos).map((k) => {
           const g = (o.growth && o.growth[k]) || { before: 0, after: 0, delta: 0 };
           const cls = g.delta > 0 ? "up" : g.delta < 0 ? "dn" : "zero";
           const sign = g.delta > 0 ? "+" + g.delta : (g.delta < 0 ? String(g.delta) : "±0");
-          return `<div class="cr-gcell"><span class="gk">${CAREER_STAT_LABEL[k]}</span><span class="gv">${g.before}<i>→</i>${g.after}<em class="${cls}">${sign}</em></span></div>`;
+          const bm = g.bonus ? `<sup class="gb" title="집중 훈련 보너스 +${g.bonus}">★</sup>` : "";
+          return `<div class="cr-gcell${g.bonus ? " with-bonus" : ""}"><span class="gk">${CAREER_STAT_LABEL[k]}</span><span class="gv">${g.before}<i>→</i>${g.after}<em class="${cls}">${sign}${bm}</em></span></div>`;
         }).join("");
       }
     }
@@ -13883,6 +14458,924 @@ window.addEventListener("unhandledrejection", function(ev) {
     nb.style.display = (se && !o.chosen) ? "none" : "";
     $cr("career-result").classList.add("show");
   }
+
+  // ═════════════════════════════════════════════════════════════
+  // 6차: 커리어 허브(홈·집중 훈련·순위/일정·병역·커뮤니티) + 계약서 사인
+  //      + KBO 10구단 실제 팀 컬러/유니폼·대표 선수 로스터·스타 스텟
+  //   · 허브는 타이틀 위에 덮는 DOM 대시보드 (새 3D 메시/텍스처 0)
+  //   · KBO 스타 스텟은 career && league==="kbo" 경기에서만 "소폭" 반영 → 바로 한 판은 ×1.000 그대로
+  // ═════════════════════════════════════════════════════════════
+  const CAREER_AGE_START = 19;
+  const CAREER_MIL = { MAX_AGE: 27, SANGMU_OVR: 64, AG_YEAR: 3, AG_OVR: 70 };
+  const CAREER_MIL_LABEL = { none: "미필", sangmu: "상무 복무", active: "현역 복무", done: "군필", exempt: "면제" };
+
+  // ── 집중 훈련: 시즌 결산 성장에 추가 보너스(+1~+2) ─────────────
+  const CAREER_TRAINING = {
+    DEF: [
+      { key: "hit", name: "타격", sub: "컨택 · 파워", bonus: { con: 1, pow: 1 }, desc: "컨택 +1 · 파워 +1" },
+      { key: "spd", name: "주력", sub: "스피드", bonus: { spd: 2 }, desc: "주력 +2" },
+      { key: "fld", name: "수비 / 어깨", sub: "수비 · 송구", bonus: { fld: 1, arm: 1 }, desc: "수비 +1 · 어깨 +1" },
+      { key: "eye", name: "선구안", sub: "볼넷 · 존 판단", bonus: { eye: 2 }, desc: "선구안 +2" },
+      { key: "bal", name: "균형 성장", sub: "전체 골고루", bonus: "all", desc: "전 스텟 +1" }
+    ],
+    P: [
+      { key: "vel", name: "구속", sub: "직구 · 포심", bonus: { vel: 2 }, desc: "구속 +2" },
+      { key: "ctl", name: "제구", sub: "존 컨트롤", bonus: { ctl: 2 }, desc: "제구 +2" },
+      { key: "brk", name: "변화구", sub: "슬라이더 · 커브", bonus: { brk: 2 }, desc: "변화구 +2" },
+      { key: "sta", name: "체력", sub: "이닝 소화", bonus: { sta: 2 }, desc: "체력 +2" },
+      { key: "bal", name: "균형 성장", sub: "전체 골고루", bonus: "all", desc: "전 스텟 +1" }
+    ]
+  };
+  function careerTrainingList(pos) { return CAREER_TRAINING[pos === "P" ? "P" : "DEF"]; }
+  const CAREER_TRAINING_NONE = { key: "none", name: "미선택", sub: "집중 훈련을 골라 주세요", bonus: {}, desc: "보너스 없음" };
+  function careerTrainingOption(pos, key) {
+    if (!key || key === "none") return CAREER_TRAINING_NONE;
+    const list = careerTrainingList(pos);
+    for (let i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return CAREER_TRAINING_NONE;
+  }
+  function careerTrainingKey(c) { return careerTrainingOption(c ? c.pos : "SS", c && c.training).key; }
+  function careerTrainingBonus(pos, key) {
+    const o = careerTrainingOption(pos, key); const out = {}; const keys = careerStatKeys(pos);
+    if (o.key === "none") return out;
+    if (o.bonus === "all") keys.forEach((k) => { out[k] = 1; });
+    else for (const k in o.bonus) out[k] = o.bonus[k];
+    return out;
+  }
+
+  // ── 나이(19세 시작 · 연차마다 +1세) · 연봉 표기 ────────────────
+  function careerAge(c) { return CAREER_AGE_START + Math.max(0, ((c && c.year) || 1) - 1); }
+  function careerSalaryText(v) {
+    v = Math.max(0, Math.round(Number(v) || 0));
+    if (!v) return "—";
+    if (v >= 10000) { const eok = Math.round(v / 1000) / 10; return (eok % 1 === 0 ? String(eok) : eok.toFixed(1)) + "억"; }
+    return v.toLocaleString("ko-KR") + "만";
+  }
+  function careerSalaryLabel(c) { return (c && c.salary > 0) ? (careerSalaryText(c.salary) + "원") : "—"; }
+  function careerHash(s) { let h = 2166136261; s = String(s == null ? "" : s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h | 0); }
+
+  // ── 병역 시스템 ──────────────────────────────────────────────
+  function careerMil(c) {
+    const x = c || career; if (!x) return null;
+    if (!x.military || typeof x.military !== "object") x.military = { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, log: [] };
+    const m = x.military;
+    if (CAREER_MIL_LABEL[m.status] == null) m.status = "none";
+    if (!Array.isArray(m.log)) m.log = [];
+    m.defer = !!m.defer; m.warn = !!m.warn; m.forced = !!m.forced; m.agTries = Math.max(0, Math.floor(Number(m.agTries) || 0));
+    m.seasonsLeft = Math.max(0, Math.min(2, Math.floor(Number(m.seasonsLeft) || 0)));
+    return m;
+  }
+  function careerMilLabel(c) { const m = careerMil(c); return CAREER_MIL_LABEL[m ? m.status : "none"] || "미필"; }
+  function careerMilChipClass(c) { const m = careerMil(c); const s = m ? m.status : "none"; return (s === "none" && m && m.defer) ? "mil-defer" : ("mil-" + s); }
+  function careerMilRemain(c) { return Math.max(0, CAREER_MIL.MAX_AGE - careerAge(c)); }
+  function careerMilCanAct(c) { return !!c && c.league !== "hs"; }
+  function careerMilAGReady(c) { const m = careerMil(c); return !!m && m.status === "none" && m.defer && careerMilCanAct(c) && (c.year || 1) >= CAREER_MIL.AG_YEAR && careerOvr(c) >= CAREER_MIL.AG_OVR; }
+  function careerMilAGChance(c) { return clamp(0.34 + (careerOvr(c) - CAREER_MIL.AG_OVR) * 0.03 + (c.league === "mlb" ? 0.08 : 0), 0.18, 0.88); }
+  function careerMilLog(c, text) { const m = careerMil(c); m.log.unshift({ year: c.year || 1, age: careerAge(c), text: String(text || "") }); if (m.log.length > 8) m.log.length = 8; }
+
+  function careerMilAct(c, action, force) {
+    c = c || career; if (!c) return { ok: false, reason: "커리어 없음" };
+    const m = careerMil(c); const ovr = careerOvr(c); const age = careerAge(c);
+    if (action === "sangmu") {
+      if (!careerMilCanAct(c)) return { ok: false, reason: "고교 재학 중에는 입대할 수 없습니다" };
+      if (m.status !== "none") return { ok: false, reason: "이미 병역이 진행되었거나 완료되었습니다" };
+      if (ovr < CAREER_MIL.SANGMU_OVR) return { ok: false, reason: "상무 선발 기준 OVR " + CAREER_MIL.SANGMU_OVR + " 미달 (현재 " + ovr + ")" };
+      m.status = "sangmu"; m.seasonsLeft = 1; m.defer = false; m.warn = false;
+      careerMilLog(c, "상무 야구단 입대 신청 — 1시즌 복무 (OVR " + ovr + ")");
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: "[속보] " + c.name + ", 상무 야구단 입대… 1시즌 복무 후 군필", body: "국군체육부대 합격 통보를 받았다. 복무 중에도 기량을 유지하며 전 스텟이 +1 성장할 전망.", comments: ["상무에서 잘 버텨야 하는데", "전역하면 바로 주전 각이다"] });
+      saveCareer(); return { ok: true, action: "sangmu", status: m.status };
+    }
+    if (action === "active") {
+      if (!careerMilCanAct(c)) return { ok: false, reason: "고교 재학 중에는 입대할 수 없습니다" };
+      if (m.status !== "none") return { ok: false, reason: "이미 병역이 진행되었거나 완료되었습니다" };
+      m.status = "active"; m.seasonsLeft = 1; m.defer = false; m.warn = false;
+      careerMilLog(c, "현역 입대 — 1시즌 공백 (전 스텟 −1)");
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: c.name + ", 현역 입대… 1시즌 공백 불가피", body: "소속 구단은 \"군 복무는 국방의 의무다. 돌아오는 날 다시 주전으로 쓰겠다\"고 밝혔다.", comments: ["얼른 다녀오자", "공백 동안 폼 유지해야"] });
+      saveCareer(); return { ok: true, action: "active", status: m.status };
+    }
+    if (action === "defer") {
+      if (!careerMilCanAct(c)) return { ok: false, reason: "고교 재학 중에는 선택할 수 없습니다" };
+      if (m.status !== "none") return { ok: false, reason: "이미 병역이 진행되었거나 완료되었습니다" };
+      if (m.defer) return { ok: true, action: "defer", status: m.status, already: true };
+      m.defer = true; m.warn = false;
+      careerMilLog(c, "병역 보류 — 아시안게임 대표팀 도전 선언 (만 " + age + "세)");
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: c.name + ", 병역 보류 선언… \"아시안게임 금메달로 면제 받겠다\"", body: "대표팀 승선을 노리는 상황. 우승하면 병역 면제, 탈락하면 미필로 남는다. 만 " + CAREER_MIL.MAX_AGE + "세를 넘기면 강제 입대.", comments: ["멘탈 강하다", "꼭 금메달 따자!"] });
+      saveCareer(); return { ok: true, action: "defer", status: m.status };
+    }
+    if (action === "cancel-defer") {
+      if (m.status !== "none" || !m.defer) return { ok: false, reason: "병역 보류 상태가 아닙니다" };
+      m.defer = false;
+      careerMilLog(c, "병역 보류 취소");
+      saveCareer(); return { ok: true, action: "cancel-defer", status: m.status };
+    }
+    if (action === "serve") {
+      if (m.status !== "sangmu" && m.status !== "active") return { ok: false, reason: "복무 중이 아닙니다" };
+      const type = m.status === "sangmu" ? "sangmu" : "active";
+      const keys = careerStatKeys(c.pos); const delta = type === "sangmu" ? 1 : -1;
+      const growth = {};
+      keys.forEach((k) => { const before = c.stats[k]; c.stats[k] = clamp(before + delta, CAREER_STAT_MIN, CAREER_STAT_MAX); growth[k] = { before: before, after: c.stats[k], delta: c.stats[k] - before }; });
+      const yearWas = c.year || 1;
+      c.year = Math.min(99, yearWas + 1); c.games = 0; c.season = zeroCareerStats(); c.pending = null; c.standings = null;
+      m.status = "done"; m.seasonsLeft = 0;
+      const badge = type === "sangmu" ? "상무 전역 · 군필" : "현역 제대 · 군필";
+      if (c.badges.indexOf(badge) < 0) c.badges.push(badge);
+      if (c.badges.indexOf("군필") < 0) c.badges.push("군필");
+      careerMilLog(c, (type === "sangmu" ? "상무" : "현역") + " 복무 시즌 완료 — 군필 (" + yearWas + "년차 → " + c.year + "년차 · 전 스텟 " + (delta > 0 ? "+1" : "−1") + ")");
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: "🎉 " + c.name + " 제대 — 군필 복귀 준비 완료", body: (type === "sangmu" ? "상무 야구단 복무를 마치고 돌아온다. " : "현역 복무를 마치고 돌아온다. ") + "복무 중 기량을 " + (delta > 0 ? "한 단계 끌어올렸다" : "조금 잃었다") + ". OVR " + careerOvr(c) + ".", comments: ["이제 야구만 하면 된다", "복귀전 기대"] });
+      careerCommAddState(c);
+      saveCareer();
+      return { ok: true, action: "serve", type: type, status: "done", delta: delta, year: c.year, age: careerAge(c), stats: Object.assign({}, c.stats), growth: growth };
+    }
+    if (action === "ag") {
+      if (!careerMilCanAct(c)) return { ok: false, reason: "고교 재학 중에는 대표팀에 선발되지 않습니다" };
+      if (m.status !== "none") return { ok: false, reason: "이미 병역이 해결되었습니다" };
+      if (!m.defer) return { ok: false, reason: "병역 보류(아시안게임 도전)를 먼저 선택하세요" };
+      if ((c.year || 1) < CAREER_MIL.AG_YEAR) return { ok: false, reason: "대표팀 선발 최소 연차는 " + CAREER_MIL.AG_YEAR + "년차입니다" };
+      if (ovr < CAREER_MIL.AG_OVR) return { ok: false, reason: "대표팀 선발 기준 OVR " + CAREER_MIL.AG_OVR + " 미달 (현재 " + ovr + ")" };
+      const chance = careerMilAGChance(c);
+      const win = force === true ? true : (force === false ? false : Math.random() < chance);
+      m.agTries = (m.agTries || 0) + 1;
+      if (win) {
+        m.status = "exempt"; m.defer = false; m.warn = false;
+        if (c.badges.indexOf("아시안게임 금메달") < 0) c.badges.push("아시안게임 금메달");
+        if (c.badges.indexOf("병역 면제") < 0) c.badges.push("병역 면제");
+        careerMilLog(c, "아시안게임 대표팀 우승 — 병역 면제 획득! (만 " + age + "세)");
+        careerCommAdd(c, { src: "뉴스", tag: "병역", title: "[속보] " + c.name + " 아시안게임 금메달… 병역 면제 확정!", body: "결승전 결승타를 터뜨리며 우승을 이끌었다. 이제 병역 걱정 없는 커리어다. \"야구에만 집중하겠다\" 소감.", comments: ["금메달 축하해!!", "면제라니 인생 역전 ㅋㅋ"] });
+      } else {
+        careerMilLog(c, "아시안게임 대표팀 탈락 — 미필 유지 (만 " + age + "세)");
+        if (age > CAREER_MIL.MAX_AGE) {
+          m.status = "active"; m.seasonsLeft = 1; m.defer = false; m.forced = true;
+          careerMilLog(c, "만 " + CAREER_MIL.MAX_AGE + "세 초과 — 강제 현역 입대 발동!");
+          careerCommAdd(c, { src: "뉴스", tag: "병역", title: "[속보] " + c.name + ", 만 " + CAREER_MIL.MAX_AGE + "세 초과… 강제 현역 입대", body: "아시안게임 면제에 실패하며 결국 강제 현역 입대가 발동됐다. 1시즌 공백 후 전 스텟 −1.", comments: ["결국 여기까지 왔구나", "얼른 다녀오자"] });
+        } else if (age >= CAREER_MIL.MAX_AGE) {
+          m.warn = true;
+          careerMilLog(c, "만 " + CAREER_MIL.MAX_AGE + "세 — 다음 기회까지 면제 실패 시 강제 입대 경고!");
+          careerCommAdd(c, { src: "엠팍", tag: "병역", title: "⚠️ " + c.name + " 만 " + CAREER_MIL.MAX_AGE + "세… 이번에 면제 못 받으면 강제 입대", body: "유예 나이가 끝났다. 다음 아시안게임에서 반드시 금메달을 따야 한다.", comments: ["이제 후도 없나", "아시안게임 불러줄까요"] });
+        } else {
+          careerCommAdd(c, { src: "엠팍", tag: "병역", title: "😢 " + c.name + " 아시안게임 대표팀 탈락… 미필 유지", body: "대표팀 승선에 실패했다. 병역 보류는 계속되어 다음 기회를 노려야 한다.", comments: ["아쉽다 다음엔 되자", "상무라도 가는 게 낫나"] });
+        }
+      }
+      careerCommAddState(c);
+      saveCareer();
+      return { ok: true, action: "ag", win: win, chance: chance, status: m.status, age: age, forced: !!m.forced, warn: !!m.warn, year: c.year };
+    }
+    return { ok: false, reason: "알 수 없는 선택" };
+  }
+  // 시즌 결산 직후: 만 27세 초과 미필이면 강제 현역 입대 발동 / 만 27세면 경고
+  function careerMilSeasonCheck(c) {
+    const m = careerMil(c); if (m.status !== "none" || !careerMilCanAct(c)) return null;
+    const age = careerAge(c);
+    if (age > CAREER_MIL.MAX_AGE) {
+      m.status = "active"; m.seasonsLeft = 1; m.forced = true; m.defer = false;
+      careerMilLog(c, "만 " + CAREER_MIL.MAX_AGE + "세 초과 — 강제 현역 입대 발동!");
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: "[속보] " + c.name + ", 미필 만 " + CAREER_MIL.MAX_AGE + "세 초과로 강제 현역 입대", body: "면제 기회를 놓쳤다. 다음 시즌은 현역 복무로 채워지고 전 스텟 −1.", comments: ["미리 갈 걸", "군필 되면 다시 시작"] });
+      return "forced";
+    }
+    if (age >= CAREER_MIL.MAX_AGE && !m.warn) {
+      m.warn = true;
+      careerMilLog(c, "만 " + CAREER_MIL.MAX_AGE + "세 — 면제 실패 시 강제 입대 경고");
+      return "warn";
+    }
+    return null;
+  }
+
+  // ── KBO 10구단 실제 팀 컬러 · 유니폼 · 대표 선수 로스터 + 스타 스텟 ──
+  const KBO_KITS = {
+    "kbo-kia":     { main: "#EA0029", trim: "#111111", cap: "#111111", pants: "#F3F4F6", sb: "#ff5c6c" },
+    "kbo-samsung": { main: "#074CA1", trim: "#C9D6E8", cap: "#074CA1", pants: "#F3F4F6", sb: "#4f8fe8" },
+    "kbo-lg":      { main: "#C30452", trim: "#111111", cap: "#C30452", pants: "#F3F4F6", sb: "#ff5c8a" },
+    "kbo-doosan":  { main: "#131230", trim: "#E03A3E", cap: "#131230", pants: "#F3F4F6", sb: "#7c7ce0" },
+    "kbo-ssg":     { main: "#CE0E2D", trim: "#FFFFFF", cap: "#CE0E2D", pants: "#F3F4F6", sb: "#ff5a6e" },
+    "kbo-kt":      { main: "#1F2937", trim: "#E60012", cap: "#111111", pants: "#F3F4F6", sb: "#9aa7b8" },
+    "kbo-lotte":   { main: "#041E42", trim: "#D6001C", cap: "#041E42", pants: "#F3F4F6", sb: "#4f7ae0" },
+    "kbo-hanwha":  { main: "#FF6600", trim: "#111111", cap: "#FF6600", pants: "#F3F4F6", sb: "#ff8a3d" },
+    "kbo-nc":      { main: "#315288", trim: "#C6A15B", cap: "#315288", pants: "#F3F4F6", sb: "#6d9be0" },
+    "kbo-kiwoom":  { main: "#570514", trim: "#FFFFFF", cap: "#570514", pants: "#F3F4F6", sb: "#c0506a" }
+  };
+  // 라인업: [등번호, 이름, 포지션, con, pow, spd, arm, fld, eye] · 투수: tat { vel, ctl, brk, sta }
+  const KBO_ROSTERS = {
+    "kbo-kia": {
+      lineup: [
+        [51, "소크라테스", "중견수", 82, 84, 74, 76, 76, 72],
+        [7, "김선빈", "2루수", 88, 58, 68, 74, 84, 80],
+        [5, "김도영", "3루수", 90, 92, 88, 82, 80, 82],
+        [34, "최형우", "지명타자", 88, 88, 50, 60, 60, 90],
+        [47, "나성범", "우익수", 85, 90, 70, 82, 75, 74],
+        [8, "이우성", "1루수", 80, 76, 66, 72, 76, 72],
+        [1, "박찬호", "유격수", 78, 60, 86, 86, 88, 72],
+        [15, "이창진", "좌익수", 78, 62, 82, 74, 78, 76],
+        [42, "한준수", "포수", 76, 74, 48, 80, 78, 72]
+      ],
+      pitchers: [
+        { num: 21, name: "양현종", era: "3.50", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 82, ctl: 90, brk: 86, sta: 88 } },
+        { num: 47, name: "네일", era: "2.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 94, ctl: 84, brk: 82, sta: 84 } }
+      ]
+    },
+    "kbo-samsung": {
+      lineup: [
+        [58, "김지찬", "중견수", 84, 56, 86, 76, 84, 80],
+        [2, "류지혁", "2루수", 80, 60, 70, 76, 80, 76],
+        [5, "구자욱", "우익수", 90, 86, 76, 82, 82, 88],
+        [24, "디아즈", "지명타자", 80, 93, 58, 70, 74, 74],
+        [30, "김영웅", "3루수", 76, 88, 66, 80, 78, 70],
+        [6, "이성규", "1루수", 78, 84, 58, 66, 72, 74],
+        [25, "김헌곤", "좌익수", 80, 74, 64, 76, 78, 76],
+        [7, "이재현", "유격수", 80, 74, 80, 84, 84, 74],
+        [27, "강민호", "포수", 82, 84, 45, 84, 86, 84]
+      ],
+      pitchers: [
+        { num: 18, name: "원태인", era: "3.20", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 90, brk: 86, sta: 86 } },
+        { num: 39, name: "김재윤", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 93, ctl: 82, brk: 86, sta: 70 } }
+      ]
+    },
+    "kbo-lg": {
+      lineup: [
+        [17, "박해민", "중견수", 82, 58, 88, 78, 86, 78],
+        [2, "신민재", "2루수", 80, 54, 86, 76, 80, 76],
+        [51, "홍창기", "우익수", 92, 62, 78, 78, 84, 96],
+        [23, "오스틴", "1루수", 84, 90, 66, 66, 78, 76],
+        [4, "문보경", "3루수", 86, 88, 62, 78, 82, 82],
+        [7, "문성주", "좌익수", 84, 64, 82, 78, 82, 82],
+        [22, "김현수", "지명타자", 88, 80, 48, 60, 66, 86],
+        [10, "오지환", "유격수", 80, 82, 72, 88, 86, 80],
+        [47, "박동원", "포수", 78, 85, 45, 82, 80, 78]
+      ],
+      pitchers: [
+        { num: 30, name: "임찬규", era: "3.40", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 86, ctl: 88, brk: 88, sta: 84 } },
+        { num: 29, name: "손주영", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 90, ctl: 82, brk: 84, sta: 82 } }
+      ]
+    },
+    "kbo-doosan": {
+      lineup: [
+        [31, "정수빈", "중견수", 84, 56, 86, 76, 84, 82],
+        [53, "강승호", "2루수", 80, 76, 70, 76, 78, 74],
+        [32, "김재환", "지명타자", 80, 90, 48, 60, 62, 78],
+        [53, "양석환", "1루수", 78, 88, 50, 66, 74, 74],
+        [24, "김인태", "좌익수", 78, 74, 64, 70, 74, 74],
+        [47, "임종성", "3루수", 76, 78, 60, 76, 76, 70],
+        [39, "김태근", "우익수", 80, 70, 76, 78, 78, 74],
+        [13, "이유찬", "유격수", 78, 62, 82, 82, 82, 72],
+        [25, "양의지", "포수", 86, 88, 42, 84, 86, 88]
+      ],
+      pitchers: [
+        { num: 61, name: "곽빈", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 94, ctl: 84, brk: 84, sta: 84 } },
+        { num: 55, name: "최승용", era: "3.80", velo: 0, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 88, ctl: 84, brk: 82, sta: 80 } }
+      ]
+    },
+    "kbo-ssg": {
+      lineup: [
+        [54, "최지훈", "중견수", 82, 70, 86, 80, 86, 76],
+        [32, "정준재", "2루수", 80, 56, 84, 76, 80, 78],
+        [29, "에레디아", "좌익수", 88, 84, 70, 78, 80, 80],
+        [14, "최정", "3루수", 82, 94, 52, 78, 76, 88],
+        [35, "한유섬", "우익수", 78, 88, 50, 76, 72, 76],
+        [26, "고명준", "1루수", 78, 86, 54, 66, 74, 72],
+        [36, "오태곤", "지명타자", 76, 74, 78, 74, 76, 72],
+        [2, "박성한", "유격수", 84, 68, 78, 84, 86, 82],
+        [59, "조형우", "포수", 74, 70, 46, 78, 76, 70]
+      ],
+      pitchers: [
+        { num: 29, name: "김광현", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 90, brk: 88, sta: 82 } },
+        { num: 15, name: "송영진", era: "3.70", velo: 0, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 91, ctl: 84, brk: 82, sta: 78 } }
+      ]
+    },
+    "kbo-kt": {
+      lineup: [
+        [17, "배정대", "중견수", 80, 70, 82, 78, 84, 78],
+        [4, "오윤석", "2루수", 78, 64, 74, 76, 78, 72],
+        [3, "로하스", "우익수", 84, 92, 70, 82, 80, 80],
+        [50, "강백호", "1루수", 86, 90, 60, 70, 74, 86],
+        [7, "문상철", "지명타자", 76, 86, 56, 64, 70, 72],
+        [53, "김민혁", "좌익수", 88, 62, 76, 74, 78, 80],
+        [13, "황재균", "3루수", 80, 80, 66, 78, 76, 76],
+        [33, "김상수", "유격수", 78, 58, 72, 82, 84, 78],
+        [22, "장성우", "포수", 78, 78, 44, 80, 80, 74]
+      ],
+      pitchers: [
+        { num: 1, name: "고영표", era: "3.30", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 84, ctl: 93, brk: 88, sta: 86 } },
+        { num: 60, name: "박영현", era: "2.80", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 95, ctl: 82, brk: 86, sta: 68 } }
+      ]
+    },
+    "kbo-lotte": {
+      lineup: [
+        [65, "황성빈", "중견수", 80, 56, 92, 76, 80, 74],
+        [9, "고승민", "2루수", 80, 72, 74, 76, 78, 74],
+        [91, "윤동희", "우익수", 86, 82, 78, 82, 82, 82],
+        [29, "레이예스", "지명타자", 88, 84, 60, 66, 70, 76],
+        [7, "나승엽", "1루수", 82, 86, 58, 66, 76, 78],
+        [8, "전준우", "좌익수", 84, 80, 64, 74, 78, 84],
+        [33, "손호영", "3루수", 78, 78, 64, 78, 78, 72],
+        [2, "전민재", "유격수", 76, 58, 82, 80, 80, 72],
+        [27, "유강남", "포수", 76, 78, 44, 80, 80, 74]
+      ],
+      pitchers: [
+        { num: 34, name: "김원중", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 92, ctl: 82, brk: 88, sta: 70 } },
+        { num: 21, name: "박세웅", era: "3.90", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 86, brk: 84, sta: 84 } }
+      ]
+    },
+    "kbo-hanwha": {
+      lineup: [
+        [17, "임종찬", "중견수", 78, 70, 84, 76, 78, 72],
+        [8, "안치홍", "2루수", 86, 76, 66, 76, 82, 82],
+        [24, "페라자", "우익수", 82, 90, 70, 82, 78, 76],
+        [20, "채은성", "지명타자", 80, 84, 48, 64, 70, 78],
+        [52, "노시환", "3루수", 82, 93, 56, 80, 76, 78],
+        [33, "김태연", "1루수", 80, 80, 56, 66, 74, 76],
+        [7, "이진영", "좌익수", 82, 72, 82, 78, 80, 78],
+        [10, "심우준", "유격수", 76, 58, 84, 80, 82, 72],
+        [13, "최재훈", "포수", 74, 70, 44, 78, 78, 72]
+      ],
+      pitchers: [
+        { num: 99, name: "류현진", era: "3.50", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 86, ctl: 95, brk: 90, sta: 82 } },
+        { num: 11, name: "문동주", era: "3.80", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 97, ctl: 80, brk: 84, sta: 80 } }
+      ]
+    },
+    "kbo-nc": {
+      lineup: [
+        [37, "박건우", "중견수", 88, 80, 76, 78, 82, 82],
+        [2, "박민우", "2루수", 88, 62, 86, 78, 86, 88],
+        [31, "손아섭", "우익수", 90, 70, 60, 72, 76, 86],
+        [22, "데이비슨", "1루수", 78, 94, 56, 68, 72, 72],
+        [36, "권희동", "지명타자", 78, 80, 58, 70, 72, 76],
+        [7, "서호철", "3루수", 78, 76, 66, 78, 76, 72],
+        [53, "한석현", "좌익수", 78, 64, 82, 76, 78, 72],
+        [9, "김주형", "유격수", 78, 66, 80, 82, 82, 72],
+        [25, "김형준", "포수", 76, 76, 46, 82, 80, 72]
+      ],
+      pitchers: [
+        { num: 19, name: "신민혁", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 88, brk: 84, sta: 82 } },
+        { num: 45, name: "이용준", era: "3.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 92, ctl: 80, brk: 84, sta: 76 } }
+      ]
+    },
+    "kbo-kiwoom": {
+      lineup: [
+        [51, "이주형", "중견수", 84, 76, 82, 78, 80, 78],
+        [3, "김혜성", "2루수", 86, 70, 88, 82, 86, 82],
+        [29, "박수종", "우익수", 76, 66, 80, 76, 76, 70],
+        [24, "최주환", "1루수", 82, 82, 52, 68, 74, 82],
+        [36, "김동엽", "지명타자", 74, 84, 48, 62, 66, 70],
+        [6, "송성문", "3루수", 84, 84, 60, 78, 78, 82],
+        [27, "임지열", "좌익수", 76, 74, 70, 76, 76, 70],
+        [7, "김휘집", "유격수", 76, 72, 74, 82, 80, 72],
+        [42, "김재현", "포수", 74, 70, 46, 80, 78, 70]
+      ],
+      pitchers: [
+        { num: 12, name: "하영민", era: "3.70", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 86, brk: 82, sta: 82 } },
+        { num: 38, name: "조상우", era: "2.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 94, ctl: 82, brk: 88, sta: 68 } }
+      ]
+    }
+  };
+  Object.keys(KBO_ROSTERS).forEach(function (id) {
+    const r = KBO_ROSTERS[id];
+    r.lineupObj = r.lineup.map(function (a) { return { num: a[0], name: a[1], pos: a[2], avg: ".280", tat: { con: a[3], pow: a[4], spd: a[5], arm: a[6], fld: a[7], eye: a[8] } }; });
+    r.pitchers.forEach(function (p) { if (!p.tat) p.tat = { vel: 70, ctl: 70, brk: 70, sta: 70 }; });
+  });
+  const CAREER_HS_PALETTE = [
+    { main: "#2563eb", trim: "#ffffff", cap: "#1e40af" }, { main: "#b91c1c", trim: "#ffffff", cap: "#7f1d1d" },
+    { main: "#0f766e", trim: "#fef3c7", cap: "#115e59" }, { main: "#7c3aed", trim: "#ffffff", cap: "#5b21b6" },
+    { main: "#b45309", trim: "#ffffff", cap: "#78350f" }, { main: "#be185d", trim: "#ffffff", cap: "#9d174d" }
+  ];
+  const KBO_CLUB_STRENGTH = { "kbo-kia": 0.57, "kbo-samsung": 0.55, "kbo-lg": 0.56, "kbo-doosan": 0.49, "kbo-ssg": 0.52, "kbo-kt": 0.51, "kbo-lotte": 0.47, "kbo-hanwha": 0.54, "kbo-nc": 0.46, "kbo-kiwoom": 0.42 };
+  const KBO_POWER_RANK = ["kbo-kia", "kbo-lg", "kbo-samsung", "kbo-hanwha", "kbo-ssg", "kbo-kt", "kbo-doosan", "kbo-lotte", "kbo-nc", "kbo-kiwoom"];
+  function careerClubStrength(id) { return KBO_CLUB_STRENGTH[id] != null ? KBO_CLUB_STRENGTH[id] : 0.5; }
+  function careerClubRankHint(id) {
+    const c = career;
+    if (c && c.standings && Array.isArray(c.standings.teams) && c.standings.teams.some(function (t) { return t.id === id; })) {
+      const rows = careerStandingsView(c); for (let i = 0; i < rows.length; i++) if (rows[i].id === id) return i + 1;
+    }
+    const ki = KBO_POWER_RANK.indexOf(id); if (ki >= 0) return ki + 1;
+    return 1 + (careerHash(id) % 10);
+  }
+
+  // 팀 오브젝트 생성 (커리어 경기 전용 — 바로 한 판은 TEAMS_BASE 그대로)
+  function careerCloneRoster(baseLineup, basePitchers) {
+    return { lineup: baseLineup.map(function (p) { return Object.assign({}, p); }), pitchers: basePitchers.map(function (p) { return Object.assign({}, p, { arsenal: (p.arsenal || []).slice() }); }) };
+  }
+  function careerSubUserInTeam(c, team, isHome) {
+    if (!isHome || !c || !team || !team.lineup) return team;
+    if (c.pos === "P") { if (team.pitchers && team.pitchers.length) team.pitchers[0] = Object.assign({}, team.pitchers[0], { name: c.name }); return team; }
+    const label = CAREER_POS_NAME[c.pos];
+    for (let i = 0; i < team.lineup.length; i++) if (team.lineup[i].pos === label) { team.lineup[i] = Object.assign({}, team.lineup[i], { name: c.name }); return team; }
+    return team;
+  }
+  function careerTeamObject(clubId, isHome, c) {
+    const club = careerClub(clubId);
+    if (!club) return TEAMS_BASE[isHome ? "home" : "away"];
+    if (club.league === "kbo" && KBO_ROSTERS[clubId] && KBO_KITS[clubId]) {
+      const k = KBO_KITS[clubId], r = KBO_ROSTERS[clubId];
+      const team = { key: clubId, name: club.short, kor: club.short, main: k.main, dark: k.main, light: k.trim, pants: k.pants, cap: k.cap, trim: k.trim, sb: k.sb,
+        lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, avg: p.avg, tat: p.tat }; }),
+        pitchers: r.pitchers.map(function (p) { return Object.assign({}, p, { arsenal: (p.arsenal || []).slice() }); }) };
+      return careerSubUserInTeam(c, team, isHome);
+    }
+    if (club.league === "mlb") {
+      const base = careerCloneRoster(TEAMS_BASE.home.lineup, TEAMS_BASE.home.pitchers);
+      const team = { key: clubId, name: club.short, kor: club.short, main: club.color, dark: club.color, light: "#ffffff", pants: "#f1f5f9", cap: club.color, trim: "#ffffff", sb: club.color, lineup: base.lineup, pitchers: base.pitchers };
+      return careerSubUserInTeam(c, team, isHome);
+    }
+    // 고교야구: 학교별 랜덤 컬러 + 기본 로스터
+    const pal = CAREER_HS_PALETTE[careerHash(clubId) % CAREER_HS_PALETTE.length];
+    const src = isHome ? TEAMS_BASE.home : TEAMS_BASE.away;
+    const base = careerCloneRoster(src.lineup, src.pitchers);
+    const team = { key: clubId, name: club.short, kor: club.short, main: pal.main, dark: pal.main, light: pal.trim, pants: "#f1f5f9", cap: pal.cap, trim: pal.trim, sb: pal.main, lineup: base.lineup, pitchers: base.pitchers };
+    return careerSubUserInTeam(c, team, isHome);
+  }
+  function careerUpdateTeamChrome() {
+    if (typeof document === "undefined") return;
+    try {
+      const hn = document.querySelectorAll(".sb-side.home .sb-name"), an = document.querySelectorAll(".sb-side.away .sb-name");
+      for (let i = 0; i < hn.length; i++) hn[i].textContent = TEAMS.home.name || "LIONS";
+      for (let i = 0; i < an.length; i++) an[i].textContent = TEAMS.away.name || "EAGLES";
+      const app = document.getElementById("app");
+      if (app && app.style) {
+        app.style.setProperty("--home", TEAMS.home.sb || TEAMS.home.main || "#e63946");
+        app.style.setProperty("--away", TEAMS.away.sb || TEAMS.away.main || "#3b82f6");
+      }
+      if (typeof lastScoreKey !== "undefined") lastScoreKey = "";
+    } catch (e) {}
+  }
+  function careerApplyTeamsForMatch() {
+    if (S.careerOn && S.career) {
+      const c = S.career; const st = careerEnsureSeason(c);
+      const gi = Math.min(c.games || 0, Math.max(0, st.schedule.length - 1));
+      const g = st.schedule[gi];
+      TEAMS.home = careerTeamObject(c.club, true, c);
+      TEAMS.away = careerTeamObject(g ? g.oppId : null, false, c);
+    } else {
+      TEAMS.home = TEAMS_BASE.home; TEAMS.away = TEAMS_BASE.away;
+    }
+    careerUpdateTeamChrome();
+  }
+  // KBO 스타 스텟 — 커리어 KBO 경기에서만 "소폭" 반영 (바로 한 판 0)
+  function careerStarPitchKmh(p) {
+    if (!(S.careerOn && S.career && S.career.league === "kbo")) return 0;
+    const t = p && p.tat; if (!t || t.vel == null) return 0;
+    return clamp((t.vel - 65) * 0.26, -4, 9);
+  }
+  function careerStarBatScalars(bat) {
+    const t = bat && bat.tat; if (!t || t.con == null) return null;
+    return { contact: clamp(1 - clamp((t.con - 65) * 0.0010 + (t.eye - 65) * 0.0004, -0.05, 0.10), 0.90, 1.06), pow: clamp((t.pow - 65) * 0.0011, -0.03, 0.05) };
+  }
+  function careerStarBatRoll(bat, r) {
+    if (!(S.careerOn && S.career && S.career.league === "kbo") || !bat || !bat.tat) return r;
+    if (careerIsUserBatter(bat)) return r;
+    const t = bat.tat;
+    const f = clamp(1 - (t.con - 65) * 0.0011 - (t.pow - 65) * 0.0007 - (t.eye - 65) * 0.0004, 0.86, 1.10);
+    return clamp(r * f, 0.0005, 0.9995);
+  }
+
+  // ── 순위표 · 일정 (현재 리그) ─────────────────────────────────
+  function careerStandingTeamPool(c) {
+    if (c.league === "kbo") return CAREER_CLUBS.kbo.map(function (x) { return x.id; });
+    if (c.league === "mlb") {
+      const own = careerClub(c.club); const div = own ? own.region : null;
+      const list = CAREER_CLUBS.mlb.filter(function (x) { return x.region === div; }).map(function (x) { return x.id; });
+      return list.length ? list : CAREER_CLUBS.mlb.slice(0, 5).map(function (x) { return x.id; });
+    }
+    const own = careerClub(c.club); const reg = own ? own.region : null;
+    const same = CAREER_CLUBS.hs.filter(function (x) { return x.id !== c.club && x.region === reg; }).map(function (x) { return x.id; });
+    const others = CAREER_CLUBS.hs.filter(function (x) { return x.id !== c.club && x.region !== reg; }).map(function (x) { return x.id; });
+    const pool = [c.club];
+    for (let i = 0; same.length && pool.length < 8 && i < same.length * 2; i++) pool.push(same[(careerHash(c.club) + i * 3) % same.length]);
+    for (let i = 0; others.length && pool.length < 8 && i < others.length * 2; i++) pool.push(others[(careerHash(c.club + ":" + i) + i * 7) % others.length]);
+    return pool.filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 8);
+  }
+  function careerBuildSeason(c) {
+    const pool = careerStandingTeamPool(c);
+    const teams = pool.map(function (id) { return { id: id, w: 0, l: 0 }; });
+    const opp = pool.filter(function (id) { return id !== c.club; });
+    const n = Math.max(1, careerSeasonLen(c));
+    const schedule = [];
+    const off = careerHash(c.club + ":" + (c.year || 1)) % Math.max(1, opp.length);
+    const step = opp.length >= 9 ? 2 : 1;
+    for (let i = 0; i < n; i++) schedule.push({ oppId: opp.length ? opp[(off + i * step) % opp.length] : c.club, result: null, score: null, done: false });
+    return { league: c.league, club: c.club, year: c.year || 1, teams: teams, schedule: schedule };
+  }
+  function careerEnsureSeason(c) {
+    if (!c) return null;
+    const wantYear = c.pending ? Math.max(1, (c.year || 1) - 1) : (c.year || 1);
+    const st = c.standings;
+    if (!st || !Array.isArray(st.teams) || !Array.isArray(st.schedule) || st.club !== c.club || st.league !== c.league || st.year !== wantYear) {
+      c.standings = careerBuildSeason(c);
+    }
+    return c.standings;
+  }
+  function careerNextOpponentId(c) { const st = careerEnsureSeason(c); const i = Math.min(c.games || 0, st.schedule.length - 1); return st.schedule[i] ? st.schedule[i].oppId : null; }
+  function careerSimLeagueRound(c, st) {
+    const teams = st.teams; if (teams.length < 2) return;
+    for (let r = 0; r < 2; r++) {
+      const ids = teams.map(function (t) { return t.id; }).filter(function (id) { return id !== c.club; });
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+      for (let i = 0; i + 1 < ids.length; i += 2) {
+        const a = ids[i], b = ids[i + 1];
+        const sa = careerClubStrength(a), sb = careerClubStrength(b);
+        const ta = st.teams.find(function (t) { return t.id === a; }), tb = st.teams.find(function (t) { return t.id === b; });
+        if (!ta || !tb) continue;
+        if (Math.random() < sa / (sa + sb)) { ta.w++; tb.l++; } else { tb.w++; ta.l++; }
+      }
+    }
+  }
+  function careerStandingsView(c) {
+    const st = careerEnsureSeason(c);
+    const rows = st.teams.map(function (t) { return { id: t.id, w: t.w, l: t.l, gp: t.w + t.l, pct: (t.w + t.l) > 0 ? t.w / (t.w + t.l) : 0 }; });
+    rows.sort(function (a, b) { return (b.pct - a.pct) || (b.w - a.w) || (a.id === c.club ? -1 : 1); });
+    const lead = rows[0] || { w: 0, l: 0 };
+    rows.forEach(function (r, i) { r.rank = i + 1; r.gb = Math.max(0, ((lead.w - r.w) + (r.l - lead.l)) / 2); });
+    return rows;
+  }
+  function careerScheduleView(c) {
+    const st = careerEnsureSeason(c);
+    return st.schedule.map(function (g, i) {
+      return { no: i + 1, oppId: g.oppId, oppName: careerClubName(g.oppId), oppShort: careerClubShort(g.oppId), oppColor: careerClubColor(g.oppId), result: g.result, score: g.score, done: !!g.done, next: !g.done && i === Math.min(c.games || 0, st.schedule.length - 1) };
+    });
+  }
+  function careerRecordSeasonResult(c, result, idx) {
+    const st = careerEnsureSeason(c);
+    const g = st.schedule[Math.min(idx, st.schedule.length - 1)]; if (!g || g.done) return;
+    const res = result === "draw" ? "무" : ((result === "win" || result === "walkoff") ? "승" : "패");
+    g.done = true; g.result = res; g.score = (S.runs.home || 0) + ":" + (S.runs.away || 0);
+    const me = st.teams.find(function (t) { return t.id === c.club; }), opp = st.teams.find(function (t) { return t.id === g.oppId; });
+    if (me) { if (res === "승") me.w++; else if (res === "패") me.l++; }
+    if (opp) { if (res === "승") opp.l++; else if (res === "패") opp.w++; }
+    careerSimLeagueRound(c, st);
+    if (!c.streak || typeof c.streak !== "object") c.streak = { type: null, n: 0 };
+    const t = res === "승" ? "W" : (res === "패" ? "L" : null);
+    if (t && c.streak.type === t) c.streak.n++; else { c.streak.type = t; c.streak.n = t ? 1 : 0; }
+    const rs = S.rttsStats || {};
+    c.lastGame = { result: res, score: g.score, oppId: g.oppId, year: c.year || 1, no: idx + 1, errors: c.pos === "P" ? 0 : (rs.errors || 0), great: c.pos === "P" ? 0 : (rs.great || 0) };
+  }
+
+  // ── 계약서: 기간 · 연봉 · 팀 순위 · 구단 한 줄 평가 ─────────────
+  function careerSalaryBase(league, ovr) {
+    const o = clamp(Number(ovr) || 60, 30, 99);
+    if (league === "kbo") return Math.round((3000 + Math.max(0, o - 60) * 190) / 50) * 50;
+    if (league === "mlb") return Math.round((12000 + Math.max(0, o - 72) * 2600) / 500) * 500;
+    return 0;
+  }
+  function careerTermsFor(c, opt, kind, grade) {
+    const league = opt.league || (c && c.league) || "kbo";
+    const ovr = c ? careerOvr(c) : 60;
+    const g = grade || (c && c.lastGrade) || "C";
+    const gradeMul = { S: 1.30, A: 1.16, B: 1.04, C: 0.96, D: 0.90, E: 0.84, F: 0.78 }[g] || 0.95;
+    let years = 1, salary = 0;
+    if (league === "hs") { years = 1; salary = 0; }
+    else if (kind === "promote") { years = league === "kbo" ? 2 : 3; salary = Math.max(600, Math.round(careerSalaryBase(league, ovr) * 0.92 / 50) * 50); }
+    else if (kind === "transfer") { years = (g === "S" || g === "A") ? 3 : 2; salary = Math.round(careerSalaryBase(league, ovr) * 1.12 * gradeMul / 50) * 50; }
+    else { years = (g === "S" || g === "A" || g === "B") ? 2 : 1; salary = Math.round(careerSalaryBase(league, ovr) * gradeMul / 50) * 50; }
+    return { years: years, salary: salary, rank: careerClubRankHint(opt.id) };
+  }
+  function careerDecorateOffer(p, opt, kind) {
+    if (!opt) return;
+    if (opt.years == null || opt.salary == null) {
+      const t = careerTermsFor(career || S.career, opt, kind, p && p.grade);
+      opt.years = t.years; opt.salary = t.salary; opt.rank = t.rank;
+    }
+    if (opt.rank == null) opt.rank = careerClubRankHint(opt.id);
+    if (!opt.evalLine) { const cb = careerClub(opt.id); opt.evalLine = opt.tag || (cb && cb.tag) || "전통의 명문 구단"; }
+  }
+
+  // ── 커뮤니티(팬·기자 인터넷 글) ───────────────────────────────
+  function careerCommSrcCls(src) { return src === "뉴스" ? "news" : src === "엠팍" ? "mp" : src === "에펨코" ? "fm" : "yg"; }
+  function careerCommAdd(c, post) {
+    if (!c) return null;
+    if (!Array.isArray(c.community)) c.community = [];
+    const p = Object.assign({ id: "c" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), src: "엠팍", tag: "잡담", time: "방금 전", likes: 5 + Math.floor(Math.random() * 60), comments: [] }, post || {});
+    p.srcCls = careerCommSrcCls(p.src);
+    c.community.unshift(p);
+    if (c.community.length > 24) c.community.length = 24;
+    return p;
+  }
+  function careerCommFlag(c, key) { if (!Array.isArray(c.commFlags)) c.commFlags = []; if (c.commFlags.indexOf(key) >= 0) return false; c.commFlags.push(key); if (c.commFlags.length > 80) c.commFlags = c.commFlags.slice(-80); return true; }
+  function careerCommAddState(c) {
+    const h = c.history && c.history.length ? c.history[c.history.length - 1] : null;
+    if (h && careerCommFlag(c, "grade:" + h.year + ":" + h.grade + ":" + h.club)) {
+      const g = h.grade;
+      const tbl = {
+        S: ["역대급 시즌!", "리그를 지배했다 — 만장일치 시즌 MVP급 활약", "올 시즌 " + c.name + " 폼 미쳤다"],
+        A: ["A등급 시즌!", "리그 최상위권 활약 — 다음 계약서가 기다린다", "이 정도면 확실한 주전"],
+        B: ["B등급 시즌", "준수한 시즌 보냈다 — 성장세면 다음은 A 각", "무난하게 자기 몫은 해냈다"],
+        C: ["C등급 시즌", "기복은 있지만 가능성은 보였다", "아직 갈 길이 멀다"],
+        D: ["D등급 시즌", "기대 이하 — 비시즌 특타 필요하다", "폼이 흔들렸다"],
+        E: ["E등급 시즌", "사실상 시즌 망쳤다… 반등 필요", "전지훈련부터 다시 시작해야"],
+        F: ["F등급 시즌…", "이 정도면 방출 이야기 나올 수준", "심각하다. 근본적인 수정 필요"]
+      };
+      const t = tbl[g] || tbl.C;
+      careerCommAdd(c, { src: (g === "S" || g === "F") ? "야갤" : "엠팍", tag: "시즌 평가", title: "[" + careerClubShort(h.club) + "] " + c.name + " " + h.year + "년차 " + g + "등급 평가 — " + t[0], body: t[1] + ". (" + h.score + "점 · OVR " + h.ovr + (h.next && h.next !== h.club ? " → " + careerClubShort(h.next) + " 이적" : "") + ")", comments: [t[2], g === "S" ? "계약서 미쳤겠다" : (g === "F" ? "팬 미쳐버리겠다" : "다음 시즌이 더 중요")] });
+    }
+    const st = c.streak || {};
+    if (st.type === "W" && (st.n || 0) >= 2 && careerCommFlag(c, "streak:W:" + (st.n >= 3 ? 3 : 2) + ":" + (c.games || 0) + ":" + (c.year || 1))) {
+      careerCommAdd(c, { src: "야갤", tag: "분위기", title: "🔥 " + careerClubShort(c.club) + " " + st.n + "연승 가도! " + c.name + "도 분위기 탔다", body: "팀이 미친 듯이 이긴다. " + c.name + "의 수비가 경기 흐름을 바꿨다는 분석.", comments: ["가을야구 가자!!", "이대로만 가면 우승 각"] });
+    }
+    if (st.type === "L" && (st.n || 0) >= 2 && careerCommFlag(c, "streak:L:" + (st.n >= 3 ? 3 : 2) + ":" + (c.games || 0) + ":" + (c.year || 1))) {
+      careerCommAdd(c, { src: "야갤", tag: "분위기", title: "😩 " + careerClubShort(c.club) + " " + st.n + "연패 늪… " + c.name + "까지 침묵", body: "타선이 터지지 않는다. 팬들은 라인업 교체를 요구하는 중.", comments: ["오늘도 졌다", "감독 뭐하냐"] });
+    }
+    const lg = c.lastGame;
+    if (lg && lg.errors > 0 && careerCommFlag(c, "err:" + (lg.year || 1) + ":" + (lg.no || 0))) {
+      careerCommAdd(c, { src: "엠팍", tag: "실책", title: "❌ " + c.name + " 실책… 어려운 타구도 아니었는데", body: "글러브를 맞고 공이 빠졌다. 팬들 탄식이 흘러나왔다.", comments: ["저건 좀 심했다", "다음 경기에서 만회하자"] });
+    }
+    if (lg && lg.great > 0 && careerCommFlag(c, "great:" + (lg.year || 1) + ":" + (lg.no || 0))) {
+      careerCommAdd(c, { src: "엠팍", tag: "호수비", title: "🧤 " + c.name + " 다이빙 캐치 — 오늘의 호수비각", body: "몸을 던지는 수비로 안타 하나를 지워냈다. 영상이 벌써 난리다.", comments: ["이게 프로다", "내야가 든든하다"] });
+    }
+    const m = careerMil(c);
+    if (m && m.status === "none" && careerMilCanAct(c) && careerAge(c) >= 22 && careerCommFlag(c, "mil:ask:" + Math.min(3, careerAge(c) - 21))) {
+      careerCommAdd(c, { src: "엠팍", tag: "병역", title: "❓ " + c.name + " 군대는 언제 가나요? 팬들 갑론을박", body: "상무 입대설과 아시안게임 도전설이 동시에 흘러나온다. OVR이 높으면 아시안게임 면제 카드가 낫다는 의견이 많다.", comments: ["상무 가면 경기 감각 살려서 좋다", "아시안게임 가서 금메달 따오자"] });
+    }
+    if (m && m.status === "none" && m.defer && careerCommFlag(c, "mil:defer:" + (c.year || 1))) {
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: c.name + ", 병역 보류 선언… \"아시안게임 금메달로 면제 받겠다\"", body: "국가대표 승선을 노리는 상황. 대표팀에서 우승하면 병역 면제, 탈락하면 미필로 남는다.", comments: ["멘탈 강하다", "꼭 금메달 따라!"] });
+    }
+    if (m && m.status === "exempt" && careerCommFlag(c, "mil:exempt")) {
+      careerCommAdd(c, { src: "뉴스", tag: "병역", title: "[속보] " + c.name + " 아시안게임 금메달 → 병역 면제 확정!", body: "병역 걱정 없는 커리어가 됐다. \"이제 야구에만 집중하겠다\" 소감.", comments: ["부럽다 진짜 ㅋㅋ", "축하합니다!!"] });
+    }
+    if (m && m.status === "done" && careerCommFlag(c, "mil:done:" + (c.year || 1))) {
+      careerCommAdd(c, { src: "엠팍", tag: "병역", title: "🎉 " + c.name + " 제대 — 군필 복귀전 기대감", body: "복무를 마치고 돌아온다. 공백을 딛고 폼을 되찾으면 팀 전력에 큰 힘이 된다는 평가.", comments: ["군필 폼 기대해봅니다", "전역 후 첫 홈런 가자"] });
+    }
+    if (c.pending && Array.isArray(c.pending.offers) && c.pending.offers.length && careerCommFlag(c, "rumor:" + (c.pending.year || 1) + ":" + c.pending.verdict)) {
+      const names = c.pending.offers.map(function (o) { return o.short || o.name; }).join(", ");
+      const stay = c.pending.stayOption ? (" vs " + (c.pending.stayOption.short || c.pending.stayOption.name) + " 잔류") : "";
+      careerCommAdd(c, { src: "야갤", tag: "계약", title: "✍️ [계약서 루머] " + c.name + ", " + names + stay + "… 어디에 사인할까", body: c.pending.verdict === "promoted" ? "상위 무대 영입 오퍼가 도착했다. 계약 기간과 연봉을 따져봐야 한다." : "이적 오퍼가 쏟아진다. 잔류가 유리할까, 이적이 나을까.", comments: ["연봉 보고 가자", "주전 보장되는 곳으로"] });
+    }
+    if (c.league === "kbo" && careerOvr(c) >= 75 && careerCommFlag(c, "mlb:" + (c.year || 1))) {
+      careerCommAdd(c, { src: "뉴스", tag: "MLB", title: "[스카우트 포착] MLB 구단 스카우트, " + c.name + " 집중 관찰", body: "메이저리그 수개 구단 스카우트가 최근 경기 직관 명단에 이름을 올렸다. 포스팅 요건(OVR 72+)을 이미 넘긴 상태.", comments: ["메이저 가서도 통할까", "포스팅 가즈아"] });
+    }
+  }
+  function careerCommEnsure(c) {
+    if (!c) return;
+    if (!Array.isArray(c.community)) c.community = [];
+    if (!c.community.length) {
+      if (c.league === "hs") {
+        careerCommAdd(c, { src: "엠팍", tag: "고교", title: "[" + careerClubShort(c.club) + "] " + c.pos + " " + c.name + ", 스카우트 리포트 '전국 상위권 유망주'", body: "수비 첫발과 어깨가 이미 프로급이라는 평가. 타격까지 자리 잡으면 KBO 드래프트 상위 지명이 확실시된다는 전망.", comments: ["이 친구 진짜 크는 중", "우리 팀 지명 가자 ㅋㅋ"] });
+        careerCommAdd(c, { src: "에펨코", tag: "떡밥", title: careerClubShort(c.club) + " " + c.name + " KBO 지명 가능할까?", body: "고교 시즌 평가만 잘 받으면 된다고 봄. OVR 60을 넘기면 드래프트 지명 조건 충족.", comments: ["지명은 가겠지 ㅋㅋ", "성적도 돼야 함"] });
+      } else if (c.league === "kbo") {
+        careerCommAdd(c, { src: "엠팍", tag: "입단", title: "[" + careerClubShort(c.club) + "] " + c.name + " 입단 — 신인왕 후보로 점찍었다", body: careerClubShort(c.club) + "가 " + c.name + "을(를) 주전 경쟁에 바로 투입한다. OVR " + careerOvr(c) + ", 훈련태도 좋다는 소문.", comments: ["첫 시즌 기대된다", "주전 자리 꼭 잡자"] });
+        careerCommAdd(c, { src: "야갤", tag: "떡밥", title: "신인 " + c.name + " 보고서 — \"수비는 이미 프로급\"", body: "스카우트 리포트에는 \"첫발과 송구가 좋고, 타격은 시즌을 거치며 늘 것\"이라고 적혀 있다.", comments: ["수비 좋으면 주전 금방 찬다", "타격만 터지면 대박"] });
+      } else {
+        careerCommAdd(c, { src: "뉴스", tag: "MLB", title: c.name + ", " + careerClubShort(c.club) + " 입단… \"메이저에서 증명하겠다\"", body: "한국에서 이름을 날린 뒤 당당히 메이저 무대를 밟았다. OVR " + careerOvr(c) + ".", comments: ["메이저 가는 선수들 대단", "잘 적응하길"] });
+        careerCommAdd(c, { src: "엠팍", tag: "MLB", title: "MLB " + careerClubShort(c.club) + " " + c.name + " 스카우팅 리포트", body: "수비와 주력은 이미 메이저 평균 이상. 타격 생산성만 받쳐 주면 주전 각.", comments: ["MLB도 가는구나", "여기서도 잘하자"] });
+      }
+    }
+    careerCommAddState(c);
+  }
+  function careerCommMore(c) {
+    if (!c) return null;
+    const m = careerMil(c); const L = CAREER_LEAGUES[c.league];
+    const pool = [];
+    if (c.league === "hs") {
+      pool.push({ src: "엠팍", tag: "고교", title: "[" + careerClubShort(c.club) + "] " + c.name + " 타격 폼 물올랐다… 프로 스카우트 줄줄이", body: "최근 3경기 연속 강한 타구. 하체 중심 이동이 좋아졌다는 지적.", comments: ["폼 진짜 예쁘다", "지명 확정 가자"] });
+      pool.push({ src: "에펨코", tag: "유망주", title: careerClubShort(c.club) + " " + c.pos + " " + c.name + ", 전국 대회에서 눈도장", body: "수비 범위가 넓다는 평가. 어깨도 좋아 보인다.", comments: ["상위 지명 각", "내년 시즌이 기대된다"] });
+    } else {
+      pool.push({ src: "엠팍", tag: "분석", title: "데이터로 본 " + c.name + " — " + L.short + " " + (c.year || 1) + "년차 지표", body: "경기당 처리 " + ((c.season.po || 0) + (c.season.a || 0)) + ", 실책 " + (c.season.errors || 0) + ". 안정감이 붙었다는 분석.", comments: ["숫자가 말해준다", "이대로만 가자"] });
+      pool.push({ src: "야갤", tag: "토론", title: c.name + " vs 리그 동포지션 비교 — 누가 낫냐?", body: "수비는 " + c.name + "이 낫다는 글이 많고, 타격은 아직 논쟁 중.", comments: ["무조건 " + c.name, "타격은 좀 더 봐야"] });
+      pool.push({ src: "뉴스", tag: "인터뷰", title: "\"" + c.name + "\" 훈련 비화 — 집중 훈련으로 바뀐 것", body: "쉬는 날도 개인 훈련을 놓지 않는다는 후문이다.", comments: ["노력형은 안 망한다", "존경합니다"] });
+    }
+    if (m && m.status === "none") pool.push({ src: "엠팍", tag: "병역", title: c.name + " 병역 선택은? — \"" + (m.defer ? "아시안게임 간다는데" : "아직 미정") + "\"", body: "팬들은 빠른 정리를 바라는 분위기. OVR " + careerOvr(c) + ".", comments: ["아시안게임 금메달 가자", "상무도 좋은 선택"] });
+    if (m && (m.status === "sangmu" || m.status === "active")) pool.push({ src: "뉴스", tag: "병역", title: c.name + (m.status === "sangmu" ? " 상무 복무 중… 구단 \"돌아오면 바로 쓴다\"" : " 현역 복무 중… 복귀 날짜만 기다린다"), body: "복무 중 기량 유지가 관건이다.", comments: ["얼른 돌아와", "건강하게 제대해"] });
+    if (c.league === "kbo" && careerOvr(c) >= 72) pool.push({ src: "뉴스", tag: "MLB", title: "MLB 포스팅 가능성? — " + c.name + " 스카우트 관심", body: "포스팅 요건 OVR 72를 넘긴 상태. 시즌 성적이 관건.", comments: ["메이저 가자!", "포스팅 금액 궁금하다"] });
+    const recentTitles = (c.community || []).slice(0, 4).map(function (p) { return p.title; });
+    const fresh = pool.filter(function (p) { return recentTitles.indexOf(p.title) < 0; });
+    const cand = fresh.length ? fresh : pool;
+    const pick = cand[Math.floor(Math.random() * cand.length)];
+    const added = careerCommAdd(c, pick);
+    saveCareer();
+    return added;
+  }
+  function careerCommOpinion(c) {
+    const m = careerMil(c), out = [];
+    if (c.league === "hs") out.push({ t: "고교 유망주 주목도", b: c.name + " — 스카우트 평가 " + (careerOvr(c) >= 60 ? "상위 지명권" : "지명 가능권") + " (OVR " + careerOvr(c) + ")" });
+    else if (c.league === "kbo") out.push({ t: "리그 내 입지", b: careerClubName(c.club) + " " + c.pos + " — OVR " + careerOvr(c) + " (" + careerOvrGrade(careerOvr(c)) + "등급)" });
+    else out.push({ t: "MLB 입지", b: careerClubName(c.club) + " " + c.pos + " — OVR " + careerOvr(c) + (c.goals && c.goals.allStar ? " · 올스타 달성" : " · 올스타 도전") });
+    if (m.status === "none") {
+      const h = careerHash(c.name);
+      out.push({ t: "병역 여론", b: m.defer ? "병역 보류 중 — '아시안게임 우승 가자' 여론이 다수" : ("'아시안게임 도전 " + (35 + h % 20) + "% vs 상무 입대 " + (30 + (h >> 3) % 20) + "%'") });
+    } else if (m.status === "exempt") out.push({ t: "병역 여론", b: "\"면제 확정, 이제 야구만 하자\"" });
+    else if (m.status === "done") out.push({ t: "병역 여론", b: "\"군필 폼 기대된다\"" });
+    else out.push({ t: "병역 여론", b: (m.status === "sangmu" ? "상무" : "현역") + " 복무 중 — \"제대하면 주전 각\"" });
+    const h = c.history && c.history.length ? c.history[c.history.length - 1] : null;
+    out.push({ t: "최신 여론", b: h ? (h.year + "년차 " + h.grade + "등급 평가 · " + (c.streak && c.streak.type ? ((c.streak.type === "W" ? "최근 " + c.streak.n + "연승" : "최근 " + c.streak.n + "연패") + " 분위기") : "다음 시즌 기대")) : "고교 시즌 첫 평가를 기다리는 중" });
+    return out.slice(0, 3);
+  }
+
+  // ── 허브 렌더링 ──────────────────────────────────────────────
+  let hubTab = "home";
+  let hubOpenFlag = false;
+  function openCareerHub(tab) {
+    if (!career) return false;
+    hubOpenFlag = true;
+    if (tab && ["home", "train", "stand", "mil", "comm"].indexOf(tab) >= 0) hubTab = tab;
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      if (!titleActive) enterTitle();
+      document.body.classList.add("hub-open");
+      closeTitlePanel();
+    }
+    if (career.pending && (!careerResult || !careerResult.seasonEnd)) careerResult = career.pending;   // 6차: 새로고침 뒤에도 계약서 카드 복원
+    careerCommEnsure(career);
+    renderCareerHub();
+    if (typeof playSound === "function") playSound("ui");
+    return true;
+  }
+  function closeCareerHub() {
+    hubOpenFlag = false;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("hub-open");
+    refreshTitleUI();
+  }
+  function careerHubSetTab(tab) {
+    if (["home", "train", "stand", "mil", "comm"].indexOf(tab) < 0) return false;
+    hubTab = tab; renderCareerHub(); return true;
+  }
+  function careerHubTopHtml(c) {
+    const L = CAREER_LEAGUES[c.league], ovr = careerOvr(c), og = careerOvrGrade(ovr), m = careerMil(c);
+    const $ = function (id) { return document.getElementById(id); };
+    const set = function (id, txt) { const el = $(id); if (el) el.textContent = txt; };
+    set("hub-club-short", careerClubShort(c.club));
+    const badge = $("hub-club-badge"); if (badge) { const i = badge.querySelector("i"); if (i) i.style.background = careerClubColor(c.club); }
+    set("hub-name", c.name);
+    set("hub-meta", c.pos + " · " + careerAge(c) + "세 · " + (c.year || 1) + "년차");
+    set("hub-league", L.short);
+    set("hub-ovr", String(ovr));
+    const ogEl = $("hub-ovr-grade"); if (ogEl) { ogEl.textContent = og; ogEl.className = "g-" + og.toLowerCase(); }
+    const mc = $("hub-mil-chip"); if (mc) { mc.textContent = careerMilLabel(c); mc.className = "hub-chip hub-mil-chip " + careerMilChipClass(c); }
+    set("hub-salary", careerSalaryLabel(c));
+    const pb = $("hub-play-btn");
+    if (pb) {
+      if (c.pending) pb.textContent = "계약서 선택 ✍️";
+      else if (m.status === "sangmu" || m.status === "active") pb.textContent = "복무 시즌 진행 ▶";
+      else pb.textContent = "다음 경기 시작 ▶";
+    }
+  }
+  function careerHubHomeHtml(c) {
+    const L = CAREER_LEAGUES[c.league], ovr = careerOvr(c), og = careerOvrGrade(ovr), isP = c.pos === "P";
+    let out = "";
+    if (c.pending) {
+      const p = c.pending;
+      out += `<div class="hub-card wide hb-pending" id="hub-pending">` +
+        `<div class="hub-card-title"><span>✍️ 계약서 사인 대기 — ${(p.year || 1)}년차 ${p.grade}등급 ${p.score}점</span><small>${p.verdict === "promoted" ? (p.from === "hs" ? "KBO 드래프트 지명" : "MLB 영입 오퍼") : "재계약 또는 이적"}</small></div>` +
+        `<div class="hb-pend-title">${commEsc(careerClubTitleText(p))}</div>` +
+        `<div class="club-list hb-pend-list" id="hub-club-list">${careerClubOptionsHtml(p)}</div></div>`;
+    }
+    const keys = careerStatKeys(c.pos);
+    const bars = keys.map((k) => { const v = c.stats[k]; const pct = Math.round(clamp((v - CAREER_STAT_MIN) / (CAREER_STAT_MAX - CAREER_STAT_MIN), 0, 1) * 100);
+      return `<div class="hb-stat"><span class="sk">${CAREER_STAT_LABEL[k]}</span><span class="sbar"><i style="width:${pct}%"></i></span><b>${v}</b></div>`; }).join("");
+    const tr = careerTrainingOption(c.pos, c.training);
+    const t = c.total || zeroCareerStats();
+    const totTxt = isP
+      ? `통산 <b>${t.games || 0}</b>경기 · 탈삼진 <b>${t.k || 0}</b> · 승 <b>${t.wins || 0}</b> · 방어율 <b>${(t.outs || 0) > 0 ? careerEra(t).toFixed(2) : "—"}</b>`
+      : `통산 <b>${t.games || 0}</b>경기 · 처리 <b>${careerPoA(t)}</b> · 실책 <b>${t.errors || 0}</b> · 수비율 <b>${(careerPoA(t) + (t.errors || 0)) > 0 ? fpctText(careerFpct(t)) : "—"}</b>`;
+    out += `<div class="hub-card hb-stats${c.pending ? " wide" : ""}">` +
+      `<div class="hub-card-title"><span>선수 스텟 <small>기준 60 = ×1.00</small></span><span class="hb-ovr">OVR <b>${ovr}</b><em class="${careerGradeClass(og)}">${og}</em></span></div>` +
+      `<div class="hb-bars">${bars}</div>` +
+      `<div class="hb-lines"><span>집중 훈련 <b>${commEsc(tr.name)}</b> (${commEsc(tr.desc)})</span><span>${totTxt}</span></div></div>`;
+    const prog = Math.min(c.games || 0, L.games), left = Math.max(0, L.games - (c.games || 0));
+    let reqHtml = "";
+    if (c.league !== "mlb") reqHtml = careerReqs(c.league, c.pos, c.season, ovr).map(reqRowHtml).join("");
+    else reqHtml = careerMlbGoals(c).map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(c.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기")}</em></div></div>`).join("");
+    const hist = (c.history || []).slice(-6).map((h) => `<span>${h.year}년 · ${careerClubShort(h.club)} · <em>${h.grade}</em> ${h.score}${h.next && h.next !== h.club ? " → " + careerClubShort(h.next) : ""}</span>`).join("");
+    if (!c.pending) out += `<div class="hub-card hb-goal">` +
+      `<div class="hub-card-title"><span>${c.league === "mlb" ? "MLB 도전 목표" : L.goal + " 승급 심사"}</span><small>${c.league === "mlb" ? ("MLB " + (c.games || 0) + "경기") : (prog + "/" + L.games + "경기 · " + left + "경기 남음")}</small></div>` +
+      `<div class="hb-prog"><i style="width:${Math.round(clamp(prog / Math.max(1, L.games), 0, 1) * 100)}%"></i></div>` +
+      `<div class="hb-reqs">${reqHtml || '<div class="cs-note">시즌 결산 때 심사</div>'}</div>` +
+      `<div class="hub-card-sub">최근 연도 평가</div><div class="hb-hist">${hist || "<span>아직 결산 기록 없음</span>"}</div>` +
+      `<div class="cs-note">승격·영입 ${c.promos || 0}회 · 잔류 ${c.fails || 0}회 · 매년 결산 후 계약서 사인</div></div>`;
+    return out;
+  }
+  function careerHubTrainHtml(c) {
+    const list = careerTrainingList(c.pos); const cur = careerTrainingKey(c);
+    const opts = list.map((o) => `<button class="hb-train-opt${o.key === cur ? " on" : ""}" data-train="${o.key}" type="button"><b>${commEsc(o.name)}</b><small>${commEsc(o.desc)}</small></button>`).join("");
+    const curLine = cur === "none" ? `<div class="hb-train-cur"><b>미선택</b><span>위에서 집중 훈련을 하나 골라 주세요 — 고른 항목에 시즌 결산 보너스가 붙습니다</span><em>보너스 없음</em></div>` : "";
+    const co = careerTrainingOption(c.pos, cur);
+    const keys = careerStatKeys(c.pos); const bonus = careerTrainingBonus(c.pos, cur);
+    const bonusText = keys.filter((k) => bonus[k]).map((k) => CAREER_STAT_LABEL[k] + " +" + bonus[k]).join(" · ");
+    const preview = keys.map((k) => `<span><b>${CAREER_STAT_LABEL[k]}</b> ${c.stats[k]}${bonus[k] ? `<em>+${bonus[k]}</em>` : ""}</span>`).join("");
+    return `<div class="hub-card hb-train">` +
+      `<div class="hub-card-title"><span>🎯 집중 훈련 — 무엇을 집중할까?</span><small>시즌 결산 때 추가 성장</small></div>` +
+      `<div class="hb-train-grid">${opts}</div></div>` +
+      `<div class="hub-card hb-train-plan">` +
+      `<div class="hub-card-title"><span>이번 시즌 훈련 계획</span><small>${cur === "none" ? "아직 미선택" : (commEsc(co.name) + " · " + commEsc(co.sub || ""))}</small></div>` +
+      (curLine || `<div class="hb-train-cur"><b>${commEsc(co.name)}</b><span>${commEsc(co.desc)}</span><em>${commEsc(bonusText)}</em></div>`) +
+      `<div class="hb-train-preview">${preview}</div>` +
+      `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. 선택은 자동 저장.</div>` +
+      `<div class="hub-card-sub">등급별 기본 성장</div><div class="hb-grade-row"><span>S <b>+5</b></span><span>A <b>+4</b></span><span>B <b>+3</b></span><span>C <b>+2</b></span><span>D <b>+1</b></span><span>E <b>±0</b></span><span>F <b>−1</b></span></div>` +
+      `</div>`;
+  }
+  function careerHubStandHtml(c) {
+    const L = CAREER_LEAGUES[c.league]; const m = careerMil(c);
+    const rows = careerStandingsView(c); const sched = careerScheduleView(c);
+    const tb = rows.map((r) => `<div class="hb-tr${r.id === c.club ? " me" : ""}"><span class="rk">${r.rank}</span><span class="tm"><i style="background:${careerClubColor(r.id)}"></i><b>${commEsc(careerClubShort(r.id))}</b></span><span>${r.w}</span><span>${r.l}</span><span>${r.gp > 0 ? r.pct.toFixed(3).replace(/^0/, "") : ".000"}</span><span>${r.rank === 1 ? "-" : r.gb.toFixed(1)}</span></div>`).join("");
+    const sch = sched.map((g) => {
+      const resCls = g.result === "승" ? " win" : (g.result === "패" ? " lose" : (g.result === "무" ? " draw" : ""));
+      const small = g.next ? "다음 경기" : (g.done ? "" : "예정");
+      return `<div class="hb-sched-row${g.next ? " next" : ""}"><span class="no">${g.no}차전</span><span class="opp"><i style="background:${g.oppColor}"></i><b>${commEsc(g.oppShort)}</b>${small ? `<small>${small}</small>` : ""}</span><span class="res${resCls}">${g.done ? (g.result + (g.score ? " " + g.score : "")) : (g.next ? "▶" : "-")}</span></div>`;
+    }).join("");
+    const inService = m.status === "sangmu" || m.status === "active";
+    const yr = c.pending ? Math.max(1, (c.year || 1) - 1) : (c.year || 1);
+    return `<div class="hub-card hb-stand">` +
+      `<div class="hub-card-title"><span>🏆 ${L.name} 순위표</span><small>${yr}년차 · ${rows.length}개 팀</small></div>` +
+      `<div class="hb-table"><div class="hb-tr hd"><span>순위</span><span>팀</span><span>승</span><span>패</span><span>승률</span><span>GB</span></div>${tb}</div>` +
+      `<div class="cs-note">내 팀 ${commEsc(careerClubName(c.club))} 강조 · 경기가 끝나면 리그 전체 승패가 갱신</div></div>` +
+      `<div class="hub-card hb-sched">` +
+      `<div class="hub-card-title"><span>📅 이번 시즌 경기 일정</span><small>${(c.games || 0)}/${careerSeasonLen(c)} 경기</small></div>` +
+      `<div class="hb-sched-list">${sch}</div>` +
+      `<div class="cs-note">${inService ? "복무 중 — 이번 시즌 경기는 진행되지 않습니다" : "내 팀 경기 결과와 함께 다른 구단 경기도 가상 시뮬로 반영"}</div></div>`;
+  }
+  function careerHubMilHtml(c) {
+    const m = careerMil(c); const age = careerAge(c); const ovr = careerOvr(c);
+    const st = m.status; const canAct = careerMilCanAct(c); const label = careerMilLabel(c); const remain = careerMilRemain(c);
+    let desc = "";
+    if (!canAct) desc = "고교 재학 중 — KBO에 진출(졸업)하면 입대 · 보류 · 아시안게임 도전을 선택할 수 있습니다.";
+    else if (st === "none" && m.defer) desc = "병역 보류 중 — 아시안게임 대표팀에서 우승하면 병역 면제! 탈락하면 미필로 남고, 만 " + CAREER_MIL.MAX_AGE + "세를 넘기면 강제 입대됩니다.";
+    else if (st === "none") desc = "미필 — 만 " + CAREER_MIL.MAX_AGE + "세까지 면제 기회가 있습니다. 지금 입대하거나, 병역을 보류하고 아시안게임에 도전하세요.";
+    else if (st === "sangmu") desc = "상무 복무 중 — 복무 시즌을 진행하면 군필이 되며, 복무 중 전 스텟 +1 성장합니다.";
+    else if (st === "active") desc = "현역 복무 중 — 복무 시즌을 진행하면 군필이 되며, 전 스텟 −1 됩니다.";
+    else if (st === "done") desc = "군필 — 병역 걱정 없이 커리어에 집중할 수 있습니다.";
+    else desc = "병역 면제 — 아시안게임 금메달로 병역이 면제되었습니다!";
+    let actions = "";
+    if (canAct && st === "none") {
+      const sangmuOk = ovr >= CAREER_MIL.SANGMU_OVR && !m.defer;
+      actions += `<button class="hb-mil-btn" data-mil="sangmu"${sangmuOk ? "" : " disabled"} type="button"><b>🪖 상무 입대 신청</b><small>${m.defer ? "병역 보류 중에는 신청 불가" : (ovr >= CAREER_MIL.SANGMU_OVR ? "1시즌 복무 후 군필 · 전 스텟 +1" : "OVR " + CAREER_MIL.SANGMU_OVR + " 이상 추천 (현재 " + ovr + ")")}</small><em>복무 1시즌</em></button>`;
+      actions += `<button class="hb-mil-btn" data-mil="active" type="button"><b>⚔️ 현역 입대</b><small>언제든 가능 · 1시즌 공백 후 군필 · 전 스텟 −1</small><em>복무 1시즌</em></button>`;
+      if (!m.defer) actions += `<button class="hb-mil-btn defer" data-mil="defer" type="button"><b>🏅 병역 보류 (아시안게임 도전)</b><small>대표팀 선발(${CAREER_MIL.AG_YEAR}년차↑ · OVR ${CAREER_MIL.AG_OVR}↑) 후 우승 시 면제 · 탈락 시 미필 유지</small><em>면제 도전</em></button>`;
+      if (m.defer) {
+        const ready = careerMilAGReady(c);
+        actions += `<button class="hb-mil-btn ag${ready ? "" : " off"}" data-mil="ag"${ready ? "" : " disabled"} type="button"><b>🏅 아시안게임 대표팀 도전</b><small>${ready ? ("대표팀 선발! 우승 확률 ≈ " + Math.round(careerMilAGChance(c) * 100) + "% · 우승 시 병역 면제") : ("대표팀 선발 조건 미충족: " + (c.year || 1) + "/" + CAREER_MIL.AG_YEAR + "년차 · OVR " + ovr + "/" + CAREER_MIL.AG_OVR)}</small><em>우승 → 면제</em></button>`;
+        actions += `<button class="hb-mil-btn" data-mil="cancel-defer" type="button"><b>↩️ 보류 취소 (입대 선택으로)</b><small>다시 상무 · 현역 입대를 고를 수 있습니다</small><em></em></button>`;
+      }
+    }
+    if (st === "sangmu" || st === "active") {
+      actions += `<button class="hb-mil-btn serve" data-mil="serve" type="button"><b>${st === "sangmu" ? "🪖 상무 복무 시즌 진행 ▶" : "⚔️ 현역 복무 시즌 진행 ▶"}</b><small>${st === "sangmu" ? "1시즌 후 군필 · 전 스텟 +1" : "1시즌 공백 후 군필 · 전 스텟 −1"}</small><em>1시즌</em></button>`;
+    }
+    const log = (m.log || []).slice(0, 4).map((x) => `<span><b>${x.year}년차(만 ${x.age}세)</b> ${commEsc(x.text)}</span>`).join("");
+    return `<div class="hub-card hb-mil">` +
+      `<div class="hub-card-title"><span>🎖️ 병역 — ${label}</span><small>만 ${age}세 · 유예 ${remain}년 남음</small></div>` +
+      `<div class="hb-mil-status"><span class="hub-chip hub-mil-chip ${careerMilChipClass(c)}">${label}</span><p>${commEsc(desc)}</p></div>` +
+      `<div class="hb-mil-actions">${actions || `<div class="cs-note">${(st === "done" || st === "exempt") ? "병역 완료 — 추가 선택 없음" : "현재 선택할 수 있는 병역 항목이 없습니다"}</div>`}</div></div>` +
+      `<div class="hub-card hb-mil-log"><div class="hub-card-title"><span>병역 기록 · 제도 안내</span><small>한국 야구 현실 반영</small></div>` +
+      `<div class="hb-mil-facts"><span>· 만 19세부터 병역 관리 시작 (고교 졸업 후)</span><span>· <b>상무</b> OVR ${CAREER_MIL.SANGMU_OVR}+ · 1시즌 복무 · 전 스텟 +1 → 군필</span><span>· <b>현역</b> 1시즌 공백 · 전 스텟 −1 → 군필</span><span>· <b>아시안게임</b> ${CAREER_MIL.AG_YEAR}년차↑ & OVR ${CAREER_MIL.AG_OVR}↑ 선발 · 우승 → 면제</span><span>· 만 ${CAREER_MIL.MAX_AGE}세 초과 시 미필이면 강제 현역 입대</span></div>` +
+      `<div class="hb-mil-loglist">${log || "<span>아직 병역 기록이 없습니다</span>"}</div></div>`;
+  }
+  function careerHubCommHtml(c) {
+    const posts = (c.community || []).slice(0, 6);
+    const feed = posts.map((p) => `<article class="hb-post">` +
+      `<div class="hb-post-top"><span class="hb-src s-${p.srcCls || "mp"}">${commEsc(p.src)}</span><span class="hb-tag">${commEsc(p.tag)}</span><span class="hb-time">${commEsc(p.time || "방금 전")}</span></div>` +
+      `<h4>${commEsc(p.title)}</h4><p>${commEsc(p.body)}</p>` +
+      `<div class="hb-post-foot"><span>👍 ${p.likes || 0}</span><span>💬 ${(p.comments || []).length}</span></div>` +
+      ((p.comments && p.comments.length) ? `<div class="hb-post-comment">↳ ${commEsc(p.comments[0])}</div>` : "") + `</article>`).join("");
+    const hot = careerCommOpinion(c);
+    return `<div class="hub-card hb-feed"><div class="hub-card-title"><span>💬 커뮤니티 — 팬 · 기자 인터넷 글</span><small>${posts.length}건 최신</small></div><div class="hb-feed-list">${feed}</div></div>` +
+      `<div class="hub-card hb-hot"><div class="hub-card-title"><span>🔥 오늘의 여론</span><small>내 상태 자동 반영</small></div>` +
+      `<div class="hb-hot-list">${hot.map((x) => `<div class="hb-hot-item"><b>${commEsc(x.t)}</b><span>${commEsc(x.b)}</span></div>`).join("")}</div>` +
+      `<button class="hb-comm-more" id="hub-comm-refresh" type="button">🔄 새 여론 글 불러오기</button>` +
+      `<div class="cs-note">커뮤니티 글은 시즌 결산 · 계약서 사인 · 병역 선택에 맞춰 새로 올라옵니다</div></div>`;
+  }
+  function renderCareerHub() {
+    const c = career; if (!c) return;
+    if (typeof document === "undefined") return;
+    careerCommEnsure(c);
+    careerHubTopHtml(c);
+    const tabs = document.querySelectorAll("#hub-tabs .hub-tab");
+    for (let i = 0; i < tabs.length; i++) { const on = tabs[i].dataset.tab === hubTab; tabs[i].classList.toggle("active", on); if (tabs[i].setAttribute) tabs[i].setAttribute("aria-selected", on ? "true" : "false"); }
+    const panes = { home: careerHubHomeHtml, train: careerHubTrainHtml, stand: careerHubStandHtml, mil: careerHubMilHtml, comm: careerHubCommHtml };
+    ["home", "train", "stand", "mil", "comm"].forEach(function (t) {
+      const el = document.getElementById("hub-pane-" + t); if (!el) return;
+      el.classList.toggle("active", t === hubTab);
+      el.innerHTML = panes[t](c);
+    });
+    // 이벤트 연결
+    const tr = document.getElementById("hub-pane-train");
+    if (tr) tr.querySelectorAll(".hb-train-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerSetTraining(b.dataset.train); }); });
+    const hp = document.getElementById("hub-club-list");
+    if (hp) hp.querySelectorAll(".club-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromHub(b.dataset.club); }); });
+    const mp = document.getElementById("hub-pane-mil");
+    if (mp) mp.querySelectorAll(".hb-mil-btn").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; careerMilHubAction(b.dataset.mil); }); });
+    const cr = document.getElementById("hub-comm-refresh");
+    if (cr) cr.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerCommMore(career); renderCareerHub(); });
+  }
+  function careerSetTraining(key) {
+    if (!career) return null;
+    const opt = careerTrainingOption(career.pos, key);
+    career.training = opt.key === "none" ? null : opt.key;
+    saveCareer();
+    if (typeof playSound === "function") playSound("tick");
+    renderCareerHub();
+    return career.training;
+  }
+  function careerMilHubAction(action) {
+    const c = career; if (!c) return null;
+    const r = careerMilAct(c, action);
+    if (r && r.ok) { if (typeof playSound === "function") playSound(r.win === false ? "boo" : "nice"); }
+    else if (r && r.reason && typeof console !== "undefined") console.warn("mil:", r.reason);
+    refreshTitleUI(); updateCareerHUD();
+    renderCareerHub();
+    return r;
+  }
+  function careerClubPickFromHub(id) {
+    const c = career; if (!c || !c.pending) return null;
+    const chosen = careerChooseClub(id); if (!chosen) return null;
+    if (careerResult && careerResult.seasonEnd) careerResult.chosen = chosen;
+    if (typeof playSound === "function") playSound("nice");
+    hideCareerResult(); refreshTitleUI(); updateCareerHUD(); renderCareerHub();
+    return chosen;
+  }
+  // 타이틀 복귀 시 허브 닫기 · 경기 중 팀 테마 적용
+  function careerHubCloseOnTitle() { hubOpenFlag = false; if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("hub-open"); }
+
 
   // ── 타이틀 카메라 · 타이틀/게임 전환 ────────────────────────
   function tickTitle(dt) {
@@ -13935,7 +15428,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (typeof document !== "undefined" && document.body && document.body.classList) {
       document.body.classList.add("title-mode");
       document.body.classList.remove("career-run");
+      document.body.classList.remove("hub-open");   // 6차: 타이틀 복귀 시 허브 닫기
     }
+    if (typeof careerHubCloseOnTitle === "function") careerHubCloseOnTitle();
     hideCareerResult();
     if (ui.modal) ui.modal.classList.remove("show");
     if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
@@ -13954,17 +15449,22 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("career-run");
     hideCareerResult();
     RTTS_POS = "SS";
+    if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch();   // 6차: 타이틀 구장은 기본 LIONS/EAGLES
     startMode("bat");   // 씬을 기본 상태로 초기화(공·주자·수비 위치) — HUD는 title-mode CSS가 숨긴다
     enterTitle();
   }
   function startCareerGame() {
     if (!career) return;
-    if (career.pending) { careerResult = career.pending; openTitlePanel("status"); return; }   // 5차: 클럽 선택(잔류/이적/입단)이 남아 있으면 현황에서 선택부터
+    if (career.pending) { careerResult = career.pending; hideCareerResult(); openCareerHub("home"); return; }   // 6차: 계약서 선택은 커리어 허브에서
+    const _milNow = careerMil(career);
+    if (_milNow.status === "sangmu" || _milNow.status === "active") { careerMilAct(career, "serve"); hideCareerResult(); openCareerHub("mil"); return; }   // 6차: 복무 중이면 복무 시즌 진행
+    if (typeof closeCareerHub === "function") closeCareerHub();
     hideCareerResult();
     S.career = career; S.careerOn = true;
     RTTS_POS = career.pos;
     if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("career-run");
     leaveTitle();
+    if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch();   // 6차: 내 구단·상대 구단 유니폼/모자/등번호/팀 이니셜 적용
     startMode("rtts");
     updateCareerHUD();
     if (career.league === "mlb" && career.games === 0) {
@@ -13975,7 +15475,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!titleActive) return;
     S.careerOn = false;
     if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("career-run");
+    if (typeof closeCareerHub === "function") closeCareerHub();
     if (mode === "rtts") RTTS_POS = "SS";
+    if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch();   // 6차: 바로 한 판은 기본 LIONS/EAGLES ×1.000 (밸런스 무변경)
     leaveTitle();
     startMode(mode === "pitch" ? "pitch" : (mode === "rtts" ? "rtts" : "bat"));
     updateCareerHUD();
@@ -14124,7 +15626,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function initTitleUI() {
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); fn(e); }); };
-    on("t-career-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else startCareerGame(); });
+    on("t-career-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else openCareerHub("home"); });   // 6차: 커리어 → 전용 허브
     on("t-quick-btn", () => { playSound("ui"); openTitlePanel("quick"); });
     on("t-status-btn", () => { playSound("ui"); openTitlePanel("status"); });
     on("t-settings-btn", () => { playSound("ui"); openTitlePanel("settings"); });
@@ -14143,10 +15645,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       career = newCareer(nm, setupPos, sc);
       S.career = career; saveCareer();
       playSound("nice");
-      startCareerGame();
+      closeTitlePanel();
+      openCareerHub("home");   // 6차: 새 커리어도 바로 경기가 아니라 커리어 허브로 입장
     });
     document.querySelectorAll("#panel-quick .quick-btn").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); startQuickGame(b.dataset.quick); }));
-    on("status-play-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else startCareerGame(); });
+    on("status-play-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else { closeTitlePanel(); openCareerHub("home"); } });   // 6차: 현황 → 허브
     document.querySelectorAll("#set-quality button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setQualityFromMenu(b.dataset.q); }));
     document.querySelectorAll("#set-sound button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setSoundFromMenu(b.dataset.s === "1"); }));
     on("set-reset-btn", () => { if (!career) return; const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.remove("hidden"); playSound("tick"); });
@@ -14159,9 +15662,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     });
     on("home-btn", () => { playSound("ui"); exitToTitle(); });
     on("pause-home-btn", () => { playSound("ui"); exitToTitle(); });
-    on("cr-next-btn", () => { playSound("ui"); hideCareerResult(); startCareerGame(); });
+    on("cr-next-btn", () => { playSound("ui"); const wasSeason = !!(careerResult && careerResult.seasonEnd && careerResult.chosen); hideCareerResult(); if (wasSeason) openCareerHub("home"); else startCareerGame(); });   // 6차: 시즌 결산 후 다음 시즌은 허브에서
     on("cr-status-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); openTitlePanel("status"); });
     on("cr-home-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); });
+    // ── 6차: 커리어 허브 이벤트 ──
+    on("hub-play-btn", () => {
+      playSound("ui");
+      const c = career; if (!c) return;
+      if (c.pending) { careerResult = c.pending; showCareerResult(); return; }         // 계약서 사인 대기 → 계약서 카드
+      const m = careerMil(c);
+      if (m.status === "sangmu" || m.status === "active") { careerMilHubAction("serve"); return; }   // 복무 시즌 진행
+      startCareerGame();
+    });
+    on("hub-title-btn", () => { playSound("ui"); closeCareerHub(); refreshTitleUI(); });
+    document.querySelectorAll("#hub-tabs .hub-tab").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); careerHubSetTab(b.dataset.tab); }));
   }
 
   // Test hooks (used by the headless engine simulation; harmless in the phone app)
@@ -14221,7 +15735,33 @@ window.addEventListener("unhandledrejection", function(ev) {
     goals: function () { const c = career; return (c && c.league === "mlb") ? careerMlbGoals(c) : []; },
     panel: openTitlePanel, closePanel: closeTitlePanel,
     isTitle: function () { return !!titleActive; },
-    setTitleT: function (v) { titleT = v; }, getTitleT: function () { return titleT; }
+    setTitleT: function (v) { titleT = v; }, getTitleT: function () { return titleT; },
+    // ── 6차: 커리어 허브 · 집중 훈련 · 병역 · 순위/일정 · 커뮤니티 · 계약서 · KBO 킷 ──
+    hub: openCareerHub, hubClose: closeCareerHub, hubTab: careerHubSetTab,
+    hubOpen: function () { return !!hubOpenFlag; }, hubCurrentTab: function () { return hubTab; },
+    age: function () { return career ? careerAge(career) : 0; },
+    salary: function () { return career ? (career.salary || 0) : 0; },
+    salaryText: careerSalaryText,
+    training: function () { return career ? careerTrainingKey(career) : "none"; },
+    trainingOpts: function () { return career ? careerTrainingList(career.pos).map(function (o) { return { key: o.key, name: o.name, desc: o.desc }; }) : []; },
+    setTraining: careerSetTraining,
+    trainingBonus: function () { return career ? careerTrainingBonus(career.pos, career.training) : {}; },
+    mil: function () { return career ? JSON.parse(JSON.stringify(careerMil(career))) : null; },
+    milLabel: function () { return career ? careerMilLabel(career) : ""; },
+    milAct: function (action, force) { return career ? careerMilAct(career, action, force) : null; },
+    milAG: function (force) { return career ? careerMilAct(career, "ag", force) : null; },
+    milHub: careerMilHubAction,
+    standings: function () { return career ? careerStandingsView(career) : []; },
+    schedule: function () { return career ? careerScheduleView(career) : []; },
+    community: function () { return career ? (career.community || []) : []; },
+    commMore: function () { const p = careerCommMore(career); renderCareerHub(); return p; },
+    chooseHub: careerClubPickFromHub,
+    kboKits: function () { return JSON.parse(JSON.stringify(KBO_KITS)); },
+    kboRoster: function (id) { const r = KBO_ROSTERS[id]; return r ? { lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye }; }), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta }; }) } : null; },
+    teams: function () { return { home: { key: TEAMS.home.key, name: TEAMS.home.name, main: TEAMS.home.main, cap: TEAMS.home.cap, trim: TEAMS.home.trim, lineup: TEAMS.home.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.home.pitchers.map(function (p) { return p.name; }) }, away: { key: TEAMS.away.key, name: TEAMS.away.name, main: TEAMS.away.main, cap: TEAMS.away.cap, trim: TEAMS.away.trim, lineup: TEAMS.away.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.away.pitchers.map(function (p) { return p.name; }) } }; },
+    baseTeamKeys: function () { return { home: TEAMS_BASE.home.key, away: TEAMS_BASE.away.key }; },
+    starPitchKmh: careerStarPitchKmh, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
+    refreshHub: renderCareerHub
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
