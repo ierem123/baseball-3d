@@ -1837,6 +1837,86 @@
   }
   .rot-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 </style>
+<style id="slim11-css">
+  /* ═════════════════════════════════════════════════════════════
+     11차: 가로 폰(짧은 가로 화면) 전용 슬림 HUD + 컴팩트 스윙 버튼
+     · @media (orientation: landscape) and (max-height: 540px) 에서만 적용
+       → 세로 화면 · PC 데스크톱 · 태블릿(높이 540 초과)은 기존 그대로
+     ═════════════════════════════════════════════════════════════ */
+  .top-extra { display: contents; }
+  .matchup .mu-short { display: none; }
+  @media (orientation: landscape) and (max-height: 540px) {
+    /* ── 상단: 점수·이닝·모드·일시정지·사운드·B/S/O·투수/타자·베이스·홈을 한 줄(32px)로 압축 ── */
+    .top-ui {
+      max-width: none; margin: 0;
+      flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 4px;
+      padding: calc(env(safe-area-inset-top, 0px) + 4px) 86px 0 6px;
+      height: 40px;
+    }
+    .top-row, .status-row { display: contents; }
+    .scorebug { flex: 0 1 auto; height: 32px; padding: 0 5px; border-radius: 9px; gap: 1px; }
+    .sb-side { flex: 0 0 auto; }
+    .sb-num { font-size: 18px; min-width: 15px; }
+    .sb-name { font-size: 10.5px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+    .sb-inn { padding: 0 4px; }
+    .sb-inn-main { font-size: 10px; }
+    .sb-inn-sub { display: none; }
+    .mode-tabs { padding: 1px; border-radius: 9px; gap: 1px; }
+    .mode-btn { min-height: 28px; min-width: 26px; padding: 0 5px; font-size: 10.5px; border-radius: 7px; }
+    .mode-btn.rtts-tab { font-size: 0; padding: 0 6px; letter-spacing: 0; }
+    .mode-btn.rtts-tab::after { content: "수비"; font-size: 10.5px; }
+    .icon-btn { width: 28px; height: 28px; font-size: 12px; border-radius: 9px; }
+    .status-card { flex: 0 1 auto; min-width: 0; height: 32px; padding: 0 6px; border-radius: 9px; flex-direction: row; align-items: center; gap: 5px; overflow: hidden; }
+    .bso-line { flex: none; gap: 2px; }
+    .bso-line .lbl { font-size: 11px; width: 8px; margin-left: 1px; }
+    .dot { width: 6px; height: 6px; }
+    .pitch-badge { font-size: 9.5px; padding: 1px 5px; max-width: 92px; }
+    .matchup { flex: 0 1 auto; font-size: 9.5px; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .matchup .mu-full { display: none; }
+    .matchup .mu-short { display: inline; }
+    .matchup .mu-short .sep { opacity: 0.35; margin: 0 3px; }
+    .diamond-card { width: 30px; height: 32px; border-radius: 9px; }
+    .diamond { width: 22px; height: 22px; }
+    .diamond .base { width: 6px; height: 6px; border-radius: 1px; }
+    .diamond .b2 { top: 0; left: 8px; }
+    .diamond .b1 { top: 8px; right: 0; }
+    .diamond .b3 { top: 8px; left: 0; }
+    .diamond .home-plate { bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; }
+    .home-btn { width: 30px; height: 32px; border-radius: 9px; font-size: 8px; gap: 0; }
+    .home-btn i { font-size: 11px; }
+    /* FPS·품질 칩: 우상단 모서리에 작게 (기존 106~188px 아래 배치를 덮어쓴다) */
+    .perf-tools, body.rtts-mode .perf-tools, body.career-run .perf-tools, body.career-run:not(.rtts-mode) .perf-tools { top: calc(env(safe-area-inset-top, 0px) + 8px); right: 5px; gap: 3px; }
+    .fps-chip { font-size: 9.5px; padding: 1px 4px; }
+    .quality-chip { font-size: 9.5px; padding: 1px 6px; min-height: 20px; }
+    /* 커리어 바·하이라이트 배지·수비 포지션 칩: 메인 줄 아래 얇은 띠(한 줄)로 */
+    .top-extra { position: absolute; left: 6px; right: 6px; top: calc(env(safe-area-inset-top, 0px) + 38px); display: flex; align-items: center; gap: 4px; pointer-events: none; }
+    .top-extra .career-bar, .top-extra .hl-badge { min-height: 20px; padding: 1px 6px; border-radius: 7px; font-size: 9.5px; flex: 0 1 auto; min-width: 0; }
+    .top-extra .career-bar .cb-league { padding: 0 4px; font-size: 8.5px; }
+    .top-extra .career-bar .cb-prog { font-size: 9px; }
+    .top-extra .hl-badge .hl-count { font-size: 10px; }
+    .top-extra .hl-badge .hl-line { font-size: 9px; }
+    .top-extra .rtts-bar { flex-direction: row; align-items: center; gap: 4px; width: 100%; }
+    .top-extra .rtts-pos-row { flex: 1; gap: 2px; }
+    .top-extra .pos-chip { height: 22px; font-size: 10px; border-radius: 6px; }
+    .top-extra .rtts-stat { flex: none; padding: 1px 6px; font-size: 9.5px; border-radius: 6px; }
+    .top-shade { height: 96px; }
+    .metrics, body.rtts-mode .metrics { top: 74px; }
+
+    /* ── 하단(타자): LIVE 중계 바 + 우하단 컴팩트 스윙 버튼을 한 줄로 ── */
+    #dock-bat {
+      max-width: none; flex-direction: row; align-items: center; gap: 8px;
+      padding: 0 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
+      background: linear-gradient(180deg, rgba(4, 13, 24, 0) 0%, rgba(4, 13, 24, 0.46) 100%);
+    }
+    #dock-bat .comm-wrap { flex: 1; min-width: 0; }
+    #dock-bat .comm-ticker { height: 26px; }
+    #dock-bat .dock-hint { display: none; }
+    #dock-bat .action-btn {
+      flex: none; width: 170px; max-width: 46vw; min-height: 40px; height: 40px; padding: 0 14px;
+      font-size: 15px; border-radius: 12px; box-shadow: 0 3px 0 #a06a05, 0 8px 18px rgba(0, 0, 0, 0.42);
+    }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -1887,6 +1967,8 @@
       <button class="home-btn" id="home-btn" aria-label="메인 화면"><i>🏠</i>홈</button>
     </div>
 
+    <div class="top-extra" id="top-extra">
+
     <div class="career-bar hidden" id="career-bar">
       <span class="cb-league" id="cb-league">고교</span>
       <span class="cb-name" id="cb-name">SS 박선우</span>
@@ -1913,6 +1995,8 @@
         <button class="pos-chip" data-pos="C">C</button>
       </div>
       <div class="rtts-stat" id="rtts-stat">SS #2 박선우 · 처리 0 · 실책 0 · 병살 0</div>
+    </div>
+
     </div>
   </div>
 
@@ -2537,7 +2621,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         { num: 52, name: "배시원", pos: "포수", avg: ".233" }
       ],
       pitchers: [
-        { num: 21, name: "리카르도", era: "3.08", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"] },
+        { num: 21, name: "박서준", era: "3.08", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"] },
         { num: 44, name: "정우찬", era: "2.75", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"] }
       ]
     }
@@ -2965,10 +3049,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     const stam01 = Math.round(clamp(S.staminaByTeam[fieldKey] / 100, 0, 1) * 100);
     const stamCol = stam01 > 55 ? "#4ade80" : (stam01 > 25 ? "#fbbf24" : "#f87171");
     ui.matchup.innerHTML =
-      `투수 <strong>#${pit.num} ${pit.name}</strong> <span style="opacity:.6">ERA ${pit.era}</span>` +
+      `<span class="mu-full">투수 <strong>#${pit.num} ${pit.name}</strong> <span style="opacity:.6">ERA ${pit.era}</span>` +
       `<span class="stam"><i style="width:${stam01}%;background:${stamCol}"></i></span>` +
       `<span style="font-size:11px;font-weight:700;color:${stamCol};margin-left:3px">${stam01}%</span>` +
-      `<span class="sep">|</span>타자 <strong>#${bat.num} ${bat.name}</strong> <span style="opacity:.6">${bat.avg}</span>`;
+      `<span class="sep">|</span>타자 <strong>#${bat.num} ${bat.name}</strong> <span style="opacity:.6">${bat.avg}</span></span>` +
+      `<span class="mu-short">투수 <strong>${pit.name}</strong><span class="sep">|</span>타자 <strong>${bat.name}</strong></span>`;
     // docks
     placeCommWrap();
     ui.dockBat.classList.toggle("hidden", S.mode !== "bat");
@@ -5807,8 +5892,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else if (br && br.state === "out") {
       const ob = br.outAt || 1;
       if (outsInPlay >= 2) { title = "병살타!"; sub = `더블플레이! · ${S.outs}아웃`; }
-      else if (ob === 1) { title = "땅볼 아웃!"; sub = `1루 송구 아웃 · 타구속도 ${kmh}km/h` + (outsInPlay > 1 ? ` · ${outsInPlay}아웃` : ""); }
+      else if (ob === 1) { title = "땅볼 아웃!"; sub = (play.rttsBagOut === 1 ? "1루 베이스 직접 밟고 아웃" : "1루 송구 아웃") + ` · 타구속도 ${kmh}km/h` + (outsInPlay > 1 ? ` · ${outsInPlay}아웃` : ""); }
       else { title = "아웃!"; sub = `${baseName(ob)} 태그 아웃` + (outsInPlay > 1 ? ` · ${outsInPlay}아웃` : ""); }
+    } else if (play.rttsBagOut >= 2 && br) {
+      // 11차: RTTS에서 직접 베이스를 밟은 포스 아웃(타자주자는 세이프) — 안타가 아니다
+      if (outsInPlay >= 2) { title = "병살타!"; sub = `더블플레이! · ${S.outs}아웃`; }
+      else { title = "포스 아웃!"; sub = `${baseName(play.rttsBagOut)} 베이스 직접 밟아 아웃 · 타구속도 ${kmh}km/h`; }
     } else if (br) {
       const bd = br.cur;
       if (bd >= 4) { title = "홈런!"; sub = "그라운드 홈런"; S.hits[bt]++; pts = 600; }
@@ -5851,8 +5940,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       } else if (br && br.state === "out") {
         const obF = br.outAt || 1;
         if (outsInPlay >= 2) commSay(`병살타! ${bname}의 타구가 더블플레이로 이어집니다. ${S.outs}아웃.`, "out");
-        else if (obF === 1) commSay(`땅볼 아웃! ${bname}, 1루 송구에 아웃됩니다. ${S.outs}아웃.`, "out");
+        else if (obF === 1) commSay(play.rttsBagOut === 1 ? `아웃! ${bname}, 1루 베이스를 직접 밟아 잡아냅니다. ${S.outs}아웃.` : `땅볼 아웃! ${bname}, 1루 송구에 아웃됩니다. ${S.outs}아웃.`, "out");
         else if (obF >= 2 && br.isBatter) commSay(`${baseName(obF)} 태그 아웃! ${bname}, 욕심이 화가 되었습니다. ${S.outs}아웃.`, "out");
+      } else if (play.rttsBagOut >= 2) {
+        commSay(`포스 아웃! ${bname}의 땅볼, ${baseName(play.rttsBagOut)} 베이스를 직접 밟아 잡아냅니다. ${S.outs}아웃.`, "out");
       } else if (br) {
         const bdC = br.cur;
         if (bdC >= 4) commSay(`그라운드 홈런! ${bname}, 내야를 가르고 홈까지 들어옵니다!`, "hr");
@@ -5872,6 +5963,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (play.hr) { S.st.hr++; if (play.barrel) S.st.barrelHR++; }
       else if (play.caught) { S.st.caught++; if (sc > 0) S.st.sacFly++; }
       else if (br && br.state === "out") { S.st.batterOut++; }
+      else if (play.rttsBagOut >= 2) { /* 11차: 직접 밟은 포스 아웃 — 안타로 기록하지 않는다 */ }
       else if (br) {
         const bd2 = br.cur;
         if (bd2 === 3) S.st.triple++;
@@ -6230,14 +6322,22 @@ window.addEventListener("unhandledrejection", function(ev) {
 
     updateRunners(dt);
 
+    // ── 11차: RTTS — 공을 쥔 내 선수가 직접 뛰어 베이스를 밟으면 포스 아웃 (hold 중) ──
+    //   (달리는 중이든 베이스 위에 서 있든 매 프레임 판정. 강제 진루 주자가 베이스에 닿기 전일 때만)
+    const rttsHoldMine = S.mode === "rtts" && S.phase === "play" && play.kind === "hit" && play.stage === "hold" && play.holder === rttsMyIdx();
+    if (rttsHoldMine) rttsHoldBagOut(play);
+    // 공을 쥔 채(hold·포구 직후 caught) 직접 달리는 동안에는 자동 종료를 보류 — 베이스 커버·송구 각도를 만들 시간을 준다
+    const rttsMeEnt = (rttsHoldMine || (S.mode === "rtts" && S.phase === "play" && play.stage === "caught" && play.caughtBy === rttsMyIdx())) ? rttsEntity() : null;
+    const rttsHoldRun = !!(rttsMeEnt && rttsMeEnt._rttsMove);
     const rttsMineHold = S.mode === "rtts" && play.caughtBy != null && play.caughtBy === rttsMyIdx();
-    const minStageWait = play.stage === "caught" ? (rttsMineHold ? (play.diveCatch ? 2.05 : 1.7) : (play.diveCatch ? 1.56 : 1.15)) : (play.stage === "after" ? 0.85 : 0.36);
+    const minStageWait = play.stage === "caught" ? (rttsMineHold ? (rttsHoldRun && !play.rttsBagOut ? 8.0 : (play.diveCatch ? 2.05 : 1.7)) : (play.diveCatch ? 1.56 : 1.15)) : (play.stage === "after" ? 0.85 : 0.36);
     if ((play.stage === "after" || play.stage === "caught" || play.stage === "hr") && !play.delayedTag && play.stageT >= minStageWait && allRunnersSettled()) {
       endPlay();
       return;
     }
     if (play.stage === "hold") {
-      if ((allRunnersSettled() && play.stageT >= 0.9) || play.stageT >= 3.2) { endPlay(); return; }
+      if (rttsHoldRun && !play.rttsBagOut) { if (play.stageT >= 8.0) { endPlay(); return; } }   // 직접 달리는 동안엔 종료 보류(최대 8초)
+      else if ((allRunnersSettled() && play.stageT >= 0.9) || play.stageT >= 3.2) { endPlay(); return; }
     }
     if (play.t > 16) hardResolvePlay();
   }
@@ -10780,7 +10880,13 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
       }
       else if (p && p.kind === "hit" && p.stage === "hold" && p.holder === i) {
-        pose = "ready"; yaw = Math.atan2(-f.x, -f.z);
+        // 11차: 공을 쥔 채 달리는 중이면 ready 대신 run 포즈 — 글러브·공(_gloveW)이 달리는 손을 따라간다
+        const dxH = f.tx - f.x, dzH = f.tz - f.z, dH = Math.hypot(dxH, dzH);
+        if (S.mode === "rtts" && i === rttsMyIdx() && (f._rttsMove || (dH > 0.18 && moveSpd > 0.35))) {
+          pose = "run";
+          yaw = dH > 0.12 ? Math.atan2(dxH, dzH) : Math.atan2(-f.x, -f.z);
+          stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+        } else { pose = "ready"; yaw = Math.atan2(-f.x, -f.z); }
       }
       else if (f.tagDur > 0 && f.tagDelay <= 0 && (f.tagT || 0) < f.tagDur && p && (p.stage === "after" || p.stage === "hold")) {
         // 슬라이딩 태그: 송구를 받은(receive_glove) 수비수가 글러브를 낮게 주자 쪽으로 찍고 돌아온다 (시각 전용 — 판정 불변)
@@ -10826,7 +10932,15 @@ window.addEventListener("unhandledrejection", function(ev) {
         }
       } else {
         if (f.seatedThrow && !isHolder) f.seatedThrow = false;
-        if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
+        if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) {
+          // 11차: 공중 포구 뒤에도 이동 가능 — 달리는 중이면 wait_catch 대신 run 포즈(공은 글러브 속을 따라간다)
+          const dxC = f.tx - f.x, dzC = f.tz - f.z, dC = Math.hypot(dxC, dzC);
+          if (S.mode === "rtts" && i === rttsMyIdx() && (f._rttsMove || (dC > 0.18 && moveSpd > 0.35))) {
+            pose = "run";
+            yaw = dC > 0.12 ? Math.atan2(dxC, dzC) : Math.atan2(-f.x, -f.z);
+            stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+          } else { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
+        }
         else {
           const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
           const isAirChaser = p && p.kind === "hit" && p.stage === "air" && !p.foul && p.chaserIdx === i;
@@ -10874,7 +10988,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       f._px0 = f.x; f._pz0 = f.z;
       // post-catch gaze: once receive_glove ends, keep watching the runner / ball / thrower smoothly
       // instead of instantly snapping back toward home plate (never overrides throw/dive/catch poses)
-      if (f.postGazeT > 0 && f.receiveT <= 0 && pose !== "throw" && pose !== "ground_throw" && pose !== "dive" && pose !== "wait_catch") {
+      if (f.postGazeT > 0 && f.receiveT <= 0 && pose !== "throw" && pose !== "ground_throw" && pose !== "dive" && pose !== "wait_catch"
+          && !(S.mode === "rtts" && i === rttsMyIdx() && p && p.kind === "hit" && ((p.stage === "hold" && p.holder === i) || (p.stage === "caught" && p.caughtBy === i)))) {
         f.postGazeT = Math.max(0, f.postGazeT - (dt || 0.016));
         const gp = postCatchFocus(f, i);
         if (gp && Math.hypot(gp.x - f.x, gp.z - f.z) > 0.4) yaw = Math.atan2(gp.x - f.x, gp.z - f.z);
@@ -10973,8 +11088,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     else if (S.phase === "dead" && S.pitchAnim > 0.001 && !S.play) { mode = "pitch"; yaw = Math.PI; anim = clamp(S.pitchAnim, 0, PITCH_RECOVER_END); }
     else if (S.phase === "pre" || S.phase === "aim" || S.phase === "gauge") { mode = "pitch"; yaw = Math.PI; anim = S.pitchAnim > 0.001 ? clamp(S.pitchAnim, 0, PITCH_RECOVER_END) : 0.02; }
     else if (p.diveT > 0) { mode = "field"; pose = "dive"; yaw = p.diveYaw; }
-    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "caught" && S.play.caughtBy === 7) { mode = "field"; pose = "wait_catch"; yaw = Math.atan2(-p.x, -p.z); }
-    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "hold" && S.play.holder === 7) { mode = "field"; pose = "ready"; yaw = Math.atan2(-p.x, -p.z); }
+    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "caught" && S.play.caughtBy === 7) { mode = "field"; if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(p.tx - p.x, p.tz - p.z); } else { pose = "wait_catch"; yaw = Math.atan2(-p.x, -p.z); } }
+    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "hold" && S.play.holder === 7) { mode = "field"; if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(p.tx - p.x, p.tz - p.z); } else { pose = "ready"; yaw = Math.atan2(-p.x, -p.z); } }
     else if (S.phase === "play" && S.play && S.play.stage === "windup" && S.play.holder === 7) {
       mode = "field"; pose = "throw";
       const tp = basePos(S.play.throwTarget); yaw = Math.atan2(tp.x - p.x, tp.z - p.z);
@@ -12725,7 +12840,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     const play = S.play;
     // 3차: 병살 피벗 — 피더가 공을 잡아 2루로 던지는 동안에도 2루 커버로 계속 이동할 수 있다
     const pvMove = !!(S.mode === "rtts" && S.phase === "play" && play && play.rttsPivot && !play.rttsPivot.received && !play.rttsPivot.done && play.holder !== rttsMyIdx() && (play.stage === "windup" || play.stage === "throw"));
-    if (S.phase === "play" && play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !pvMove) {
+    // 11차: 공을 잡은 뒤(hold·포구 직후 caught)에도 조이스틱·WASD 로 자유롭게 달릴 수 있다 —
+    //   직접 1·2·3루/홈을 밟아 포스 아웃·베이스 커버하거나 송구 각도를 만든 뒤 원터치 송구. (다이빙 기상 중·송구 중 잠금은 아래에서 그대로 유지)
+    const meHold = !!(S.mode === "rtts" && S.phase === "play" && play && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact
+      && ((play.stage === "hold" && play.holder === rttsMyIdx()) || (play.stage === "caught" && play.caughtBy === rttsMyIdx())));
+    if (S.phase === "play" && play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !pvMove && !meHold) {
       f.tx = f.x; f.tz = f.z; return;
     }
     if (f.diveT > 0) return;
@@ -12745,11 +12864,14 @@ window.addEventListener("unhandledrejection", function(ev) {
   function rttsAimPitcher(pt) {
     const play = S.play;
     if (S.phase !== "play" || !play) { pt.tx = 0; pt.tz = MOUND_Z; return; }
-    if (play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") { pt.tx = pt.x; pt.tz = pt.z; return; }
+    // 11차: 투수도 공을 잡은 뒤(hold·caught)에는 달릴 수 있다
+    const meHoldP = !!(S.mode === "rtts" && rttsMyIdx() === 7 && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact
+      && ((play.stage === "hold" && play.holder === 7) || (play.stage === "caught" && play.caughtBy === 7)));
+    if ((play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !meHoldP) { pt.tx = pt.x; pt.tz = pt.z; return; }
     if (pt.diveT > 0) return;
     let u = rttsInputVec();
     if (u.mag <= 0.05) { const a = rttsAssistTarget(pt); if (a) u = a; }
-    if (u.mag > 0.05) { pt.tx = pt.x + u.x * 2.0 * u.mag; pt.tz = pt.z + u.z * 2.0 * u.mag; } else { pt.tx = pt.x; pt.tz = pt.z; }
+    if (u.mag > 0.05) { pt.tx = pt.x + u.x * 2.0 * u.mag; pt.tz = pt.z + u.z * 2.0 * u.mag; pt._rttsMove = true; } else { pt.tx = pt.x; pt.tz = pt.z; pt._rttsMove = false; }
   }
   function rttsIdleAim() {
     // phase !== "play" 일 때(updateFieldersIdle) — 내 선수만 수동 조작 위치로 덮어쓴다
@@ -12766,7 +12888,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (S.mode === "rtts" && S.rttsPos === "C" && S.phase !== "play") { c.x = 0; c.z = CATCHER_Z; c.vx = 0; c.vz = 0; c.yaw = 0; c.drawYaw = 0; c.tx = 0; c.tz = CATCHER_Z; }
       return;
     }
-    const lock = play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr";
+    // 11차: 포수도 공을 잡은 뒤(hold·caught)에는 달릴 수 있다 (기상 중 잠금은 아래 diveT 분기 그대로)
+    const meHoldC = !!(S.mode === "rtts" && S.phase === "play" && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact
+      && ((play.stage === "hold" && play.holder === -2) || (play.stage === "caught" && play.caughtBy === -2)));
+    const lock = (play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !meHoldC;
     if (c.diveT > 0) {
       const prev = 1 - c.diveT / (c.diveDur || 0.66);
       c.diveT = Math.max(0, c.diveT - dt);
@@ -13169,6 +13294,46 @@ window.addEventListener("unhandledrejection", function(ev) {
       return;
     }
   }
+  // ── 11차: RTTS — 공을 쥔 내 선수가 직접 베이스를 밟으면 그 자리에서 포스 아웃 ──
+  //   · 전에는 hold 상태에서 조이스틱이 잠겨 송구 버튼만 눌러야 했다 → 이제 달려서 1·2·3루/홈을 직접 밟는다.
+  //   · 판정 대상은 '아직 베이스에 닿지 않은 강제 진루 주자'뿐(비포스 주자는 태그 플레이 — 기존 송구 판정 그대로).
+  //   · 공이 먼저 베이스에 닿았으면 아웃(타자주자는 1루, 1루 주자는 2루 …). 동시에 닿으면 세이프(기존 근접 판정과 같은 룰).
+  const RTTS_BAG_STEP_R = 0.95;   // 베이스 밟기 판정 반경(m) — 발이 베이스에 닿는 거리
+  function rttsHoldBagOut(play) {
+    if (!play || play.ended || play.kind !== "hit" || play.stage !== "hold" || S.mode !== "rtts" || S.phase !== "play") return false;
+    const my = rttsMyIdx();
+    if (play.holder !== my) return false;
+    const me = rttsEntity(); if (!me) return false;
+    const forced = play.forcedAtPlay || [false, false, false];
+    for (let tb = 1; tb <= 4; tb++) {
+      const bp = tb === 4 ? HOME_POS : BASE_POS[tb];
+      if (Math.hypot(me.x - bp.x, me.z - bp.z) > RTTS_BAG_STEP_R) continue;
+      let outR = null;
+      for (let i = 0; i < S.runners.length; i++) {
+        const r = S.runners[i];
+        if (r.state !== "run" || r.cur >= tb || (r.dest || 0) < tb) continue;
+        if (tb === 1) { if (!r.isBatter) continue; }
+        else if (!(r.orig === tb - 1 && forced[tb - 2])) continue;
+        outR = r; break;
+      }
+      if (!outR) continue;
+      outR.state = "out"; outR.outAt = tb; outR.outT = 0;
+      S.outs++;
+      if (outR.isBatter) play.batterOut = true;
+      play.rttsBagOut = tb;
+      const isBr = outR.isBatter;
+      const posTxt = my === 7 ? "투수" : commPos(my);
+      showCallout(isBr ? "아웃!" : "포스 아웃!", baseName(tb) + " 직접 밟고 아웃!", "#ff6b6b", 720);
+      commSay(isBr ? `아웃! ${posTxt}가 1루 베이스를 직접 밟아 잡아냅니다! ${S.outs}아웃.` : `포스 아웃! ${posTxt}가 ${baseName(tb)} 베이스를 직접 밟아 잡아냅니다! ${S.outs}아웃.`, "out");
+      rttsStat("po");
+      rttsShowToast(isBr ? "1루 밟고 아웃!" : baseName(tb) + " 밟고 포스 아웃!", "gold");
+      playSound("out"); buzz(isBr ? 22 : [26, 20, 40]);
+      S.shake = Math.max(S.shake, 3.6);
+      updateHUD();
+      return true;
+    }
+    return false;
+  }
   function rttsRegisterError(play) {
     if (!play || play.rttsErr) return;
     play.rttsErr = true;
@@ -13488,7 +13653,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const ftFollow = c.throwFollowT > 0;
     if (c.diveT > 0) { pose = "dive"; yaw = c.diveYaw || 0; diveT = 1 - c.diveT / (c.diveDur || 0.66); }
     else if ((c._rttsGetUp || 0) > 0) { pose = "dive"; yaw = c.diveYaw || yaw; const cg = 1 - clamp(c._rttsGetUp / (c._rttsGetUpDur || 0.96), 0, 1); diveT = 1.0 + (cg * cg * (3 - 2 * cg)) * 0.35; }
-    else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z); }
+    else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z); } }
     else if (isHolder || ftFollow) {
       const tp = throwDestPos(pl);
       const destYaw = Math.atan2(tp.x - c.x, tp.z - c.z);
@@ -13503,7 +13668,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       else { pose = "throw"; infieldThrow = true; armVal = isHolder ? S.throwAnim : 1.0 + (1 - clamp(c.throwFollowT / 0.30, 0, 1)) * 0.35; }
       if (!isHolder) { pose = "throw"; yaw = c.throwYaw != null ? c.throwYaw : yaw; armVal = 1.0 + (1 - clamp(c.throwFollowT / 0.30, 0, 1)) * 0.35; }
     }
-    else if (pl.stage === "hold" && pl.holder === -2) { pose = "ready"; yaw = Math.atan2(-c.x, -c.z) || 0; }
+    else if (pl.stage === "hold" && pl.holder === -2) { if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "ready"; yaw = Math.atan2(-c.x, -c.z) || 0; } }
     else if (moving) {
       pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0);
       const byaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z);
@@ -15954,17 +16119,53 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (typeof lastScoreKey !== "undefined") lastScoreKey = "";
     } catch (e) {}
   }
-  function careerApplyTeamsForMatch() {
+  function careerApplyTeamsForMatch(advanceQuick) {
     if (S.careerOn && S.career) {
       const c = S.career; const st = careerEnsureSeason(c);
       const gi = Math.min(c.games || 0, Math.max(0, st.schedule.length - 1));
       const g = st.schedule[gi];
       TEAMS.home = careerTeamObject(c.club, true, c);
       TEAMS.away = careerTeamObject(g ? g.oppId : null, false, c);
+      careerApplyPitcherNames(c, c.club, g ? g.oppId : null);
     } else {
       TEAMS.home = TEAMS_BASE.home; TEAMS.away = TEAMS_BASE.away;
+      quickApplyPitcherNames(!!advanceQuick);   // 바로 한 판 시작일 때만 다음 투수로 순환(타이틀 복귀에선 이름 유지)
     }
     careerUpdateTeamChrome();
+  }
+  // ── 11차: 투수 이름 풀 — 한 명만 계속 나오던 문제 수정 ──
+  //   · KBO는 구단 대표 투수 이름(KBO_ROSTERS) 그대로.
+  //   · 고교는 한국인 이름 풀, MLB는 외국인 투수 이름 풀에서 구단(학교) id 해시로 고정 배정
+  //     → 같은 학교·구단은 늘 같은 투수, 학교·구단마다 이름이 다르다.
+  //   · '바로 한 판'은 경기를 시작할 때마다 풀에서 순환 배정(Math.random 미사용 — 난수 흐름·밸런스 불변).
+  const PITCHER_POOL_HS = ["이승호", "박서준", "정우성", "조성민", "임지훈", "한도윤", "김태윤", "박준혁", "신재원", "권민재", "장서준", "노승현", "배민준", "홍재민", "서정우", "유태민"];
+  const PITCHER_POOL_MLB = ["브룩스", "켈리", "벤자민", "뷰캐넌", "반즈", "하트", "스미스", "밀러", "브라운", "테일러", "에드먼즈", "피어슨", "롱", "헤이스", "콜린스", "워커"];
+  const PITCHER_POOL_QUICK = { home: ["한승우", "김민준", "최현우", "강태민", "윤재현", "이준혁"], away: ["이승호", "박서준", "정우성", "조성민", "임지훈", "한도윤"] };
+  let quickPitchTurn = 0;
+  function quickApplyPitcherNames(advance) {
+    // Math.random 을 쓰지 않고 순환 배정 → 바로 한 판의 난수 흐름(밸런스·재현성)은 0줄 그대로
+    if (advance) quickPitchTurn++;
+    ["home", "away"].forEach(function (k, idx) {
+      const pool = PITCHER_POOL_QUICK[k], t = TEAMS_BASE[k];
+      if (!pool || !pool.length || !t || !t.pitchers || !t.pitchers.length) return;
+      const name = pool[(quickPitchTurn + idx * 3) % pool.length];
+      t.pitchers[0] = Object.assign({}, t.pitchers[0], { name: name });
+    });
+  }
+  function careerApplyPitcherNames(c, homeId, awayId) {
+    if (!c) return;
+    if (c.league === "kbo") return;   // KBO 구단은 구단별 대표 투수 이름 그대로
+    const pool = c.league === "mlb" ? PITCHER_POOL_MLB : PITCHER_POOL_HS;
+    const hi = careerHash(homeId || "") % pool.length;
+    let ai = careerHash(awayId || "") % pool.length;
+    if (ai === hi && pool.length > 1) ai = (ai + 1) % pool.length;
+    const rows = [["home", homeId, hi, true], ["away", awayId, ai, false]];
+    for (let k = 0; k < rows.length; k++) {
+      const team = TEAMS[rows[k][0]], id = rows[k][1];
+      if (!team || !team.pitchers || !team.pitchers.length || !id) continue;
+      if (rows[k][3] && c.pos === "P") continue;   // 내가 투수면 내 이름은 careerSubUserInTeam 이 넣은 값 유지
+      team.pitchers[0] = Object.assign({}, team.pitchers[0], { name: pool[rows[k][2]] });
+    }
   }
   // KBO 스타 스텟 — 커리어 KBO 경기에서만 "소폭" 반영 (바로 한 판 0)
   function careerStarPitchKmh(p) {
@@ -16577,7 +16778,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("career-run");
     if (typeof closeCareerHub === "function") closeCareerHub();
     if (mode === "rtts") RTTS_POS = "SS";
-    if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch();   // 6차: 바로 한 판은 기본 LIONS/EAGLES ×1.000 (밸런스 무변경)
+    if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch(true);   // 6차: 바로 한 판은 기본 LIONS/EAGLES ×1.000 (밸런스 무변경)
     leaveTitle();
     startMode(mode === "pitch" ? "pitch" : (mode === "rtts" ? "rtts" : "bat"));
     updateCareerHUD();
