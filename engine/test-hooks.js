@@ -1,0 +1,112 @@
+/**
+ * engine/test-hooks.js — 헤드리스 엔진 검증용 테스트 훅(window.__BB / __BB.rtts / __BB.hl / __BB.career)
+ *   · Playwright 회귀 스크립트가 사용. 모든 모듈이 로드된 뒤(끝부분)에 실행되어야 한다.
+ *   · index.html 로드 순서: 마지막 직전.
+ * · 의존성: 전 모듈.
+ */
+"use strict";
+
+// Test hooks (used by the headless engine simulation; harmless in the phone app)
+window.__BB = {
+  S: S, cam: cam, particles: particles,
+  engine: { get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera3; }, get ok() { return engineOK; }, RIGS: RIGS, ENG: ENG, debugCam: debugCam, get fenceShake() { return fenceShake; }, get fenceDeform() { return fenceDeform; } },
+  startMode: startMode, tick: tick, render: render, showCallout: showCallout, showBanner: showBanner,
+  onFieldTap: onFieldTap, onActionBtn: onActionBtn,
+  judgeUserSwing: judgeUserSwing, startGauge: startGauge, resolveGaugeTap: resolveGaugeTap,
+  finishGauge: finishGauge, setAimFromScreen: setAimFromScreen,
+  setGuess: function (i) { S.guess = i; updateGuessPad(); markHUD(); },
+  setSwingType: function (t) { S.swingType = t; markHUD(); },
+  selectPitch: function (k) { S.selectedPitch = k; updatePitchGrid(); markHUD(); },
+  beginHalf: beginHalf, beginAtBat: beginAtBat, finishHalf: finishHalf, finishGame: finishGame, updateHUD: updateHUD,
+  perf: perf, QUALITY_CFG: QUALITY_CFG, applyQuality: applyQuality, cycleQuality: cycleQuality,
+  setPaused: setPaused, togglePause: togglePause, isPaused: function () { return !!S.paused; },
+  _q: { groundSurface: groundSurface, stepGroundBall: stepGroundBall, predictGroundThrough: predictGroundThrough, canSlideToBase: canSlideToBase, isLowLineDrive: isLowLineDrive },
+  _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, simulateBattedFlight: simulateBattedFlight, cancelBatFlip: cancelBatFlip, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, chooseAiPitchKey: chooseAiPitchKey, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, syncFielders: syncFielders, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
+};
+window.__BB.rtts = {
+  setPos: rttsSetPos, throwTo: rttsThrowInput, dive: rttsDive, skip: rttsSkip,
+  entity: function () { return rttsEntity(); }, myIdx: rttsMyIdx, predict: rttsPredictPoint,
+  stats: function () { return S.rttsStats; }, biasHit: rttsBiasHit, startThrow: rttsStartThrow,
+  holderStart: rttsHoldBall, releaseAi: releaseRttsPitch, updateHUD: updateRttsHUD,
+  chance: function () { return S.rttsChance; }, steal: function () { return S.rttsSteal; },
+  rollChance: rttsRollChance, forceChance: function (ch) { S.rttsChance = ch; }, plan: rttsAtBatPlan,
+  simPA: rttsSimOnePA, chanceBall: rttsChanceBall, shotAir: rttsShotAir, chaserAir: rttsAirChaserOf,
+  card: rttsShowCard, summary: rttsSummaryText, pivotTiming: rttsPivotTiming, pivotOf: function () { return S.play && S.play.rttsPivot; },
+  gChaserDyn: rttsGroundChaserDyn, gPickSpeed: rttsGroundPickSpeed, chanceAccept: rttsChanceAccept,
+  assistOf: function () { return S.play && S.play.rttsAssist; },
+  camDrag: function () { return { yaw: rttsCamDrag.yaw, pitch: rttsCamDrag.pitch, active: rttsCamDrag.active, holdT: rttsCamDrag.holdT, pid: rttsCamDrag.pid }; }
+};
+window.__BB.hl = {
+  on: function () { return hlOn(); }, batOn: function () { return hlBatOn(); },
+  state: function () { return S.hl; }, newState: hlNewState,
+  statMul: hlStatMul, conQShift: hlConQShift, conSpread: hlConSpread, conLift: hlConLift, windows: function () { return swingWindows(true, true); },
+  isMyBat: hlIsMyBat, badge: hlBadgeUpdate, atBatPlan: hlAtBatPlan, batLine: hlBatLineText,
+  skip: function () { return { active: hlSkip.active, minUntil: hlSkip.minUntil, lines: hlSkip.lines.slice() }; },
+  simDelay: HL_SIM_DELAY, skipMinShow: HL_SKIP_MIN_SHOW
+};
+window.__BB.career = {
+  get: function () { return career; },
+  load: function () { career = loadCareer(); S.career = career; careerResult = (career && career.pending) ? career.pending : null; return career; },
+  create: function (name, pos, club) { career = newCareer(name, pos, club); S.career = career; careerResult = null; saveCareer(); return career; },
+  save: function () { saveCareer(); },
+  start: startCareerGame, exit: exitToTitle, quick: startQuickGame,
+  apply: careerApplyGame, showResult: showCareerResult, hideResult: hideCareerResult,
+  lastResult: function () { return careerResult; },
+  muls: function () { return { pitch: leaguePitchMul(), brk: leagueBrkMul(), contact: leagueContactMul(), power: leaguePowerMul(), field: leagueFieldMul(), run: leagueRunMul(), vel: careerStatMul("vel"), ctl: careerStatMul("ctl"), brkStat: careerStatMul("brk"), sta: careerStatMul("sta"), spd: careerStatMul("spd"), arm: careerStatMul("arm"), fld: careerStatMul("fld"), con: careerStatMul("con"), pow: careerStatMul("pow"), eye: careerStatMul("eye") }; },
+  leagueMuls: function () { return { pitch: leaguePitchMul(), brk: leagueBrkMul(), contact: leagueContactMul(), power: leaguePowerMul(), field: leagueFieldMul(), run: leagueRunMul() }; },
+  kboSeasons: function () { return career ? careerKboSeasons(career) : 0; },
+  kboTeam: function (id, games) { const cc = career || { pos: "SS", name: "테스트", year: 1, games: 0 }; const c2 = Object.assign({}, cc, { games: games != null ? games : (cc.games || 0) }); return careerTeamObject(id, false, c2); },
+  teamsRef: function () { return TEAMS; },
+  mlbReq: function () { return { seasons: CAREER_MLB_SEASONS, ovr: CAREER_OVR_REQ.kbo, grades: CAREER_MLB_GRADES.slice() }; },
+  statMuls: function () { const o = {}; ["con", "pow", "spd", "arm", "fld", "eye", "vel", "ctl", "brk", "sta"].forEach((k) => { o[k] = careerStatMul(k); }); return o; },
+  statMul: careerStatMul, statVal: careerStatVal,
+  stats: function () { return career ? career.stats : null; },
+  setStat: function (k, v) { if (career && career.stats && (k in career.stats)) { career.stats[k] = clamp(Math.floor(Number(v) || 60), CAREER_STAT_MIN, CAREER_STAT_MAX); saveCareer(); } return careerOvr(career); },
+  ovr: function () { return careerOvr(career); },
+  ovrFor: careerOvrFor, ovrGrade: careerOvrGrade, gradeOf: careerGradeOfScore, scoreSeason: careerScoreSeason,
+  seasonLen: function () { return career ? careerSeasonLen(career) : 0; },
+  clubs: function (lg) { return (CAREER_CLUBS[lg] || []).map(function (x) { return { id: x.id, name: x.name, region: x.region }; }); },
+  offers: careerMakeOffers, stayOption: careerStayOption,
+  clubCounts: function () { return { hs: CAREER_CLUBS.hs.length, kbo: CAREER_CLUBS.kbo.length, mlb: CAREER_CLUBS.mlb.length }; },
+  club: function () { return career ? { id: career.club, name: careerClubName(career.club), league: career.league } : null; },
+  chooseClub: function (id) { const r = careerChooseClub(id); if (r) { if (careerResult && careerResult.seasonEnd) careerResult.chosen = r; showCareerResult(); refreshTitleUI(); } return r; },
+  pickStatus: careerClubPickFromStatus,
+  pending: function () { return career ? career.pending : null; },
+  batSimRoll: careerBatSimRoll, isUserBatter: careerIsUserBatter,
+  refresh: function () { renderCareerStatus(); refreshTitleUI(); updateCareerHUD(); },
+  reqs: function () { const c = career; return (c && c.league !== "mlb") ? careerReqs(c.league, c.pos, c.season, careerOvr(c)) : []; },
+  goals: function () { const c = career; return (c && c.league === "mlb") ? careerMlbGoals(c) : []; },
+  panel: openTitlePanel, closePanel: closeTitlePanel,
+  isTitle: function () { return !!titleActive; },
+  setTitleT: function (v) { titleT = v; }, getTitleT: function () { return titleT; },
+  // ── 6차: 커리어 허브 · 집중 훈련 · 병역 · 순위/일정 · 커뮤니티 · 계약서 · KBO 킷 ──
+  hub: openCareerHub, hubClose: closeCareerHub, hubTab: careerHubSetTab,
+  hubOpen: function () { return !!hubOpenFlag; }, hubCurrentTab: function () { return hubTab; },
+  age: function () { return career ? careerAge(career) : 0; },
+  salary: function () { return career ? (career.salary || 0) : 0; },
+  salaryText: careerSalaryText,
+  training: function () { return career ? careerTrainingKey(career) : "none"; },
+  trainingOpts: function () { return career ? careerTrainingList(career.pos).map(function (o) { return { key: o.key, name: o.name, desc: o.desc }; }) : []; },
+  setTraining: careerSetTraining,
+  trainingBonus: function () { return career ? careerTrainingBonus(career.pos, career.training) : {}; },
+  trainingGrowth: function (grade, key) { if (!career) return null; const bak = JSON.parse(JSON.stringify(career.stats)); const g = careerApplySeasonGrowth(career, grade || "S", key || career.training); career.stats = bak; return g; },
+  mil: function () { return career ? JSON.parse(JSON.stringify(careerMil(career))) : null; },
+  milLabel: function () { return career ? careerMilLabel(career) : ""; },
+  milAct: function (action, force) { return career ? careerMilAct(career, action, force) : null; },
+  milAG: function (force) { return career ? careerMilAct(career, "ag", force) : null; },
+  milAGInfo: function () { return career ? careerMilAGYearInfo(career) : null; },
+  milAGReady: function () { return career ? careerMilAGReady(career) : false; },
+  milSeasonCheck: function () { return career ? careerMilSeasonCheck(career) : null; },
+  milHub: careerMilHubAction,
+  standings: function () { return career ? careerStandingsView(career) : []; },
+  schedule: function () { return career ? careerScheduleView(career) : []; },
+  community: function () { return career ? (career.community || []) : []; },
+  commMore: function () { const p = careerCommMore(career); renderCareerHub(); return p; },
+  chooseHub: careerClubPickFromHub,
+  kboKits: function () { return JSON.parse(JSON.stringify(KBO_KITS)); },
+  kboRoster: function (id) { const r = KBO_ROSTERS[id]; return r ? { lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye }; }), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, era: p.era, velo: p.velo, role: p.role, throws: p.throws, arsenal: (p.arsenal || []).slice(), sig: p.sig, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta }; }) } : null; },
+  teams: function () { return { home: { key: TEAMS.home.key, name: TEAMS.home.name, main: TEAMS.home.main, cap: TEAMS.home.cap, trim: TEAMS.home.trim, lineup: TEAMS.home.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.home.pitchers.map(function (p) { return p.name; }) }, away: { key: TEAMS.away.key, name: TEAMS.away.name, main: TEAMS.away.main, cap: TEAMS.away.cap, trim: TEAMS.away.trim, lineup: TEAMS.away.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.away.pitchers.map(function (p) { return p.name; }) } }; },
+  baseTeamKeys: function () { return { home: TEAMS_BASE.home.key, away: TEAMS_BASE.away.key }; },
+  starPitchKmh: careerStarPitchKmh, starPitchScalars: careerStarPitchScalars, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
+  refreshHub: renderCareerHub
+};
