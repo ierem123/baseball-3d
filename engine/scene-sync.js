@@ -66,6 +66,22 @@ function syncFielders(now, dt) {
     const dtm = Math.max(0.008, dt || 0.016);
     const moveSpd = (f._px != null) ? Math.hypot(f.x - f._px, f.z - f._pz) / dtm : 0;
     f._px = f.x; f._pz = f.z;
+    // 17차: 실제로 화면에 그려지는 루트 이동 속도(realSpeed) — f.x/f.z 차이·_coverFrom 글라이드·직접 보정까지 모두 반영한다.
+    //   f.vx/vz(물리)나 f.x 델타만 믿으면 스냅·보정 이동에서 0으로 남아 '다리 멈춘 자세로 이동(관성 미끄러짐)'이 생긴다.
+    //   → wait_catch·ready_field 같은 정지 자세는 realSpeed가 0.20m/s 이하일 때만, 달리기 주기·보폭은 spdNow 기준.
+    const _rigPX = rig.root.position.x, _rigPZ = rig.root.position.z;
+    let drawX = f.x, drawZ = f.z;
+    if (f._coverFrom) {
+      f._coverT = (f._coverT || 0) + dtm;
+      const cu = clamp(f._coverT / 0.25, 0, 1);
+      const ce = 1 - (1 - cu) * (1 - cu);
+      drawX = lerp(f._coverFrom.x, f.x, ce);
+      drawZ = lerp(f._coverFrom.z, f.z, ce);
+      if (cu >= 1) f._coverFrom = null;
+    }
+    const realSpeed = f._rgSeen ? Math.hypot(drawX - _rigPX, drawZ - _rigPZ) / dtm : moveSpd;
+    f._rgSeen = true;
+    const spdNow = Math.max(realSpeed, moveSpd);
     const caughtKey = !!(p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i);
     if (!caughtKey) { f._caughtT = 0; f._catchPoseSel = null; }   // 14차: 포구 직후 자세 전환 타이머/선택 리셋
     let pose = (S.phase === "play") ? "idle" : "ready";
@@ -186,11 +202,11 @@ function syncFielders(now, dt) {
       // 11차: 공을 쥔 채 달리는 중이면 ready 대신 run 포즈 — 글러브·공(_gloveW)이 달리는 손을 따라간다
       // 14차: 내 선수든 AI든 조금이라도 움직이면(moveSpd > 0.10) 즉시 run — 다리 멈춘 자세로 미끄러지지 않는다
       const dxH = f.tx - f.x, dzH = f.tz - f.z, dH = Math.hypot(dxH, dzH);
-      const movingH = (S.mode === "rtts" && i === rttsMyIdx()) ? (!!f._rttsMove || moveSpd > 0.10) : (moveSpd > 0.10);
+      const movingH = (S.mode === "rtts" && i === rttsMyIdx()) ? (!!f._rttsMove || spdNow > 0.10) : (spdNow > 0.10);
       if (movingH) {
         pose = "run";
         yaw = dH > 0.12 ? Math.atan2(dxH, dzH) : Math.atan2(-f.x, -f.z);
-        stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+        stride = clamp(spdNow / 5.5, 0.38, 1.0);
       } else { pose = "ready"; yaw = Math.atan2(-f.x, -f.z); }
     }
     else if (f.tagDur > 0 && f.tagDelay <= 0 && (f.tagT || 0) < f.tagDur && p && (p.stage === "after" || p.stage === "hold")) {
@@ -247,13 +263,13 @@ function syncFielders(now, dt) {
         const dxC = f.tx - f.x, dzC = f.tz - f.z, dC = Math.hypot(dxC, dzC);
         const isMineC = S.mode === "rtts" && i === rttsMyIdx();
         if (isMineC && p._ofCatchYaw == null && p._ofChaseA != null) p._ofCatchYaw = p._ofChaseA;
-        const movingC = isMineC ? (!!f._rttsMove || moveSpd > 0.10) : (moveSpd > 0.10);
+        const movingC = isMineC ? (!!f._rttsMove || spdNow > 0.10) : (spdNow > 0.10);
         const poseC = movingC ? "run" : "ready";
         if (f._catchPoseSel !== poseC) { f._wcSnap = rig._localPose; f._wcT = 0; f._wcDur = CATCH_DOWN_FADE; f._catchPoseSel = poseC; }
         if (movingC) {
           pose = "run";
           yaw = dC > 0.12 ? Math.atan2(dxC, dzC) : (isMineC && p._ofCatchYaw != null ? p._ofCatchYaw : Math.atan2(-f.x, -f.z));
-          stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+          stride = clamp(spdNow / 5.5, 0.38, 1.0);
         } else {
           pose = "ready";
           yaw = (isMineC && p._ofCatchYaw != null) ? p._ofCatchYaw : Math.atan2(-f.x, -f.z);
@@ -271,7 +287,7 @@ function syncFielders(now, dt) {
         const nearRing = distToTgt <= 1.25 && S.ball.y > 0.9 && !lowWait;
         // 14차: wait_catch(글러브 업 · 다리 멈춤)는 실제 이동 속도가 거의 0(< 0.10 m/s)일 때만 — 조금이라도 움직이면(moveSpd >= 0.10)
         //   반드시 run(다리 뛰는 자세)으로 그린다. → "뜬공 잡는 자세로 다리 안 움직이고 이동" 0프레임.
-        const wcSlow = moveSpd < 0.10;
+        const wcSlow = spdNow < 0.20;
         const wcPrev = !!f._waitCatch;
         if (!isAirChaser || lowWait || S.ball.y <= 0.9) f._waitCatch = false;
         else if (wcPrev) f._waitCatch = (distToTgt <= 1.9 && wcSlow);   // 히스테리시스(깜빡임 방지) — 속도 검사는 항상 유지
@@ -287,13 +303,13 @@ function syncFielders(now, dt) {
             wcYaw = p._ofChaseA + dY * (1 - kY);
           }
           pose = "wait_catch"; yaw = wcYaw;
-          // 14차: 혹시라도 발밑이 움직이면(moveSpd > 0.02) 잔발 스텝(runPhase)을 전달해 다리가 고정되지 않게 한다
-          if (moveSpd > 0.02) { f.runPh = (f.runPh || 0) + dtm * clamp(3.8 + moveSpd * 2.0, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
+          // 14차: 혹시라도 발밑이 움직이면(moveSpd > 0.02) 잔발 스텝(runPhase)을 전달해 다리가 고정되지 않게 한다 — 17차: spdNow(realSpeed) 기준
+          if (spdNow > 0.02) { f.runPh = (f.runPh || 0) + dtm * clamp(3.8 + spdNow * 2.0, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
         }
-        else if (distToTgt > 0.18 || moveSpd > 0.10) {
+        else if (distToTgt > 0.18 || spdNow > 0.20) {
           pose = "run";
           yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
-          stride = clamp(moveSpd / 5.5, 0.38, 1.0);
+          stride = clamp(spdNow / 5.5, 0.38, 1.0);
           // 13차: 뜬공을 쫓아 달리는 동안 — 몸은 달리는 방향, 고개는 하늘의 공을 향해 들고(±1.05), 글러브를 살짝 들어 추격한다
           if (isAirChaser && !lowWait) {
             const ballYawA = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
@@ -328,6 +344,11 @@ function syncFielders(now, dt) {
           else { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
         }
         else if (p && p.kind === "hit" && (i === 1 || i === 5) && (p.stage === "air" || p.stage === "ground")) { pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z); }
+        // 17차: 외야수가 2루로 송구하는 동안(윈드업·비행) 2루 베이스에서 기다리는 2루수(또는 컷오프맨)도 글러브 대고 공을 바라보며 대기
+        else if (p && p.kind === "hit" && (p.stage === "windup" || p.stage === "throw") &&
+                 ((p.throwTarget === 2 && i === (p.holder !== 1 ? 1 : 2)) || (p.throwTarget === 200 && i === (p.cutoffIdx != null ? p.cutoffIdx : 2)))) {
+          pose = "ready_field"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
+        }
       }
     }
     f._px0 = f.x; f._pz0 = f.z;
@@ -340,15 +361,14 @@ function syncFielders(now, dt) {
       if (gp && Math.hypot(gp.x - f.x, gp.z - f.z) > 0.4) yaw = Math.atan2(gp.x - f.x, gp.z - f.z);
       if (pose === "run" || pose === "idle") pose = "ready";
     }
-    let drawX = f.x, drawZ = f.z, coverBlend = 0;
-    if (f._coverFrom) {
-      f._coverT = (f._coverT || 0) + dtm;
-      const cu = clamp(f._coverT / 0.25, 0, 1);
-      const ce = 1 - (1 - cu) * (1 - cu);
-      drawX = lerp(f._coverFrom.x, f.x, ce);
-      drawZ = lerp(f._coverFrom.z, f.z, ce);
-      coverBlend = 1 - ce;   // 1→0: fades the quick footwork out as he settles on the bag
-      if (cu >= 1) f._coverFrom = null;
+    // 17차: 실제 이동 중(spdNow > 0.20m/s)에는 wait_catch·ready_field·ready·idle 같은 '다리 멈춘 자세'를 절대 그리지 않는다 — 무조건 run.
+    if (p && p.kind === "hit" && (p.stage === "air" || p.stage === "ground") && spdNow > 0.20 &&
+        (pose === "wait_catch" || pose === "ready_field" || pose === "ready" || pose === "idle")) {
+      f._waitCatch = false;
+      pose = "run";
+      const _mvx = drawX - _rigPX, _mvz = drawZ - _rigPZ;
+      yaw = Math.hypot(_mvx, _mvz) > 0.002 ? Math.atan2(_mvx, _mvz) : (Math.hypot(f.tx - f.x, f.tz - f.z) > 0.05 ? Math.atan2(f.tx - f.x, f.tz - f.z) : yaw);
+      stride = clamp(spdNow / 5.5, 0.38, 1.0);
     }
     rig.root.position.set(drawX, 0, drawZ);
     // smoothly damped facing angle (natural human pivot speeds — no robotic 180° instant snaps)
@@ -368,7 +388,7 @@ function syncFielders(now, dt) {
     rig.root.rotation.set(0, f.drawYaw, 0);
     rig.root.scale.setScalar(1);
     if (pose === "run") {
-      const freq = clamp(3.6 + moveSpd * 1.15, 4.4, 10.2);
+      const freq = clamp(3.6 + spdNow * 1.15, 4.4, 13.5);   // 17차: 실제 이동 속도 기준(전력질주 9m/s → 상한 13.5rad/s ≈ 4.3보/s) — 발이 지면을 차는 속도가 몸 속도와 맞는다
       f.runPh = (f.runPh || 0) + dtm * freq;
       runPhase = f.runPh + i * 1.3;
     }
@@ -383,19 +403,27 @@ function syncFielders(now, dt) {
     // 팔로스루(throw 1.00→1.35)가 끝나는 순간 다음 자세(ready_field/run/idle)로 1프레임에 튀던 것을
     // 직전 팔로스루 포즈 스냅샷에서 0.30초 cross-fade로 이어 준다 (시각 전용 — 판정·루프 불변)
     if (!ftFollow && f._ftSnap) {
-      if (f._ftT == null) f._ftT = 0;
-      f._ftT += dtm;
-      const kfT = clamp(f._ftT / 0.30, 0, 1);
-      fadeFrom = f._ftSnap; fadeW = kfT * kfT * (3 - 2 * kfT);
-      if (kfT >= 1) { f._ftSnap = null; f._ftT = null; }
+      if (pose === "run" && spdNow > 0.20) { f._ftSnap = null; f._ftT = null; }   // 17차: 이미 달리는 중이면 투구 스냅샷 블렌드로 다리를 얼리지 않는다
+      else {
+        if (f._ftT == null) f._ftT = 0;
+        f._ftT += dtm;
+        const kfT = clamp(f._ftT / 0.30, 0, 1);
+        fadeFrom = f._ftSnap; fadeW = kfT * kfT * (3 - 2 * kfT);
+        if (kfT >= 1) { f._ftSnap = null; f._ftT = null; }
+      }
     }
     // 13차: run ↔ wait_catch 전환 cross-fade — 14차: caught 직후 글러브 내림은 0.12초(CATCH_DOWN_FADE), 달리기↔포구 대기는 0.22초
+    // 17차: 달리기(run)로 넘어가면서 이미 움직이는 중(spdNow > 0.20)이면 정지 스냅샷 블렌드를 버리고 즉시 달리기 사이클을 돌린다
+    //   (기존엔 wait_catch 스냅샷이 0.18초 동안 다리를 붙잡고 있어 몸만 미끄러졌다)
     if (f._wcSnap) {
-      f._wcT = (f._wcT || 0) + dtm;
-      const wcDur = f._wcDur || 0.22;
-      const kW = clamp(f._wcT / wcDur, 0, 1);
-      fadeFrom = f._wcSnap; fadeW = kW * kW * (3 - 2 * kW);
-      if (kW >= 1) { f._wcSnap = null; f._wcT = null; f._wcDur = 0; }
+      if (pose === "run" && spdNow > 0.20) { f._wcSnap = null; f._wcT = null; f._wcDur = 0; }
+      else {
+        f._wcT = (f._wcT || 0) + dtm;
+        const wcDur = f._wcDur || 0.22;
+        const kW = clamp(f._wcT / wcDur, 0, 1);
+        fadeFrom = f._wcSnap; fadeW = kW * kW * (3 - 2 * kW);
+        if (kW >= 1) { f._wcSnap = null; f._wcT = null; f._wcDur = 0; }
+      }
     }
     let recvStretch = 0;
     if (pose === "receive_glove" && S.mode === "rtts" && p && p.kind === "hit" && p.rttsUserThrow) {
@@ -403,7 +431,7 @@ function syncFielders(now, dt) {
       const closeK = clamp(1 - bdS / 13, 0, 1);
       recvStretch = (f.receiveT > 0) ? closeK * clamp(f.receiveT / 0.40, 0, 1) : closeK * closeK * 0.55;
     }
-    poseFielder(rig, pose, { arm: armVal, dive: diveT, diveReady: diveReady, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, gloveUp: gloveUpRun, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW });
+    poseFielder(rig, pose, { arm: armVal, dive: diveT, diveReady: diveReady, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, gloveUp: gloveUpRun, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW, fadeLegs: !(pose === "run" && spdNow > 0.20) });   // 17차: 달리기 중엔 cross-fade에서 다리(하체)만 빼고 상체·팔만 블렌드 — 다리 얼어붙은 이동 0
     if (ftFollow) f._ftSnap = rig._localPose;
     // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
     if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }

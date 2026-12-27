@@ -1625,14 +1625,20 @@ function poseFielder(rig, pose, opts) {
     hipY = lerp(hipY, P.hipY, w); hipZ = lerp(hipZ, P.hipZ, w); lean = lerp(lean, P.lean, w);
     torsoYaw = lerp(torsoYaw, P.torsoYaw, w); hipsYaw = lerp(hipsYaw, P.hipsYaw, w); roll = lerp(roll, P.roll, w);
     for (let k = 0; k < 3; k++) {
-      footL[k] = lerp(footL[k], P.footL[k], w); footR[k] = lerp(footR[k], P.footR[k], w);
       handL[k] = lerp(handL[k], P.handL[k], w); handR[k] = lerp(handR[k], P.handR[k], w);
-      hintL[k] = lerp(hintL[k], P.hintL[k], w); hintR[k] = lerp(hintR[k], P.hintR[k], w);
       eHintL[k] = lerp(eHintL[k], P.eHintL[k], w); eHintR[k] = lerp(eHintR[k], P.eHintR[k], w);
       gloveRot[k] = lerp(gloveRot[k], P.gloveRot[k], w);
     }
-    footPitchL = lerp(footPitchL, P.footPitchL, w); footPitchR = lerp(footPitchR, P.footPitchR, w);
-    footYawL = lerp(footYawL, P.footYawL, w); footYawR = lerp(footYawR, P.footYawR, w);
+    // 17차: 달리기 중(run) cross-fade에서는 하체(발·무릎힌트)를 스냅샷에 붙잡지 않는다 — 상체·팔만 부드럽게 이어 주고
+    //   다리는 새 달리기 사이클을 그대로 돌린다(fadeLegs === false). → 다리가 얼어붙은 채 미끄러지는 프레임 0
+    if (opts.fadeLegs !== false) {
+      for (let k = 0; k < 3; k++) {
+        footL[k] = lerp(footL[k], P.footL[k], w); footR[k] = lerp(footR[k], P.footR[k], w);
+        hintL[k] = lerp(hintL[k], P.hintL[k], w); hintR[k] = lerp(hintR[k], P.hintR[k], w);
+      }
+      footPitchL = lerp(footPitchL, P.footPitchL, w); footPitchR = lerp(footPitchR, P.footPitchR, w);
+      footYawL = lerp(footYawL, P.footYawL, w); footYawR = lerp(footYawR, P.footYawR, w);
+    }
     headYaw = lerp(headYaw, P.headYaw, w); headPitch = lerp(headPitch, P.headPitch, w);
   }
   hipsYaw = clamp(hipsYaw, torsoYaw - hipSepLim, torsoYaw + hipSepLim);

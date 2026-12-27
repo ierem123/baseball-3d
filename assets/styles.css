@@ -2010,6 +2010,14 @@ body.is-phone .hub-rot-btn { display: inline-flex; }
     flex: none; width: 170px; max-width: 46vw; min-height: 40px; height: 40px; padding: 0 14px;
     font-size: 15px; border-radius: 12px; box-shadow: 0 3px 0 #a06a05, 0 8px 18px rgba(0, 0, 0, 0.42);
   }
+  /* ── 17차: 가로 폰 RTTS 조이스틱을 왼쪽 가장자리 가까이로 (엄지 닿기 쉽게) ──
+     기존 .rtts-pad 의 max-width:640 + 가운데 정렬 때문에 넓은 가로 화면에서 조이스틱이 왼쪽에서 ~100px 떨어져 있었다.
+     가로 폰에서는 중앙 정렬을 풀고 왼쪽 여백만 safe-area + 24px → 오른쪽 버튼은 safe-area + 12px. (세로·PC·태블릿은 기존 그대로) */
+  .rtts-pad {
+    max-width: none; margin: 0;
+    padding-left: calc(env(safe-area-inset-left, 0px) + 24px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
 }
 
 /* ══════════════ ⑦ patch14 — 타이틀 패치노트 버튼·전체 히스토리 모달 ══════════════ */

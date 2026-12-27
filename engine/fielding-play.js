@@ -294,6 +294,17 @@ function updateFieldersAI(dt) {
       preCutSpot = cutoffSpotFor(_ptgt, px, pz, preCut);
     }
   }
+  // 17차: 외야(특히 중견수)로 타구가 가면 외야수가 공을 잡아 송구하기 전부터 2루 베이스 커버가 먼저 들어가 글러브 대고 기다린다.
+  //  · 중견수·우익수·좌익수 타구 → 2루수(1)가 2루 베이스로 전력질주(2루 송구 수신자와 같은 기준: holder !== 1 → 2루수)
+  //  · 2루수가 그 외야수의 컷오프맨으로 빠지는 날(우익수 → 2루수)엔 유격수(2)가 2루를 커버(coverManForOutfield)
+  //  · 외야수가 공을 쥐고 있는 동안(hold·포구 caught)에도 같은 선수가 2루 베이스를 지킨다
+  const ofChaser = !!(chasing && !isFoulPlay && !play.foul && chaser >= 4 && chaser <= 6);
+  const ofHolderIdx = (play && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact && !play.hr)
+    ? ((play.stage === "hold" && play.holder >= 4 && play.holder <= 6) ? play.holder
+      : ((play.stage === "caught" && play.caughtBy >= 4 && play.caughtBy <= 6) ? play.caughtBy : -1))
+    : -1;
+  const cover2B = ofChaser ? coverManForOutfield(preCut)
+    : (ofHolderIdx >= 4 ? coverManForOutfield(-1) : -1);
   const throwing = play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after");
   // a live forced runner means the cover man has to beat the throw to the bag: he sprints the whole way and
   // brakes only on the base (no 2.2m easy-approach ramp) instead of arriving late and being snapped onto the bag
@@ -323,7 +334,7 @@ function updateFieldersAI(dt) {
         f._coverSprint = true; f._cutoffRun = true;
       }
       else if (play.throwTarget === 1 && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }
-      else if (play.throwTarget === 2 && ((play.holder !== 1 && i === 1) || (play.holder === 1 && i === 2))) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = coverThreat; }
+      else if (play.throwTarget === 2 && ((play.holder !== 1 && i === 1) || (play.holder === 1 && i === 2))) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }   // 17차: 2루 송구 수신자는 항상 전력질주로 베이스 커버
       else if (play.throwTarget === 3 && i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }
       else if (play.throwTarget === 4 && i === 0 && play.stage !== "after") { f.tx = 2.8; f.tz = -3.0; f._coverSprint = true; }   // 10차: 홈 송구 때 1B 가 홈 뒤로 백업
       // 10차: 송구가 다른 베이스(중계·컷오프)로 가는 동안에도 1B·3B 는 자기 베이스 커버를 유지(다음 송구·중계 대비)
@@ -336,7 +347,8 @@ function updateFieldersAI(dt) {
       if (i === foulWatch) { f.tx = f.x; f.tz = f.z; }   // 파울 데드볼: 쫓던 수비수는 그 자리에 멈춰 지켜본다
       else if (holdCover && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }   // 10차: 공을 쥔 채 송구 대기 중 1B 커버 유지
       else if (holdCover && i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }   // 10차: 3B 커버 유지
-      else if (holdCover && (i === 1 || i === 2) && coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }   // 10차: 주자가 뛰면 2루 커버 유지
+      else if (cover2B >= 0 && (i === 1 || i === 2) && i === cover2B) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }   // 17차: 외야수가 공을 쥔 동안 2루 베이스 커버 유지(기본 2루수, 2루수가 컷오프면 유격수)
+      else if (holdCover && (i === 1 || i === 2) && coverThreat && cover2B < 0) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }   // 10차: 주자가 뛰면 2루 커버 유지
       else { f.tx = f.hx; f.tz = f.hz; }
       continue;
     }
@@ -347,11 +359,12 @@ function updateFieldersAI(dt) {
     else if (i === 1) {
       // 2루수·유격수는 뛰는 주자가 있을 때(포스·병살)만 2루 베이스로 커버 들어가고,
       // 그 외에는 5.2m 뒤(2루 방향)로 뛰지 않고 수비 위치에서 다음 플레이를 받는다.
-      if (coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
+      // 17차: 외야 타구(중견수 등)면 송구 전부터 2루 베이스로 전력질주해 글러브 대고 대기(cover2B === 1)
+      if (cover2B === 1 || (coverThreat && cover2B < 0)) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
       else { f.tx = f.hx; f.tz = f.hz; }
     }
     else if (i === 2) {
-      if (chaser === 1 && coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
+      if (cover2B === 2 || (chaser === 1 && coverThreat && cover2B < 0)) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
       else { f.tx = f.hx; f.tz = f.hz; }
     } else if (i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }   // 10차: 3B 가 제자리에 서 있지 않고 3루 베이스를 커버(송구 대비)
     else { f.tx = f.hx; f.tz = f.hz; }
@@ -418,6 +431,11 @@ function cutoffStanceYaw(fx, fz, bx, bz, target) {
   return dy + clamp(off, -CUTOFF_OPEN, CUTOFF_OPEN);
 }
 function cutoffManFor(ofIdx) { return ofIdx === 6 ? 1 : 2; }   // 우익수 → 2루수, 좌익수·중견수 → 유격수
+// 17차: 외야 타구 때 2루 베이스 커버 담당 — 기본은 2루수(1)(2루 송구 수신자와 같은 기준: holder !== 1 → 2루수).
+//  단 그 외야수의 컷오프맨이 2루수로 빠지는 날(우익수 → cutoffManFor(6) = 1)엔 유격수(2)가 2루를 커버한다.
+function coverManForOutfield(cutoffIdx) {
+  return cutoffIdx === 1 ? 2 : 1;
+}
 function cutoffDistFor(target, dist) {
   if (target === 4) return clamp(dist * 0.42, 20, 38);
   return clamp(dist * 0.36, 14, 26);
