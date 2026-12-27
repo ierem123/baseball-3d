@@ -3563,11 +3563,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     const row = py > ZONE.yB + 2 * h ? 0 : (py > ZONE.yB + h ? 1 : 2);
     return row * 3 + col;
   }
+  // 8차 후속: 투구 예측 교차점(플레이트 평면 X/Y)은 투구가 떠난 순간 한 번만 확정해 S.pitchInfo.crossX/crossY 에 고정한다.
+  //   (속도·가속도가 일정한 투구 궤적이라 첫 계산값이 곧 실제 교차점 — 매 프레임 재예측하던 값의 미세한 흔들림을 없앰)
   function predictCross() {
-    const b = S.ball;
+    const b = S.ball, info = S.pitchInfo;
+    if (info && info.crossX != null) {
+      return { px: info.crossX, py: info.crossY, t: (b.z - PLATE_Z) / Math.max(0.1, -b.vz) };
+    }
     const t = (b.z - PLATE_Z) / Math.max(0.1, -b.vz);
     // works for both signs of t: extrapolates forward before the plate AND back-extrapolates to the plate plane for late swings
-    return { px: b.x + b.vx * t + 0.5 * b.ax * t * t, py: b.y + b.vy * t + 0.5 * b.ay * t * t, t: t };
+    const px = b.x + b.vx * t + 0.5 * b.ax * t * t, py = b.y + b.vy * t + 0.5 * b.ay * t * t;
+    if (info && S.phase === "pitch") { info.crossX = px; info.crossY = py; }
+    return { px: px, py: py, t: t };
   }
   // shared timing windows — the visual ring and the swing judgment read the exact same numbers
   function swingWindows(guessHit, inZ) {
@@ -3575,7 +3582,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (guessHit) { wContact += 0.025; wGood += 0.012; }
     // 7차: 커리어 하이라이트 내 타석에서만 선구안(eye)이 타이밍 창을 소폭 보정 (기준 60 = ×1.00 · 바로 한 판 ×1.000)
     if (hlBatOn()) {
-      const em = hlStatMul("eye", 0.004, 0.82, 1.15);
+      const em = hlStatMul("eye");
       wPerf *= em; wGreat *= em; wGood *= em; wContact *= em;
     }
     return { wPerf: wPerf, wGreat: wGreat, wGood: wGood, wContact: wContact };
@@ -3655,7 +3662,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dxOut = Math.max(ZONE.xL - px, px - ZONE.xR, 0);
       const dyOut = Math.max(ZONE.yB - py, py - ZONE.yT, 0);
       const outDist = Math.hypot(dxOut, dyOut);
-      const _zoneEye = hlBatOn() ? hlStatMul("eye", 0.004, 0.82, 1.15) : 1;   // 7차: 커리어 하이라이트 타석 — 선구안 존 보정
+      const _zoneEye = hlBatOn() ? hlStatMul("eye") : 1;   // 7차→8차: 커리어 하이라이트 타석 — 선구안 존 경계 보정(커브)
       if (outDist > 0.08 * _zoneEye) {
         S.whiffPending = true;
         showCallout("헛스윙!", "존에서 너무 먼 볼", "#ff6b6b", 800);
@@ -3707,6 +3714,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     const pbias = clamp((pyv - 0.9) * 14, -7, 7);
     let exit, launch;
     const barrel = inZ && (type === "ai" ? q >= 0.90 : q >= 0.84);
+    const _hlDisp = (hlBatOn() && type !== "ai") ? hlConSpread() : 1;   // 8차 후속: 커리어 하이라이트 타석 — con 낮으면 발사각·방향 분산 확대(정타여도 야수 정면·뜬공 아웃 증가) · 바로 한 판 = 1.000
+    const _hlLift = (hlBatOn() && type !== "ai") ? hlConLift() : 0;     // 8차 후속: 커리어 하이라이트 타석 — con 낮으면 발사각이 들려 뜬공·팝업 아웃 비중 증가 · 바로 한 판 = 0
     if (!inZ) {
       exit = 16 + Math.random() * 11;
       launch = -8 + Math.random() * 56;
@@ -3717,13 +3726,13 @@ window.addEventListener("unhandledrejection", function(ev) {
       //  400타구 소크 HR: PERFECT 33→11% · PERFECT+게스 69→31% · GREAT 4→1.5% · GREAT+게스 29→12.5% (전체 ≈1/3~1/2), 최고 구속(177km/h·쭉 뻗은 정타)은 그대로 — 홈런은 평균 166km/h·발사각 23~25° 정타만)
       const bq = clamp((q - 0.84) / 0.21, 0, 1);
       exit = 29.8 + Math.pow(Math.random(), 3.0) * 9.0 * (0.62 + 0.38 * bq) + bq * 2.2;
-      launch = 15.3 + Math.pow(Math.random(), 1.4) * 11.0 + pbias * 0.8 + (bq - 0.5) * 2.4;
+      launch = 15.3 + 4.5837 + (Math.pow(Math.random(), 1.4) - 0.4167) * _hlDisp * 11.0 + pbias * 0.8 + (bq - 0.5) * 2.4 + _hlLift;
     } else {
       // GOOD/EARLY/LATE: line drives, grounders and flares — mostly 40–80m in play, not automatic popups
       // 비배럴 타구는 담장을 넘지 않도록 상한을 살짝 낮춰(구 q=0.8 exit 58.8→56.0) 배럴 정타만 홈런이 되게 한다
       const qc = clamp(q, 0, 1);
       exit = 27.0 + Math.pow(qc, 0.9) * 11.2;
-      launch = -1.0 + qc * 17.5 + (Math.random() - 0.5) * 17.0 + pbias;
+      launch = -1.0 + qc * 17.5 + (Math.random() - 0.5) * 17.0 * _hlDisp + pbias + _hlLift;
     }
     if (type === "power") {
       if (barrel) { launch += 1.5; exit *= 1.03; }
@@ -3735,7 +3744,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (guessHit) { exit *= 1.03; launch += 1.2; }
     exit *= 1.54;
-    if (hlBatOn() && type !== "ai") exit *= hlStatMul("pow", 0.0020, 0.90, 1.08);   // 7차: 커리어 하이라이트 타석 — 파워(pow)가 출구속도에 소폭 반영
+    if (hlBatOn() && type !== "ai") exit *= hlStatMul("pow");   // 7차→8차: 커리어 하이라이트 타석 — 파워(pow) 커브가 출구속도에 반영(45 ×0.76 · 75 ×1.00 · 90 ×1.09)
     launch = clamp(launch, -18, 62);
     let spray;
     if (!inZ) {
@@ -3746,7 +3755,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       spray = sign * (47 + Math.random() * 16);
     } else {
       const sprayBase = clamp(-tErr * 110 + (px / ZONE.xR) * -10, -30, 30);
-      spray = clamp(sprayBase + (Math.random() - 0.5) * (34 - clamp(q, 0, 1) * 8), -42, 42);
+      spray = clamp(sprayBase + (Math.random() - 0.5) * (34 - clamp(q, 0, 1) * 8) * _hlDisp, -42, 42);
     }
     if (S.mode === "rtts" && inZ && !opts.forceFoul && !opts.foulContact) {
       const rb = rttsBiasHit(exit, launch, spray, q, barrel);
@@ -10360,7 +10369,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function updateCamera(dt) {
     if (!debugCamOn) computeCameraGoal();
     const dampSpd = S.mode === "rtts"
-      ? ((S.phase === "play" && S.play) ? (S.play.stage === "caught" ? 5.0 : 4.6) : 3.4)
+      ? ((S.phase === "play" && S.play) ? (S.play.stage === "caught" ? 5.0 : ((S.play.stage === "air" && S.play.launch >= 12 && (S.rttsPos === "LF" || S.rttsPos === "CF" || S.rttsPos === "RF")) ? 8.0 : 4.6)) : 3.4)
       : (camCat === "foul"
         ? ((S.play && S.play.t < 0.42) ? 20.0 : 13.0)
         : (S.phase === "play" && S.play)
@@ -12683,15 +12692,15 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
 
   // ── 착지/이동 가이드 예측 ──
-  function rttsPredictPoint() {
-    const play = S.play, b = S.ball;
-    if (!play || play.ended || play.kind !== "hit") return null;
-    if (play.stage !== "air" && play.stage !== "ground") return null;
-    if (play.foul || play.foulContact || play.hr) return null;
+  //   8차 후속: 매 프레임 재시뮬레이션으로 낙구 마커·카메라 목표가 파르르 떨리던 문제 수정 —
+  //   단계(air→ground)마다 예측 좌표를 한 번만 확정해 고정하고, 남은 시간만 부드럽게 줄인다 (지터 0).
+  //   ※ 실제 타구 물리와 같은 1/60 스텝으로 적분하고, 첫 예측(발사/바운드 직후)을 그대로 쓴다.
+  function rttsPredictRaw(stage) {
+    const b = S.ball;
     const sb = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, backSpin: b.backSpin || 0, sideSpin: b.sideSpin || 0, wx: 0, wy: 0, wz: 0 };
-    if (play.stage === "air") {
-      const dt = 0.05; let t = 0;
-      for (let i = 0; i < 140; i++) {
+    if (stage === "air") {
+      const dt = 1 / 60; let t = 0;
+      for (let i = 0; i < 300; i++) {
         const airDrag = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(sb.backSpin || 0) * dt);
         sb.vx *= airDrag; sb.vz *= airDrag; sb.vy += GRAV * 1.65 * dt;
         stepSpinAir(sb, dt);
@@ -12705,19 +12714,35 @@ window.addEventListener("unhandledrejection", function(ev) {
     const ent = rttsEntity(); if (!ent) return null;
     let t = 0; let best = null;
     const closest = { x: sb.x, z: sb.z, t: 0, d: 1e9 };
-    for (let i = 0; i <= 45; i++) {
+    for (let i = 0; i <= 120; i++) {
       const d = Math.hypot(sb.x - ent.x, sb.z - ent.z);
       if (d < closest.d) { closest.d = d; closest.x = sb.x; closest.z = sb.z; closest.t = t; }
       if (!best) {
         const reach = Math.max(0, t - 0.12) * (ent.speed || 8.8) * careerStatMul("spd") + 1.25;
         if (d <= reach) best = { x: sb.x, z: sb.z, t: t, air: false };
       }
-      stepGroundBall(sb, 0.06); t += 0.06;
+      stepGroundBall(sb, 1 / 60); t += 1 / 60;
       if (Math.hypot(sb.vx, sb.vz) < 0.7) break;
       if (Math.hypot(sb.x, sb.z) > FENCE_DIST - 1.0) break;
     }
     if (best) return best;
     return { x: closest.x, z: closest.z, t: closest.t, air: false, closest: true };
+  }
+  function rttsPredictPoint() {
+    const play = S.play;
+    if (!play || play.ended || play.kind !== "hit") return null;
+    if (play.stage !== "air" && play.stage !== "ground") return null;
+    if (play.foul || play.foulContact || play.hr) return null;
+    const st = play._rttsP;
+    if (st && st.stage === play.stage) {
+      // 같은 단계: 확정 좌표는 그대로, 남은 시간만 경과에 따라 줄인다 (마커·카메라 목표 흔들림 0)
+      const rem = Math.max(0, st.ttl - (play.t - st.t0));
+      return { x: st.x, z: st.z, t: rem, air: st.air, closest: st.closest };
+    }
+    const raw = rttsPredictRaw(play.stage);
+    if (!raw) { play._rttsP = null; return null; }
+    play._rttsP = { stage: play.stage, x: raw.x, z: raw.z, t0: play.t, ttl: raw.t, air: !!raw.air, closest: !!raw.closest };
+    return { x: raw.x, z: raw.z, t: raw.t, air: !!raw.air, closest: !!raw.closest };
   }
   // RTTS P/C: 내야 땅볼·팝업을 투수/포수가 처리할 수 있으면 chaser로 지정(AI 야수는 비켜선다)
   function rttsReachOnGround(ent) {
@@ -13201,8 +13226,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     else { dirX = hx / r; dirZ = hz / r; }
     const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
     const hi = isAirStage ? clamp((b.y - 2) / 18, 0, 1) : 0;   // 높이 뜬 플라이: 카메라를 살짝 뒤·높게 + 화각 확대해 공과 착지 마커를 함께 담는다
-    const back = pos === "C" ? 3.1 : ((isPortraitV ? (inf ? 4.4 : 5.2) : (inf ? 5.1 : 6.6)) + hi * (inf ? 1.8 : 3.2));
-    const hgt = (pos === "C" ? 2.5 : ((isPortraitV ? (inf ? 4.2 : 4.9) : (inf ? 4.5 : 5.9)) + hi * 1.5)) + clamp((b.y - 2) * 0.22, 0, 1.8);
+    // 8차 후속: 외야(LF/CF/RF) 뜬공 전용 프레이밍 — 공 높이 6m 이하로 내려오면 0으로 부드럽게 돌아가(스무스스텝) 기존 포구 시점으로 복귀
+    const isOFpos = pos === "LF" || pos === "CF" || pos === "RF";
+    const ofFly = isAirStage && isOFpos && !p.foul && !p.foulContact && !p.hr && p.launch >= 12;
+    const ofK = ofFly ? (1 - clamp((6 - b.y) / 3, 0, 1)) : 0;    // 공이 6m 넘게 높으면 1(전용 프레이밍), 6→3m 하강하며 0으로 부드럽게 기존 포구 시점 복귀
+    const ofRaw = ofFly ? clamp((b.y - 6) / 10, 0, 1) : 0;       // 높이 비례 뒤·위 빼기
+    const ofHi = ofRaw * ofRaw * (3 - 2 * ofRaw);
+    const back = pos === "C" ? 3.1 : ((isPortraitV ? (inf ? 4.4 : 5.2) : (inf ? 5.1 : 6.6)) + hi * (inf ? 1.8 : 3.2) + ofHi * (isPortraitV ? 2.0 : 2.6));
+    const hgt = (pos === "C" ? 2.5 : ((isPortraitV ? (inf ? 4.2 : 4.9) : (inf ? 4.5 : 5.9)) + hi * 1.5 + ofHi * 1.4)) + clamp((b.y - 2) * 0.22, 0, 1.8);
     const eye = { x: hx + dirX * back, z: hz + dirZ * back };
     clampToStadium(eye);
     if (eye.z < -11.5) eye.z = -11.5;
@@ -13223,6 +13254,35 @@ window.addEventListener("unhandledrejection", function(ev) {
       camGoal.ty = 1.15 + clamp((b.y - 1.2) * 0.30, 0, 2.2);
     }
     camGoal.fov = pos === "C" ? clamp(45 - distTo * 0.08, 40, 47) : clamp((isPortraitV ? 55 : 51) + hi * 7 - distTo * 0.06, 45, 62);
+    if (ofK > 0.001) {
+      // 8차 후속: 외야수 뜬공 — 하늘에 뜬 공(현재 높이 b.y)과 바닥 낙구 예측 링(tx,tz)의 가중 중간점을 바라보고,
+      //   두 점을 함께 담는 만큼만 화각을 넓혀 공과 낙구 링이 항상 한 화면 안에 들어오게 한다 (과하지 않게 최대 80°).
+      const Ex = camGoal.px, Ey = camGoal.py, Ez = camGoal.pz;
+      const dB = Math.max(1, Math.hypot(b.x - Ex, b.z - Ez)), dM = Math.max(1, Math.hypot(tx - Ex, tz - Ez));
+      const yawB = Math.atan2(b.x - Ex, b.z - Ez), yawM = Math.atan2(tx - Ex, tz - Ez);
+      const dyaw = Math.atan2(Math.sin(yawB - yawM), Math.cos(yawB - yawM));
+      const yawMid = yawM + dyaw * 0.5;               // yaw 가중 중간
+      const pB = Math.atan2(b.y - Ey, dB), pM = Math.atan2(0.15 - Ey, dM);
+      // 화면 세로 여유: 위(상단 HUD 피해) +0.45 · 아래(컨트롤 피해) −0.78 ndc — 두 점을 이 여유 안에 나란히 담는 시선·화각을 수치로 풀어낸다
+      const aTop = 0.45, aBot = 0.78;
+      let lo = pM, hi = pB;
+      for (let it = 0; it < 14; it++) {
+        const md = (lo + hi) / 2;
+        const rB = Math.tan(Math.max(0, pB - md)) / aTop, rM = Math.tan(Math.max(0, md - pM)) / aBot;
+        if (rB > rM) lo = md; else hi = md;
+      }
+      const pMid = (lo + hi) / 2;
+      const distT = Math.max(12, dB);
+      const ttx = Ex + Math.sin(yawMid) * distT, ttz = Ez + Math.cos(yawMid) * distT, tty = Ey + Math.tan(pMid) * distT;
+      camGoal.tx = lerp(camGoal.tx, ttx, ofK);
+      camGoal.ty = lerp(camGoal.ty, tty, ofK);
+      camGoal.tz = lerp(camGoal.tz, ttz, ofK);
+      const aspect = ((typeof W !== "undefined" && W) ? W : 1280) / ((typeof H !== "undefined" && H) ? H : 720);
+      const needH = 2 * Math.atan(Math.tan(Math.abs(dyaw) / 2) / 0.86) * 180 / Math.PI;   // 가로 ±0.86 ndc 안에 두 점
+      const needV = 2 * Math.atan(Math.max(Math.tan(Math.max(0, pB - pMid)) / aTop, Math.tan(Math.max(0, pMid - pM)) / aBot)) * 180 / Math.PI;
+      const needFov = Math.max(needV, 2 * Math.atan(Math.tan(needH * Math.PI / 360) / Math.max(0.5, aspect)) * 180 / Math.PI);
+      camGoal.fov = clamp(lerp(camGoal.fov, Math.max(camGoal.fov, needFov), ofK), 45, 86);
+    }
   }
 
   // ── 포수(내 선수) 활성 프레이밍: 수비 중 RIGS.catcher를 rttsCat 엔티티로 구동 ──
@@ -13393,6 +13453,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       return { pos: pos, kind: "pop" };
     }
     if (pos === "SS" || pos === "2B" || pos === "3B" || pos === "1B") {
+      // 8차 후속: 느린 내야안타성 약한 땅볼은 전체 찬스의 ~6%만 남긴다 (나머지는 바닥을 강하게 때리는 하드 찹퍼·원바운드 땅볼)
+      const weak = Math.random() < 0.06;
       // 3차: 병살 피벗(릴레이) 찬스 — 1루 주자 + 0/1사에서 옆 내야수가 땅볼을 잡아 2루 커버한 나에게 송구
       //   · SS ← 2B(4-6-3) · 2B ← SS(6-4-3) 또는 3B(5-4-3)
       if (S.bases[0] && S.outs < 2 && r < 0.34) {
@@ -13400,10 +13462,10 @@ window.addEventListener("unhandledrejection", function(ev) {
           const feeder = pos === "SS" ? 1 : (Math.random() < 0.5 ? 2 : 3);
           return { pos: pos, kind: "pivot", feeder: feeder };
         }
-        return { pos: pos, kind: "dp" };
+        return { pos: pos, kind: "dp", weak: weak };
       }
-      if (r < 0.58) return { pos: pos, kind: "ground" };
-      if (r < 0.74) return { pos: pos, kind: "hard" };
+      if (r < 0.58) return { pos: pos, kind: "ground", weak: weak };
+      if (r < 0.74) return { pos: pos, kind: "hard", weak: weak };
       if (r < 0.89) return { pos: pos, kind: "liner" };
       return { pos: pos, kind: "pop" };
     }
@@ -13508,17 +13570,48 @@ window.addEventListener("unhandledrejection", function(ev) {
     });
     return true;
   }
-  // 커리어 스텟 배율 — 기준 60 = ×1.00 · 과장되지 않게(con/pow/eye 45 ↔ 90 차이 ±3~12%)
-  function hlStatMul(k, per, lo, hi) {
-    if (!(S.careerOn && S.career && S.career.stats)) return 1;
-    const v = Number(S.career.stats[k]);
-    if (!isFinite(v)) return 1;
-    return clamp(1 + (clamp(v, CAREER_STAT_MIN, CAREER_STAT_MAX) - CAREER_STAT_BASE) * per, lo, hi);
+  // ── 8차 후속: 커리어 하이라이트 타석 스텟 난이도 커브 (유진님 "스텟 낮으면 치기 힘들게" · "타율이 10할이야") ──
+  //   저스텟 구간(30~58, 고교 신입~KBO 초기)은 확실히 빡세게 → 스텟 80~99까지 키우면 시원한 육성 체감.
+  //   [스텟, 값] 표를 선형 보간한다 · eye/pow 75 = ×1.00 · con 60 = q 0 · 75 = +0.02 · 이 밖(30 미만/99 초과)은 끝값 고정.
+  const HL_CURVE = {
+    eye:  [[30, 0.50], [45, 0.62], [55, 0.74], [60, 0.84], [75, 1.00], [90, 1.12], [99, 1.18]],    // 센구안: 타이밍 판정 창(및 존 경계) 배율
+    pow:  [[30, 0.86], [45, 0.90], [55, 0.965], [60, 0.98], [75, 1.00], [90, 1.06], [99, 1.09]],    // 파워: 출구속도 배율
+    con:  [[30, -0.10], [45, -0.10], [55, -0.035], [60, -0.01], [75, 0.02], [90, 0.08], [99, 0.11]], // 컨택: 스위트스팟 품질 q 가산치
+    disp: [[30, 1.40], [45, 1.20], [55, 1.10], [60, 1.05], [75, 1.00], [90, 0.94], [99, 0.90]],     // 컨택: 타구 분산(발사각·방향 오차) 배율
+    lift: [[30, 18], [45, 14], [55, 3.5], [60, 2.5], [75, 0], [90, -2], [99, -2.5]]                // 컨택: 발사각 들뜨림(도) — 약한 컨택은 배트 아래를 맞아 뜬공·팝업 아웃
+  };
+  function hlCurveVal(pts, v) {
+    if (!(v > pts[0][0])) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (v <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); }
+    }
+    return pts[pts.length - 1][1];
   }
-  // 컨택(con) 스위트스팟 보정: 품질 q 가산치 (con 90 ≈ +0.045 · con 45 ≈ −0.022)
+  function hlStatVal(k) {
+    if (!(S.careerOn && S.career && S.career.stats)) return null;
+    const v = Number(S.career.stats[k]);
+    return isFinite(v) ? clamp(v, CAREER_STAT_MIN, CAREER_STAT_MAX) : CAREER_STAT_BASE;
+  }
+  function hlStatMul(k) {
+    const v = hlStatVal(k); if (v == null) return 1;
+    const pts = HL_CURVE[k]; return pts ? hlCurveVal(pts, v) : 1;
+  }
+  // 컨택(con) 스위트스팟 보정: 품질 q 가산치 (con 45 → −0.16 · 60 → −0.05 · 75 → +0.02 · 90 → +0.08)
   function hlConQShift() {
     if (!hlBatOn()) return 0;
-    return (hlStatMul("con", 0.003, 0.94, 1.12) - 1) * 0.5;
+    const v = hlStatVal("con"); if (v == null) return 0;
+    return hlCurveVal(HL_CURVE.con, v);
+  }
+  // 컨택(con) 타구 분산: con이 낮으면 발사각·방향 오차가 커서 정타성이어도 야수 정면·뜬공으로 잡히는 비중이 올라간다
+  function hlConSpread() {
+    if (!hlBatOn()) return 1;
+    const v = hlStatVal("con"); if (v == null) return 1;
+    return hlCurveVal(HL_CURVE.disp, v);
+  }
+  function hlConLift() {
+    if (!hlBatOn()) return 0;
+    const v = hlStatVal("con"); if (v == null) return 0;
+    return hlCurveVal(HL_CURVE.lift, v);
   }
   function hlIsMyBat(bat) {
     const c = S.career; if (!c || c.pos === "P" || !bat) return false;
@@ -13944,6 +14037,38 @@ window.addEventListener("unhandledrejection", function(ev) {
     const ok = tPick <= 1.50 && tArr >= 1.05 && tArr <= runnerEta - 0.10 && tArr + pivotThrow <= batterEta - 0.01;
     return { ok: ok, tPick: tPick, tArr: tArr, runnerEta: runnerEta, batterEta: batterEta, pivotThrow: pivotThrow };
   }
+  // 8차 후속: 내야 땅볼이 '처음부터 내가 잡을 수 있는지' — 바운드 직후부터 내 도달 모델로 첫 포획 지점을 찾는다.
+  //   (강한 원바운드 땅볼은 0.5초 무렵 이미 내 뒤로 지나가 0.5~1.02초 chaser 창만으로는 전부 탈락했음)
+  function rttsGroundReach(sh, ent) {
+    const b0 = sh.b; if (!b0) return null;
+    const gs = groundSurface(b0.x, b0.z);
+    const sb = { x: b0.x, y: 0.14, z: b0.z, vx: b0.vx * gs.bounce, vy: -Math.abs(b0.vy) * 0.42, vz: b0.vz * gs.bounce, backSpin: b0.backSpin, sideSpin: b0.sideSpin };
+    const spd = (ent.speed || 9.0) * careerStatMul("spd");
+    let t = sh.t; let lastSpd = Math.hypot(sb.vx, sb.vz);
+    for (let i = 0; i < 240; i++) {
+      const d = Math.hypot(sb.x - ent.x, sb.z - ent.z);
+      const reach = Math.max(0, t - 0.18) * spd + 1.3;
+      lastSpd = Math.hypot(sb.vx, sb.vz);
+      if (d <= reach) return { x: sb.x, z: sb.z, t: t, speed: lastSpd };
+      stepGroundBall(sb, 1 / 60); t += 1 / 60;
+      if (lastSpd < 0.5) break;
+      if (Math.hypot(sb.x, sb.z) > FENCE_DIST - 1.0) break;
+    }
+    return null;
+  }
+  function rttsGroundPickSpeed(sh, ent) {
+    const g = rttsGroundReach(sh, ent);
+    if (g) return g.speed;
+    const b0 = sh.b; if (!b0) return 0;
+    const gs = groundSurface(b0.x, b0.z);
+    const sb = { x: b0.x, y: 0.14, z: b0.z, vx: b0.vx * gs.bounce, vy: -Math.abs(b0.vy) * 0.42, vz: b0.vz * gs.bounce, backSpin: b0.backSpin, sideSpin: b0.sideSpin };
+    let t = sh.t;
+    for (let i = 0; i < 240; i++) {
+      if (Math.hypot(sb.vx, sb.vz) < 0.5) break;
+      stepGroundBall(sb, 1 / 60); t += 1 / 60;
+    }
+    return Math.hypot(sb.vx, sb.vz);
+  }
   function rttsChanceAccept(exit, launch, spray, pos, meIdx, kind, ch) {
     const sh = rttsShotAir(exit, launch, spray);
     if (!sh || sh.fence || sh.hr) return false;
@@ -13996,19 +14121,15 @@ window.addEventListener("unhandledrejection", function(ev) {
         if (ac.idx !== meIdx) return false;
         return ac.d <= 7.5 && ac.d + 0.8 <= ac.second;
       }
-      const seq = rttsGroundChaserDyn(sh);
-      if (!seq || !seq.length) return false;
       const me = S.fielders[meIdx];
-      // 찬스 판정 창(play.t 0.5~1.02초): 그 뒤 공이 외야로 빠지면 chaser가 외야수로 넘어가므로 초반 창만 본다
-      for (let k = 0; k < seq.length; k++) {
-        const g = seq[k];
-        if (g.t > 1.02) break;
-        if (g.idx !== meIdx) return false;
-        if (g.second - g.score < 0.02) return false;
-      }
-      const g0 = seq[0];
-      if (!g0 || g0.idx !== meIdx) return false;
-      if (Math.hypot(g0.x - me.x, g0.z - me.z) > 10.5) return false;
+      // 8차 후속: 강한 원바운드 땅볼은 0.5초 무렵 이미 내 뒤로 지나가 chaser가 외야수로 넘어간다 —
+      //   '바운드 직후부터 내가 잡을 수 있는 첫 지점'으로 판정해 강한 바운드·옆으로 빠지는 땅볼도 내 찬스로 인정한다.
+      const gp = rttsGroundReach(sh, me);
+      if (!gp) return false;
+      if (gp.t > (ch.weak ? 2.4 : 1.25)) return false;   // 느린 땅볼(ch.weak, ~6%)만 늦게 잡히는 것 허용
+      if (Math.hypot(gp.x - me.x, gp.z - me.z) > 10.5) return false;
+      // 8차 후속: 수비수 앞에서 힘없이 멈추는 약한 땅볼 제외 — 내가 잡는 지점의 타구 수평 속도가 11 m/s 이상이어야 한다 (ch.weak ~6%만 허용)
+      if (!ch.weak && gp.speed < 11.0) return false;
       return true;
     }
     // 외야수: 낙하점이 내 구역이고 다른 야수보다 확실히 가까워야 한다
@@ -14030,10 +14151,16 @@ window.addEventListener("unhandledrejection", function(ev) {
         const fh = S.fielders[ch.feeder];
         const fAng = Math.atan2(fh.hx, fh.hz) * 180 / Math.PI;
         mk = () => ({ exit: 35 + Math.random() * 9, launch: -8 + Math.random() * 10, spray: fAng + j() * 10 });
-      } else if (ch.kind === "hard") mk = () => ({ exit: 33 + Math.random() * 8, launch: -5 + Math.random() * 12, spray: ang + j() * 15 });
-      else if (ch.kind === "liner") mk = () => ({ exit: 27 + Math.random() * 9, launch: 9 + Math.random() * 12, spray: ang + j() * 12 });
+      } else if (ch.weak) {
+        // 8차 후속: 드물게 나오는 느린 내야안타성 약한 땅볼(~6%) — 수비수 앞에서 힘없이 죽는 공은 여기서만
+        mk = () => ({ exit: 24 + Math.random() * 8, launch: -11 + Math.random() * 10, spray: ang + j() * 12 });
+      } else if (ch.kind === "hard") {
+        // 8차 후속: 강한 하드 찹퍼 — 음의 발사각(-18°~-8°)으로 바닥을 강하게 때려 높게 튀는 원바운드(표시 115~155 km/h), 좌우로 넓게 빠지는 코스
+        mk = () => ({ exit: 45 + Math.random() * 16, launch: -18 + Math.random() * 10, spray: clamp(ang + j() * 24, -42, 42) });
+      } else if (ch.kind === "liner") mk = () => ({ exit: 30 + Math.random() * 12, launch: 3 + Math.random() * 12, spray: clamp(ang + j() * 20, -42, 42) });
       else if (ch.kind === "pop") mk = () => ({ exit: 26 + Math.random() * 10, launch: 47 + Math.random() * 15, spray: ang + j() * 14 });
-      else mk = () => ({ exit: 25 + Math.random() * 9, launch: -9 + Math.random() * 11, spray: ang + j() * 11 });
+      // ground / dp: 하드 원바운드 땅볼 — 음의 발사각(-16°~-2°) + 출구속도 33~46 m/s(표시 95~132 km/h), 3-유간·유-2간·선상까지 좌우로 넓게
+      else mk = () => ({ exit: 39 + Math.random() * 14, launch: -16 + Math.random() * 14, spray: clamp(ang + j() * 26, -42, 42) });
     } else {
       if (ch.kind === "assist") {
         const d3 = ch.dest === 3;
@@ -16303,12 +16430,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     rollChance: rttsRollChance, forceChance: function (ch) { S.rttsChance = ch; }, plan: rttsAtBatPlan,
     simPA: rttsSimOnePA, chanceBall: rttsChanceBall, shotAir: rttsShotAir, chaserAir: rttsAirChaserOf,
     card: rttsShowCard, summary: rttsSummaryText, pivotTiming: rttsPivotTiming, pivotOf: function () { return S.play && S.play.rttsPivot; },
+    gChaserDyn: rttsGroundChaserDyn, gPickSpeed: rttsGroundPickSpeed, chanceAccept: rttsChanceAccept,
     assistOf: function () { return S.play && S.play.rttsAssist; }
   };
   window.__BB.hl = {
     on: function () { return hlOn(); }, batOn: function () { return hlBatOn(); },
     state: function () { return S.hl; }, newState: hlNewState,
-    statMul: hlStatMul, conQShift: hlConQShift, windows: function () { return swingWindows(true, true); },
+    statMul: hlStatMul, conQShift: hlConQShift, conSpread: hlConSpread, conLift: hlConLift, windows: function () { return swingWindows(true, true); },
     isMyBat: hlIsMyBat, badge: hlBadgeUpdate, atBatPlan: hlAtBatPlan, batLine: hlBatLineText,
     skip: function () { return { active: hlSkip.active, minUntil: hlSkip.minUntil, lines: hlSkip.lines.slice() }; },
     simDelay: HL_SIM_DELAY, skipMinShow: HL_SKIP_MIN_SHOW
