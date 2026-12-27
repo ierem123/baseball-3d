@@ -1779,6 +1779,64 @@
     .hsc-inn { font-size: 14px; }
   }
 </style>
+<style id="rot10-css">
+  /* ═════════════════════════════════════════════════════════════
+     10차: 핸드폰 전용 화면 회전 버튼 (가로 ↔ 세로)
+     · PC·태블릿에서는 display:none — body.is-phone(핸드폰 판별)일 때만 노출
+     · 타이틀·인게임: 왼쪽 가장자리 중단에 떠 있는 다크 글래스 알약
+     · 허브: 상단 바(hub-actions) 안에 들어가는 같은 모양 칩
+     · 일시정지·종료 모달·커리어 결과·타이틀 패널·수비 성적 카드·하이라이트 스킵 중에는 숨김
+     ═════════════════════════════════════════════════════════════ */
+  .rot-btn {
+    display: none; position: absolute; left: 8px; top: 56%; z-index: 82;
+    align-items: center; gap: 4px; min-height: 34px; padding: 0 11px 0 9px;
+    border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(6, 17, 30, 0.80); color: #e7f0f7;
+    font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1;
+    letter-spacing: 0.01em; cursor: pointer; white-space: nowrap;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38); pointer-events: auto; touch-action: manipulation;
+  }
+  .rot-btn .rb-ico { font-size: 15px; line-height: 1; color: var(--gold); display: inline-block; }
+  .rot-btn:active { transform: translateY(1px); filter: brightness(1.15); }
+  body.is-phone .rot-btn { display: inline-flex; }
+  body.is-phone.hub-open .rot-btn { display: none; }
+  body.is-phone.rtts-card-open .rot-btn,
+  body.is-phone.hl-skip-on .rot-btn { display: none; }
+  body.is-phone:has(#pause-overlay.show) .rot-btn,
+  body.is-phone:has(#modal.show) .rot-btn,
+  body.is-phone:has(#career-result.show) .rot-btn,
+  body.is-phone:has(#title-panel:not(.hidden)) .rot-btn { display: none; }
+
+  .hub-rot-btn {
+    display: none; align-items: center; gap: 3px; min-height: 32px; padding: 0 8px;
+    border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(6, 17, 30, 0.78); color: #e7f0f7; font-family: inherit;
+    font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .hub-rot-btn .rb-ico { color: var(--gold); font-size: 13px; line-height: 1; display: inline-block; }
+  .hub-rot-btn:active { transform: translateY(1px); filter: brightness(1.15); }
+  body.is-phone .hub-rot-btn { display: inline-flex; }
+  @media (max-height: 480px) {
+    .hub-rot-btn { min-height: 26px; padding: 0 6px; font-size: 9.5px; border-radius: 8px; }
+    .hub-rot-btn .rb-ico { font-size: 11px; }
+  }
+  @media (max-width: 360px) {
+    .rot-btn { min-height: 32px; padding: 0 9px 0 8px; font-size: 11px; }
+  }
+  .rot-toast {
+    position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.94);
+    z-index: 96; pointer-events: none; opacity: 0; transition: opacity 0.14s ease, transform 0.16s ease;
+    max-width: calc(100vw - 28px); padding: 8px 15px; border-radius: 999px;
+    background: rgba(4, 13, 24, 0.92); border: 1px solid rgba(255, 209, 102, 0.5); color: #ffe6a6;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+    font-size: 12.5px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  }
+  .rot-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
 </head>
 <body>
 <div id="app">
@@ -2105,6 +2163,7 @@
           <span class="hub-chip hub-lock" id="hub-lock">🔒 시즌 중 이적 불가</span>
         </div>
         <div class="hub-actions">
+          <button class="hub-rot-btn" id="hub-rot-btn" type="button" aria-label="화면 가로로 회전"><span class="rb-ico" aria-hidden="true">↻</span><span class="rot-txt">가로</span></button>
           <button class="hub-play-btn" id="hub-play-btn" type="button">다음 경기 시작 ▶</button>
           <button class="hub-title-btn" id="hub-title-btn" type="button">타이틀</button>
         </div>
@@ -2164,6 +2223,10 @@
       </div>
     </div>
   </div>
+
+  <!-- 10차: 핸드폰 전용 화면 회전 버튼(가로↔세로) + 자동 회전 안내 토스트 -->
+  <button class="rot-btn" id="rot-btn" type="button" aria-label="화면 가로로 회전"><span class="rb-ico" aria-hidden="true">↻</span><span class="rot-txt">가로</span></button>
+  <div class="rot-toast" id="rot-toast" role="status" aria-live="polite"></div>
 </div>
 
 <script>
@@ -4605,9 +4668,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     // a live forced runner means the cover man has to beat the throw to the bag: he sprints the whole way and
     // brakes only on the base (no 2.2m easy-approach ramp) instead of arriving late and being snapped onto the bag
     const coverThreat = S.runners.some((r) => !r.isBatter && (r.state === "run" || r.state === "retreat"));
+    // 10차: 타자주자가 1루로 뛰고 있으면 1루 커버도 전력질주 — 기존엔 비포스 주자만 threat 로 봐서 1루수가 걸어갔다
+    const batterThreat = !!play && S.runners.some((r) => r.isBatter && r.state === "run" && r.cur < 1);
+    const firstCoverSprint = coverThreat || batterThreat;
+    // 10차: 공이 수비수 손에 머무는 hold 구간(내가 땅볼을 잡고 송구 버튼을 누르기 전·피벗 대기)에도 1B·3B 는 베이스 커버 유지
+    const holdCover = !!(play && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact && !play.hr && play.stage === "hold");
     for (let i = 0; i < S.fielders.length; i++) {
       const f = S.fielders[i];
-      if (S.mode === "rtts" && rttsIsMyIdx(i)) { rttsAimFielder(f); continue; }
+      if (S.mode === "rtts" && rttsIsMyIdx(i)) { rttsAimFielder(f); continue; }   // 내 포지션(1B·3B·SS·…)이면 조작권 100% 내 선수
       f._coverSprint = false;
       f._cutoffRun = false;
       f._chase = !!chasing && i === chaser;
@@ -4624,21 +4692,28 @@ window.addEventListener("unhandledrejection", function(ev) {
           }
           f._coverSprint = true; f._cutoffRun = true;
         }
-        else if (play.throwTarget === 1 && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
+        else if (play.throwTarget === 1 && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }
         else if (play.throwTarget === 2 && ((play.holder !== 1 && i === 1) || (play.holder === 1 && i === 2))) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = coverThreat; }
         else if (play.throwTarget === 3 && i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }
+        else if (play.throwTarget === 4 && i === 0 && play.stage !== "after") { f.tx = 2.8; f.tz = -3.0; f._coverSprint = true; }   // 10차: 홈 송구 때 1B 가 홈 뒤로 백업
+        // 10차: 송구가 다른 베이스(중계·컷오프)로 가는 동안에도 1B·3B 는 자기 베이스 커버를 유지(다음 송구·중계 대비)
+        else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }
+        else if (i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }
         else { f.tx = f.hx; f.tz = f.hz; }
         continue;
       }
       if (!chasing) {
         if (i === foulWatch) { f.tx = f.x; f.tz = f.z; }   // 파울 데드볼: 쫓던 수비수는 그 자리에 멈춰 지켜본다
+        else if (holdCover && i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }   // 10차: 공을 쥔 채 송구 대기 중 1B 커버 유지
+        else if (holdCover && i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }   // 10차: 3B 커버 유지
+        else if (holdCover && (i === 1 || i === 2) && coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }   // 10차: 주자가 뛰면 2루 커버 유지
         else { f.tx = f.hx; f.tz = f.hz; }
         continue;
       }
       if (i === chaser) { f.tx = px; f.tz = pz; }
       else if (preCut === i && preCutSpot) { f.tx = preCutSpot.x; f.tz = preCutSpot.z; f._coverSprint = true; f._cutoffRun = true; }
       else if (isFoulPlay) { f.tx = f.hx; f.tz = f.hz; }   // 파울은 주자가 없어 베이스 커버로 움직이지 않는다
-      else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = coverThreat; }
+      else if (i === 0) { f.tx = BASE_POS[1].x; f.tz = BASE_POS[1].z; f._coverSprint = firstCoverSprint; }
       else if (i === 1) {
         // 2루수·유격수는 뛰는 주자가 있을 때(포스·병살)만 2루 베이스로 커버 들어가고,
         // 그 외에는 5.2m 뒤(2루 방향)로 뛰지 않고 수비 위치에서 다음 플레이를 받는다.
@@ -4648,7 +4723,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       else if (i === 2) {
         if (chaser === 1 && coverThreat) { f.tx = BASE_POS[2].x; f.tz = BASE_POS[2].z; f._coverSprint = true; }
         else { f.tx = f.hx; f.tz = f.hz; }
-      } else { f.tx = f.hx; f.tz = f.hz; }
+      } else if (i === 3) { f.tx = BASE_POS[3].x; f.tz = BASE_POS[3].z; f._coverSprint = coverThreat; }   // 10차: 3B 가 제자리에 서 있지 않고 3루 베이스를 커버(송구 대비)
+      else { f.tx = f.hx; f.tz = f.hz; }
     }
     const pt = S.pitcher;
     if (S.mode === "rtts" && S.rttsPos === "P") {
@@ -5385,6 +5461,23 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.rttsPivot.done = true; play.rttsPivot.phase = "fail";
       rttsShowToast("2루 커버 실패! 세이프", "red");
     }
+    // ── 10차: 1루 송구 2루타 버그 수정 ──────────────────────────────
+    //  goOnHit(관통 예측)가 타자주자의 dest 를 미리 2(2루 도전)로 올려 둔 상태에서 내야수가 공을 잡아
+    //  빠르게 1루로 던지면, 기존 list(dest === 1)에 타자주자가 없어 아웃 판정이 통째로 빠지고
+    //  그대로 2루까지 달려 '2루타'로 기록됐다.
+    //   · 타자주자가 아직 1루에 닿지 않았으면(cur < 1, run) dest 와 무관하게 1루 포스 아웃 후보다.
+    //   · 이미 1루를 밟았으면(세이프) 볼은 1루수 글러브 — 아래에서 타자주자를 1루에 붙여 둔다(2루로 계속 달리지 않음).
+    let brAtFirst = null;
+    if (tb === 1) {
+      brAtFirst = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score") || null;
+      if (brAtFirst) {
+        if (brAtFirst.state === "run" && brAtFirst.cur < 1) {
+          if (!outRunner && list.indexOf(brAtFirst) < 0) outRunner = brAtFirst;
+        } else if (!outRunner && !safeRunner) {
+          safeRunner = brAtFirst;
+        }
+      }
+    }
     if (outRunner) {
       outRunner.state = "out"; outRunner.outAt = tb; outRunner.outT = 0;
       S.outs++;
@@ -5454,6 +5547,11 @@ window.addEventListener("unhandledrejection", function(ev) {
         commSay(_slidS ? `세이프! 헤드퍼스트 슬라이딩으로 ${baseName(tb)} 세이프!` : `세이프! ${baseName(tb)}에서 살아남습니다!`, "hit");
       }
       playSound("safe");
+      // 10차: 1루로 온 송구가 늦었으면(타자주자가 이미 1루를 밟음) 타자주자는 1루에 머문다 — dest 가 2여도 계속 2루로 달려 '2루타'가 되지 않는다
+      if (tb === 1 && safeRunner.isBatter) {
+        safeRunner.dest = 1;
+        if (safeRunner.cur >= 1) { safeRunner.cur = 1; if (safeRunner.state !== "hold") safeRunner.state = "retreat"; }
+      }
     }
     // 슬라이딩 태그 연출(시각 전용 — 아웃/세이프 판정·기록은 위에서 그대로 끝났다):
     //   2·3루·홈으로 슬라이딩 들어온 주자가 아웃 또는 세이프 접전이면, 송구를 받은 수비수/포수가
@@ -16783,6 +16881,84 @@ window.addEventListener("unhandledrejection", function(ev) {
     baseTeamKeys: function () { return { home: TEAMS_BASE.home.key, away: TEAMS_BASE.away.key }; },
     starPitchKmh: careerStarPitchKmh, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
     refreshHub: renderCareerHub
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // 10차: 핸드폰 전용 화면 회전 버튼 (가로 ↔ 세로)
+  //   · 핸드폰 UA + 짧은 변 ≤ 600 + 터치 기기일 때만 body.is-phone (PC·태블릿 숨김)
+  //   · 탭: 필요 시 전체화면 요청 → screen.orientation.lock(target)
+  //   · lock 미지원/거부(브라우저 정책)면 토스트로만 조용히 안내 — 콘솔 에러 0
+  // ─────────────────────────────────────────────────────────────
+  const IS_PHONE_ROT = (function () {
+    try {
+      if (typeof navigator === "undefined" || typeof window === "undefined") return false;
+      const ua = navigator.userAgent || "";
+      if (/iPad|Tablet|PlayBook|Silk/i.test(ua)) return false;          // 태블릿 제외
+      if (!/Android|iPhone|iPod|Windows Phone|Mobile/i.test(ua)) return false;   // PC 제외
+      const scr = [window.screen && window.screen.width, window.screen && window.screen.height]
+        .filter(function (v) { return typeof v === "number" && v > 0; });
+      const shortSide = scr.length ? Math.min.apply(null, scr) : Math.min(window.innerWidth || 0, window.innerHeight || 0);
+      if (!(shortSide > 0 && shortSide <= 600)) return false;          // 태블릿(≥600) 제외
+      const touch = (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+        ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0;
+      return !!touch;
+    } catch (e) { return false; }
+  })();
+  const rotBtnEl = $("rot-btn"), rotHubBtnEl = $("hub-rot-btn"), rotToastEl = $("rot-toast");
+  const ROT_TOAST_MIN = "기기 자동 회전을 켜고 돌려 주세요";
+  let rotToastTimer = 0, rotBusy = false;
+  function rotCurrent() { return (window.innerWidth || 0) > (window.innerHeight || 0) ? "landscape" : "portrait"; }
+  function rotUpdateLabel() {
+    const next = rotCurrent() === "portrait" ? "landscape" : "portrait";
+    const txt = next === "landscape" ? "가로" : "세로";
+    const aria = next === "landscape" ? "화면 가로로 회전" : "화면 세로로 회전";
+    [rotBtnEl, rotHubBtnEl].forEach(function (b) {
+      if (!b) return;
+      const t = b.querySelector(".rot-txt"); if (t) t.textContent = txt;
+      b.setAttribute("aria-label", aria);
+    });
+  }
+  function rotShowToast(msg) {
+    if (!rotToastEl) return;
+    rotToastEl.textContent = msg || ROT_TOAST_MIN;
+    rotToastEl.classList.add("show");
+    if (rotToastTimer) clearTimeout(rotToastTimer);
+    rotToastTimer = setTimeout(function () { rotToastEl.classList.remove("show"); rotToastTimer = 0; }, 2400);
+  }
+  function rotToggle() {
+    if (rotBusy) return;
+    const target = rotCurrent() === "portrait" ? "landscape" : "portrait";
+    let so = null;
+    try { so = (typeof screen !== "undefined") ? screen.orientation : null; } catch (e) { so = null; }
+    if (!so || typeof so.lock !== "function") { rotShowToast(ROT_TOAST_MIN); return; }   // iOS Safari 등 lock 미지원
+    rotBusy = true;
+    (function () {
+      let fs = null;
+      try { fs = document.fullscreenElement || document.webkitFullscreenElement || null; } catch (e) { fs = null; }
+      const root = document.documentElement;
+      let pre = Promise.resolve();
+      if (!fs && root && typeof root.requestFullscreen === "function") {
+        try { const p = root.requestFullscreen({ navigationUI: "hide" }); if (p && typeof p.then === "function") pre = p; } catch (e) { pre = Promise.resolve(); }
+      }
+      return pre.catch(function () { /* 전체화면 거부돼도 lock 은 시도 */ }).then(function () { return so.lock(target); });
+    })().catch(function () {
+      rotShowToast(ROT_TOAST_MIN);   // lock 거부·미지원: 조용히 토스트 안내만
+    }).then(function () {
+      rotBusy = false;
+      rotUpdateLabel();
+    });
+  }
+  if (IS_PHONE_ROT && document.body && document.body.classList) document.body.classList.add("is-phone");
+  if (rotBtnEl) rotBtnEl.addEventListener("click", rotToggle);
+  if (rotHubBtnEl) rotHubBtnEl.addEventListener("click", rotToggle);
+  window.addEventListener("resize", rotUpdateLabel);
+  window.addEventListener("orientationchange", rotUpdateLabel);
+  try { if (screen.orientation && typeof screen.orientation.addEventListener === "function") screen.orientation.addEventListener("change", rotUpdateLabel); } catch (e) {}
+  rotUpdateLabel();
+  window.__BB.rot = {
+    isPhone: function () { return IS_PHONE_ROT; },
+    canLock: function () { try { return !!(screen.orientation && typeof screen.orientation.lock === "function"); } catch (e) { return false; } },
+    toggle: rotToggle, label: rotUpdateLabel, current: rotCurrent
   };
 
   try { boot(); } catch (e) { if (window.__showErr) window.__showErr("시작 오류: " + (e && e.message ? e.message : e) + "\n" + (e && e.stack ? e.stack.slice(0, 400) : "")); }
