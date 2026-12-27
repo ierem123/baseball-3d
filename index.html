@@ -3057,6 +3057,11 @@ window.addEventListener("unhandledrejection", function(ev) {
         clampToStadium(f);
         continue;
       }
+      if (S.mode === "rtts" && i === rttsMyIdx() && (f._rttsGetUp || 0) > 0) {
+        // 다이빙 후 기상 중: 제자리에서 일어선다 — 일어서기 전에 걸어다니지 않는다
+        f.vx = 0; f.vz = 0;
+        continue;
+      }
       if (reacting || (S.play && S.play.kind === "hit" && S.play.stage === "windup" && S.play.holder === i)) {
         f.vx = (f.vx || 0) * Math.exp(-dt * 12);
         f.vz = (f.vz || 0) * Math.exp(-dt * 12);
@@ -5498,11 +5503,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     // air-dive catch: remember it so the fielder can finish the slide & rise (dp 1.0→1.35) while the ball
     // rides in his glove instead of snapping to wait_catch with the ball frozen at chest height
     play.diveCatch = f.diveT > 0;
+    const rttsMineCatch = S.mode === "rtts" && idx === rttsMyIdx();
     if (play.diveCatch) {
-      f._diveRecover = 0;
+      // RTTS 내 선수의 다이빙 캐치는 AI용 0.42초 회복(_diveRecover) 대신 현실적인 기상 타이머(_rttsGetUp)로 일어선다
+      f._diveRecover = rttsMineCatch ? 1 : 0;
       play.diveCatchYaw = f.diveYaw != null ? f.diveYaw : f.yaw;
     }
-    const rttsMineCatch = S.mode === "rtts" && idx === rttsMyIdx();
     if (rttsMineCatch) { play.stageT = 0; play.holdT = 0; }
     b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
     b.x = f.x; b.y = play.diveCatch && f._gloveW ? f._gloveW.y : 1.45; b.z = f.z;
@@ -9840,8 +9846,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       hintL = kf(dp, [[0.00, [-0.15, 0.45, 0.85]], [0.12, [-0.15, 0.45, 0.85]], [0.36, [-0.12, -0.15, 0.35]], [0.50, [-0.12, -0.5, 0.2]], [0.62, [-0.12, -0.6, 0.1]], [0.70, [-0.12, -0.55, 0.12]], [0.74, [-0.10, -0.42, 0.25]], [0.80, [-0.14, 0.5, 0.55]], [0.88, [-0.14, 0.55, 0.80]], [1.00, [-0.14, 0.55, 0.80]], [1.10, [-0.14, 0.5, 0.7]], [1.22, [-0.3, 0.3, 0.9]], [1.35, [-0.45, 0.1, 1.0]], [1.55, [-0.2, 0.1, 1.0]]]);
       hintR = kf(dp, [[0.00, [0.15, -0.2, 0.6]], [0.12, [0.25, -0.55, 0.55]], [0.36, [0.22, -0.25, 0.35]], [0.50, [0.25, -0.2, 0.2]], [0.56, [0.25, -0.5, 0.2]], [0.64, [0.25, -0.55, 0.15]], [0.70, [0.25, -0.55, 0.15]], [0.74, [0.25, -0.45, 0.35]], [0.88, [0.18, -0.32, 0.62]], [1.00, [0.18, -0.32, 0.62]], [1.10, [0.18, -0.2, 0.7]], [1.22, [0.3, -0.1, 0.85]], [1.35, [0.45, 0.1, 1.0]], [1.55, [0.2, 0.1, 1.0]]]);
       // arms: both arms reach forward low for the ball in flight (glove lead, throwing hand alongside); right arm braces on the grass, then plants under the shoulder to push up
-      handL = kf(dp, [[0.00, [-0.16, 0.42, 0.50]], [0.12, [-0.15, 0.33, 0.74]], [0.36, [-0.16, 0.40, 1.10]], [0.50, [-0.16, 0.20, 1.16]], [0.62, [-0.15, 0.135, 1.12]], [0.74, [-0.15, 0.165, 1.04]], [0.88, [-0.15, 0.40, 0.56]], [1.00, [-0.14, 0.40, 0.46]], [1.10, [-0.16, 0.62, 0.42]], [1.22, [-0.19, 1.08, 0.34]], [1.35, [-0.20, 1.80, 0.24]], [1.55, [0.059, 1.074, 0.32]]]);
-      handR = kf(dp, [[0.00, [0.22, 0.46, 0.30]], [0.12, [0.32, 0.50, 0.22]], [0.36, [0.28, 0.36, 1.02]], [0.50, [0.34, 0.16, 0.44]], [0.62, [0.34, 0.12, 0.46]], [0.74, [0.33, 0.12, 0.44]], [0.88, [0.30, 0.085, 0.34]], [1.00, [0.22, 0.40, 0.30]], [1.10, [0.23, 0.34, 0.28]], [1.22, [0.26, 0.66, 0.20]], [1.35, [0.27, 1.00, 0.14]], [1.55, [0.091, 1.100, 0.253]]]);
+      handL = kf(dp, [[0.00, [-0.16, 0.42, 0.50]], [0.12, [-0.15, 0.33, 0.74]], [0.36, [-0.16, 0.40, 1.10]], [0.50, [-0.16, 0.20, 1.16]], [0.62, [-0.15, 0.135, 1.12]], [0.74, [-0.15, 0.165, 1.04]], [0.88, [-0.15, 0.40, 0.56]], [1.00, [-0.15, 0.18, 0.50]], [1.10, [-0.16, 0.62, 0.42]], [1.22, [-0.19, 1.08, 0.34]], [1.35, [-0.20, 1.80, 0.24]], [1.55, [0.059, 1.074, 0.32]]]);
+      handR = kf(dp, [[0.00, [0.22, 0.46, 0.30]], [0.12, [0.32, 0.50, 0.22]], [0.36, [0.28, 0.36, 1.02]], [0.50, [0.34, 0.16, 0.44]], [0.62, [0.34, 0.12, 0.46]], [0.74, [0.33, 0.12, 0.44]], [0.88, [0.30, 0.085, 0.34]], [1.00, [0.25, 0.12, 0.32]], [1.10, [0.23, 0.34, 0.28]], [1.22, [0.26, 0.66, 0.20]], [1.35, [0.27, 1.00, 0.14]], [1.55, [0.091, 1.100, 0.253]]]);
       eHintL = kf(dp, [[0.00, [-0.85, -0.25, -0.2]], [0.12, [-0.5, 0.2, 0.2]], [0.36, [-0.45, 0.25, 0.15]], [0.62, [-0.55, 0.05, 0.25]], [0.88, [-0.7, 0.0, -0.1]], [1.00, [-0.8, -0.1, -0.2]], [1.10, [-0.8, -0.1, -0.2]], [1.22, [-0.9, -0.1, 0.0]], [1.35, [-1.0, -0.1, 0.25]], [1.55, [-0.8, -0.35, -0.1]]]);
       eHintR = kf(dp, [[0.00, [0.85, -0.25, -0.2]], [0.12, [0.85, 0.25, -0.3]], [0.36, [0.85, 0.25, -0.25]], [0.62, [0.9, 0.35, -0.15]], [0.88, [0.9, 0.4, -0.2]], [1.00, [0.9, 0.2, -0.3]], [1.10, [0.9, 0.2, -0.3]], [1.22, [0.9, -0.1, -0.35]], [1.35, [0.9, -0.4, -0.4]], [1.55, [0.8, -0.2, 0.1]]]);
       headPitch = kf(dp, [[0.00, -0.35], [0.12, -0.50], [0.36, -0.72], [0.62, -0.50], [0.74, -0.47], [0.88, -0.30], [1.00, -0.22], [1.10, -0.18], [1.22, -0.18], [1.35, -0.55], [1.55, -0.06]]);
@@ -9859,6 +9865,18 @@ window.addEventListener("unhandledrejection", function(ev) {
         gloveRot = [lerp(-0.745, -0.35, te), lerp(0.102, 0.15, te), lerp(0.023, 0.1, te)];
         headPitch = lerp(-0.18, -0.06, te);
         headYaw = lerp(0.0, -0.015, te);
+      } else if (opts.diveReady && dp > 1.00) {
+        // RTTS 땅볼 다이빙 포구·미처리 기상: 글러브를 하늘로 올리는 1.35 대신 가슴 높이 ready 자세로 마무리해
+        // 기상이 끝나는 순간 hold/ready·송구 윈드업 자세로 자연스럽게 이어진다 (튀는 팝 없음)
+        const rr = smooth(1.02, 1.35, dp);
+        const readyH = [-0.17, 0.86, 0.36], readyR = [0.20, 0.90, 0.26], readyG = [-0.45, 0.15, 0.1];
+        handL = [lerp(-0.15, readyH[0], rr), lerp(0.18, readyH[1], rr), lerp(0.50, readyH[2], rr)];
+        handR = [lerp(0.25, readyR[0], rr), lerp(0.12, readyR[1], rr), lerp(0.32, readyR[2], rr)];
+        gloveRot = [lerp(-0.95, readyG[0], rr), lerp(0.12, readyG[1], rr), lerp(0.0, readyG[2], rr)];
+        headPitch = lerp(-0.22, -0.04, rr);
+        hipY = lerp(hipY, 0.85, rr); lean = lerp(lean, 0.30, rr); hipZ = lerp(hipZ, 0.02, rr);
+        footL = lerpArr(footL, [-0.16, 0.085, 0.08], rr); footR = lerpArr(footR, [0.16, 0.085, 0.0], rr);
+        eHintL = lerpArr(eHintL, [-0.9, -0.2, -0.5], rr); eHintR = lerpArr(eHintR, [0.9, -0.2, -0.5], rr);
       }
     } else if (pose === "slide") {
       // 클래식 피트퍼스트 4자(figure-4) 슬라이딩 (2루 슬라이딩):
@@ -10562,6 +10580,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
       let runGazePitch = null, runGazeLim = 1.05;
       let groundThrow = false, scoopEntry = 0;   // 땅볼 scoop→송구 연속 포즈(ground_throw) + 진입 블렌드 가중치
+      let diveReady = false;   // RTTS 다이빙 기상(땅볼·미처리): 글러브를 하늘로 들지 않고 가슴 높이 ready 자세로 일어선다
       let catchRetime = false, recvRetime = false, ftFollow = false, fadeFrom = null, fadeW = 1;   // fly 포구·컷오프 수신 재타이밍·팔로스루 후 블렌드아웃
       const isHolder = p && p.kind === "hit" && p.stage === "windup" && p.holder === i;
       const isRecvThrow = p && p.kind === "hit" && p.stage === "throw" && p.throwTarget && (
@@ -10581,9 +10600,16 @@ window.addEventListener("unhandledrejection", function(ev) {
           diveT = clamp(prog0 / DIVE_STOP_DIVE_FRAC, 0, 1) * DIVE_STOP_DP_END;
         }
       }
-      else if (S.mode === "rtts" && (f._rttsGetUp || 0) > 0 && !(p && p.kind === "hit" && p.holder === i)) {
-        // RTTS 내 선수: 다이빙 종료 후 1.00(kneel)→1.35(stand) 기상 동작을 이어서 매끈하게 일어선다 (타이머는 rttsDiveRecoverTick이 감소)
-        pose = "dive"; yaw = f.diveYaw != null ? f.diveYaw : yaw; diveT = 1.0 + (1 - clamp(f._rttsGetUp / 0.34, 0, 1)) * 0.35;
+      else if (S.mode === "rtts" && (f._rttsGetUp || 0) > 0) {
+        // RTTS 내 선수: 다이빙 종료 후 기상 — dive 포즈 1.00(무릎·손 짚고) → 1.35(무릎 세워 기립)를 ease-in-out 으로 이어서 일어선다
+        // (타이머는 rttsDiveRecoverTick 이 감소. 기상 중에는 보유 중이어도 이 자세를 유지해 서 있는 자세로 튀지 않는다)
+        const gu = 1 - clamp(f._rttsGetUp / (f._rttsGetUpDur || 0.96), 0, 1);
+        const ge = gu * gu * (3 - 2 * gu);
+        pose = "dive";
+        yaw = (p && p.kind === "hit" && p.diveCatch && p.caughtBy === i && p.diveCatchYaw != null) ? p.diveCatchYaw : (f.diveYaw != null ? f.diveYaw : yaw);
+        diveT = 1.0 + ge * 0.35;
+        // 공중 포구(또는 공이 아직 높이 있는 플라이)는 글러브를 든 wait_catch 자세로, 땅볼 포구·미처리 기상은 가슴 높이 ready 자세로 마무리
+        diveReady = !(p && p.kind === "hit" && (p.stage === "caught" || p.stage === "air"));
       }
       else if (p && p.kind === "hit" && p.caughtBy === i && p.diveCatch && (f._diveRecover || 0) < 1 &&
                (p.stage === "caught" || (p.stage === "windup" && p.holder === i))) {
@@ -10807,7 +10833,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         const closeK = clamp(1 - bdS / 13, 0, 1);
         recvStretch = (f.receiveT > 0) ? closeK * clamp(f.receiveT / 0.40, 0, 1) : closeK * closeK * 0.55;
       }
-      poseFielder(rig, pose, { arm: armVal, dive: diveT, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW });
+      poseFielder(rig, pose, { arm: armVal, dive: diveT, diveReady: diveReady, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW });
       if (ftFollow) f._ftSnap = rig._localPose;
       // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -12601,6 +12627,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       f.tx = f.x; f.tz = f.z; return;
     }
     if (f.diveT > 0) return;
+    if ((f._rttsGetUp || 0) > 0) { f.tx = f.x; f.tz = f.z; f._rttsMove = false; return; }   // 기상 중: 제자리에서 일어선다(이동 입력 무시)
     let u = rttsInputVec();
     if (u.mag <= 0.05 && S.phase === "play") { const a = rttsPivotAssist(f) || rttsAssistTarget(f); if (a) u = a; }
     if (u.mag > 0.05) {
@@ -12681,12 +12708,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     const dur = 0.66;
-    ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz); ent._rttsGetUp = 0; ent._diveRecover = null; S.rttsWasDiving = false;
+    ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz); ent._rttsGetUp = 0; ent._rttsGetUpDur = 0; ent._diveRecover = null; S.rttsWasDiving = false;
     const _fldMul = careerStatMul("fld");   // 5차: 커리어 수비력(다이빙 거리·회복)
     const lunge = (idx >= 4 && idx <= 6 ? 9.2 : 9.6) * _fldMul;
     ent.diveVx = dx * lunge; ent.diveVz = dz * lunge;
     ent._rttsMove = false;
-    S.rttsDiveCd = S.t + dur + 0.5 / _fldMul;
+    S.rttsDiveCd = S.t + dur + rttsGetupDur();   // 다이빙 쿨다운 = 다이빙 + 현실적인 기상 시간(기상이 끝날 때까지 다시 다이빙 불가)
     spawnParticles(ent.x, 0.12, ent.z, "#a3e635", 6);
     playSound("whoosh"); buzz(14);
   }
@@ -12849,7 +12876,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   function rttsOnAirCatch(idx, ent) {
     const play = S.play;
     const wasDive = ent.diveT > 0;
-    ent._rttsGetUp = 0;
+    const gettingUp = (ent._rttsGetUp || 0) > 0;
+    if (!wasDive && !gettingUp) { ent._rttsGetUp = 0; ent._rttsGetUpDur = 0; }   // 기상 중에 잡으면 기상은 이어서 마친다
     play.rttsTouched = true;
     const prevDive = play.diveCatch;
     onCatch(idx);
@@ -12860,27 +12888,37 @@ window.addEventListener("unhandledrejection", function(ev) {
     else rttsShowToast("포구! 1·2·3·홈 송구", "gold");
     if (S.rttsPending) {
       const base = S.rttsPending; S.rttsPending = 0;
-      rttsStartThrow(idx, base, { fromAir: true, ground: false, prebuffered: true });
+      if ((wasDive || gettingUp) && S.mode === "rtts" && idx === rttsMyIdx()) {
+        // 다이빙·기상 중에는 일어서기 전에 던지지 않는다 — 눌러 둔 송구는 기상이 끝나면 실행
+        S.rttsPending = base; S.rttsPendingUntil = S.t + (ent.diveT || 0) + (ent._rttsGetUp || 0) + 2.6;
+      } else rttsStartThrow(idx, base, { fromAir: true, ground: false, prebuffered: true });
     }
     void prevDive;
   }
   function rttsOnGroundPick(idx, ent) {
     const play = S.play, b = S.ball;
+    const wasDive = ent.diveT > 0;
+    const gettingUp = (ent._rttsGetUp || 0) > 0;
     play.rttsTouched = true;
     play.holder = idx;
     play.pickupStart = { x: b.x, y: b.y, z: b.z };
     rttsStat("chances");
-    rttsCatchFx(ent.diveT > 0);
-    if (ent.diveT > 0) { showCallout("호수비!", "다이빙으로 막아냈습니다!", "#38bdf8", 850); rttsShowToast("다이빙 포구!", "cyan"); rttsStat("great"); }
+    rttsCatchFx(wasDive);
+    if (wasDive) { showCallout("호수비!", "다이빙으로 막아냈습니다!", "#38bdf8", 850); rttsShowToast("다이빙 포구!", "cyan"); rttsStat("great"); }
     else rttsShowToast("포구! 1·2·3·홈 송구", "gold");
-    if (S.rttsPending) {
+    if ((wasDive || gettingUp) && S.mode === "rtts" && idx === rttsMyIdx()) {
+      // 땅볼 다이빙 포구(또는 기상 중 포구): 먼저 일어선다 — 눌러 둔 송구(선입력)는 기상이 끝나면 실행
+      const base = S.rttsPending || 0;
+      rttsHoldBall(idx, true, wasDive);
+      if (base) { S.rttsPending = base; S.rttsPendingUntil = S.t + (ent._rttsGetUp || 0) + 3.0; }
+    } else if (S.rttsPending) {
       const base = S.rttsPending; S.rttsPending = 0;
       rttsStartThrow(idx, base, { fromAir: false, ground: true, prebuffered: true });
     } else {
       rttsHoldBall(idx, true);
     }
   }
-  function rttsHoldBall(idx, fromGround) {
+  function rttsHoldBall(idx, fromGround, wasDive) {
     const play = S.play, b = S.ball;
     play.stage = "hold"; play.stageT = 0; play.holdT = 0;
     play.holder = idx; play.caught = false; play.caughtBy = null; play.throwTarget = -1;
@@ -12888,7 +12926,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     play.delayedTag = null; play.rttsHoldFrom = fromGround ? "ground" : "air";
     b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
     const ent = getDefender(idx);
-    if (ent) { ent.seatedThrow = false; ent.groundScoopThrow = false; ent.diveT = 0; ent._rttsGetUp = 0; }
+    if (ent) {
+      ent.seatedThrow = false; ent.groundScoopThrow = false;
+      const mineRtts = S.mode === "rtts" && idx === rttsMyIdx();
+      if (wasDive && mineRtts) rttsBeginGetup(ent);   // 다이빙 포구: 공을 쥔 채로 일어선다
+      else if (mineRtts && (ent._rttsGetUp || 0) > 0) { ent.diveT = 0; }   // 기상 중 포구: 기상 계속
+      else { ent.diveT = 0; ent._rttsGetUp = 0; }
+    }
     playSound("mitt"); updateHUD();
   }
   // 3차: 병살 피벗 — 2루를 커버한 내 선수가 피더의 송구를 받아(포스 아웃) 직접 1루로 피벗 송구한다
@@ -12995,6 +13039,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!(base >= 1 && base <= 4)) return;
     if (S.rttsSteal) { rttsStealThrowInput(base); return; }
     const play = S.play; const my = rttsMyIdx();
+    // 다이빙 중·기상 중에는 바로 던지지 않는다 — 송구 버튼은 기상이 끝나면 실행되도록 버퍼에 쌓아 둔다 (일어나기 전에 서서 던지는 자세로 튀지 않게)
+    const entMe = rttsEntity();
+    if (entMe && (entMe.diveT > 0 || (entMe._rttsGetUp || 0) > 0) && S.phase === "play" && play && !play.ended && play.kind === "hit") {
+      S.rttsPending = base; S.rttsPendingUntil = S.t + (entMe.diveT || 0) + (entMe._rttsGetUp || 0) + 2.6;
+      playSound("tick"); buzz(8);
+      rttsShowToast((entMe.diveT > 0 ? "다이빙 후 송구 예약 → " : "기상 후 송구 → ") + baseName(base), "gold");
+      return;
+    }
     if (S.phase === "play" && play && !play.ended && play.kind === "hit" && play.holder === my && (play.stage === "hold" || play.stage === "caught")) {
       const pvThrow = !!(play.rttsPivot && play.rttsPivot.received);
       rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: play.stage === "hold" && play.rttsHoldFrom === "ground", prebuffered: false, pivot: pvThrow });
@@ -13226,14 +13278,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     else { dirX = hx / r; dirZ = hz / r; }
     const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
     const hi = isAirStage ? clamp((b.y - 2) / 18, 0, 1) : 0;   // 높이 뜬 플라이: 카메라를 살짝 뒤·높게 + 화각 확대해 공과 착지 마커를 함께 담는다
-    // 8차 후속: 외야(LF/CF/RF) 뜬공 전용 프레이밍 — 공 높이 6m 이하로 내려오면 0으로 부드럽게 돌아가(스무스스텝) 기존 포구 시점으로 복귀
+    // 8차 후속: 외야(LF/CF/RF) 뜬공 전용 프레이밍 — 카메라 위치(depth/거리)는 공을 따라 앞뒤로 들썩이지 않도록
+    //   내 선수 뒤쪽(홈 반대·외야 방향)의 '고정 앵커'에 세우고, 공의 앞뒤·높이 변화는 시선(lookAt)과 최소한의 화각(FOV)으로만 따라간다.
+    //   공이 6m 아래로 내려오면 0으로 부드럽게 돌아가(스무스스텝) 기존 포구 시점으로 복귀.
     const isOFpos = pos === "LF" || pos === "CF" || pos === "RF";
     const ofFly = isAirStage && isOFpos && !p.foul && !p.foulContact && !p.hr && p.launch >= 12;
-    const ofK = ofFly ? (1 - clamp((6 - b.y) / 3, 0, 1)) : 0;    // 공이 6m 넘게 높으면 1(전용 프레이밍), 6→3m 하강하며 0으로 부드럽게 기존 포구 시점 복귀
-    const ofRaw = ofFly ? clamp((b.y - 6) / 10, 0, 1) : 0;       // 높이 비례 뒤·위 빼기
-    const ofHi = ofRaw * ofRaw * (3 - 2 * ofRaw);
-    const back = pos === "C" ? 3.1 : ((isPortraitV ? (inf ? 4.4 : 5.2) : (inf ? 5.1 : 6.6)) + hi * (inf ? 1.8 : 3.2) + ofHi * (isPortraitV ? 2.0 : 2.6));
-    const hgt = (pos === "C" ? 2.5 : ((isPortraitV ? (inf ? 4.2 : 4.9) : (inf ? 4.5 : 5.9)) + hi * 1.5 + ofHi * 1.4)) + clamp((b.y - 2) * 0.22, 0, 1.8);
+    const ofK = ofFly ? (1 - clamp((6 - b.y) / 3, 0, 1)) * clamp((p.launch - 13) / 9, 0, 1) : 0;    // 공이 6m 넘게 높으면 1(전용 프레이밍), 6→3m 하강하며 0으로 부드럽게 기존 포구 시점 복귀 (낮은 라이너는 약하게)
+    if (ofFly) { dirX = hx / r; dirZ = hz / r; }   // 외야 뜬공: 방향을 선수 뒤쪽(홈 반대 방향)으로 고정 — 낙구 지점이 등 뒤여도 카메라가 선수 주위를 크게 돌지 않는다
+    const OF_CAM_BACK = isPortraitV ? 10.0 : 12.0;   // 고정 앵커 거리(내 선수 뒤)
+    const OF_CAM_HGT = isPortraitV ? 7.5 : 8.5;      // 고정 앵커 높이
+    const baseBack = pos === "C" ? 3.1 : (isPortraitV ? (inf ? 4.4 : 5.2) : (inf ? 5.1 : 6.6));
+    const baseHgt = pos === "C" ? 2.5 : (isPortraitV ? (inf ? 4.2 : 4.9) : (inf ? 4.5 : 5.9));
+    const hiK = 1 - ofK;   // 외야 뜬공 프레이밍(ofK) 중에는 공 높이 연동(hi·b.y)을 끄고 고정 앵커를 쓴다
+    const back = baseBack + hiK * (hi * (inf ? 1.8 : 3.2)) + ofK * (OF_CAM_BACK - baseBack);
+    const hgt = baseHgt + hiK * (hi * 1.5 + clamp((b.y - 2) * 0.22, 0, 1.8)) + ofK * (OF_CAM_HGT - baseHgt);
     const eye = { x: hx + dirX * back, z: hz + dirZ * back };
     clampToStadium(eye);
     if (eye.z < -11.5) eye.z = -11.5;
@@ -13253,7 +13311,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else {
       camGoal.ty = 1.15 + clamp((b.y - 1.2) * 0.30, 0, 2.2);
     }
-    camGoal.fov = pos === "C" ? clamp(45 - distTo * 0.08, 40, 47) : clamp((isPortraitV ? 55 : 51) + hi * 7 - distTo * 0.06, 45, 62);
+    camGoal.fov = pos === "C" ? clamp(45 - distTo * 0.08, 40, 47) : clamp((isPortraitV ? 55 : 51) + hi * hiK * 7 - distTo * 0.06, 45, 62);
     if (ofK > 0.001) {
       // 8차 후속: 외야수 뜬공 — 하늘에 뜬 공(현재 높이 b.y)과 바닥 낙구 예측 링(tx,tz)의 가중 중간점을 바라보고,
       //   두 점을 함께 담는 만큼만 화각을 넓혀 공과 낙구 링이 항상 한 화면 안에 들어오게 한다 (과하지 않게 최대 80°).
@@ -13281,7 +13339,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       const needH = 2 * Math.atan(Math.tan(Math.abs(dyaw) / 2) / 0.86) * 180 / Math.PI;   // 가로 ±0.86 ndc 안에 두 점
       const needV = 2 * Math.atan(Math.max(Math.tan(Math.max(0, pB - pMid)) / aTop, Math.tan(Math.max(0, pMid - pM)) / aBot)) * 180 / Math.PI;
       const needFov = Math.max(needV, 2 * Math.atan(Math.tan(needH * Math.PI / 360) / Math.max(0.5, aspect)) * 180 / Math.PI);
-      camGoal.fov = clamp(lerp(camGoal.fov, Math.max(camGoal.fov, needFov), ofK), 45, 86);
+      camGoal.fov = clamp(lerp(camGoal.fov, Math.max(camGoal.fov, needFov), ofK), 45, 92);
     }
   }
 
@@ -13294,7 +13352,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const isHolder = pl.stage === "windup" && pl.holder === -2;
     const ftFollow = c.throwFollowT > 0;
     if (c.diveT > 0) { pose = "dive"; yaw = c.diveYaw || 0; diveT = 1 - c.diveT / (c.diveDur || 0.66); }
-    else if ((c._rttsGetUp || 0) > 0) { pose = "dive"; yaw = c.diveYaw || yaw; diveT = 1.0 + (1 - clamp(c._rttsGetUp / 0.34, 0, 1)) * 0.35; }
+    else if ((c._rttsGetUp || 0) > 0) { pose = "dive"; yaw = c.diveYaw || yaw; const cg = 1 - clamp(c._rttsGetUp / (c._rttsGetUpDur || 0.96), 0, 1); diveT = 1.0 + (cg * cg * (3 - 2 * cg)) * 0.35; }
     else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z); }
     else if (isHolder || ftFollow) {
       const tp = throwDestPos(pl);
@@ -14399,15 +14457,43 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (st.afterT >= 1.25) rttsStealFinish();
     }
   }
-  // 다이빙이 끝난 내 선수의 기상(get-up) 전환: dive 포즈 1.00(kneel)→1.35(stand)를 0.34초에 걸쳐 이어 준다
+  // ── 다이빙 후 기상(get-up): 실제 야구 템포로 일어선다 ──
+  //   기존 0.34초(순간이동처럼 튐) → 기본 0.96초 (수비력 fld 연동: 저스텟 ≈1.10초 · 60 → 0.96초 · 고스텟 ≈0.85초)
+  //   기상 중에는 이동(조이스틱)을 묶고, 송구 버튼은 선입력 버퍼로 받아 기상이 끝나면 던진다.
+  const RTTS_GETUP_BASE = 0.96, RTTS_GETUP_MIN = 0.85, RTTS_GETUP_MAX = 1.10;
+  function rttsGetupDur() { return clamp(RTTS_GETUP_BASE / careerStatMul("fld"), RTTS_GETUP_MIN, RTTS_GETUP_MAX); }
+  function rttsBeginGetup(ent) {
+    if (!ent) return;
+    ent.diveT = 0;
+    ent._rttsGetUpDur = rttsGetupDur();
+    ent._rttsGetUp = ent._rttsGetUpDur;
+    ent.vx = 0; ent.vz = 0; ent._rttsMove = false;
+    S.rttsDiveCd = Math.max(S.rttsDiveCd || 0, S.t + ent._rttsGetUpDur);
+  }
+  // 기상이 끝난 순간: 기상 중 눌러 둔 송구(선입력)가 있으면 이제 던진다
+  function rttsFinishGetup(ent) {
+    const play = S.play;
+    if (!play || play.ended || play.kind !== "hit") { S.rttsPending = 0; return; }
+    const my = rttsMyIdx();
+    if (play.holder !== my) return;
+    if (S.rttsPending && S.t <= S.rttsPendingUntil) {
+      const base = S.rttsPending; S.rttsPending = 0;
+      rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: play.stage === "hold" && play.rttsHoldFrom === "ground", prebuffered: true, pivot: !!(play.rttsPivot && play.rttsPivot.received) });
+    } else if (S.rttsPending && S.t > S.rttsPendingUntil) S.rttsPending = 0;
+  }
+  // 다이빙이 끝난 내 선수의 기상(get-up) 전환: dive 포즈 1.00(무릎) → 1.35(기립)를 기상 시간에 걸쳐 ease-in-out 으로 이어 준다
   function rttsDiveRecoverTick(dt) {
     const ent = rttsEntity(); if (!ent) return;
     if (ent.diveT > 0) { S.rttsWasDiving = true; return; }
     if (S.rttsWasDiving) {
       S.rttsWasDiving = false;
-      if (!(ent._diveRecover != null && ent._diveRecover < 1)) ent._rttsGetUp = 0.34 / careerStatMul("fld");   // 5차: 수비력↑ → 기상 빠름
+      // 공중 다이빙 캐치(RTTS 내 선수)는 onCatch에서 _diveRecover = 1 로 AI용 회복 분기를 끄고, 여기서 같은 기상 타이머를 시작한다
+      if (!(ent._diveRecover != null && ent._diveRecover < 1)) rttsBeginGetup(ent);
     }
-    if (ent._rttsGetUp > 0) ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);
+    if (ent._rttsGetUp > 0) {
+      ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);
+      if (ent._rttsGetUp <= 0) rttsFinishGetup(ent);
+    }
   }
   // 포수(내 선수) 도루 저지 송구 포즈 — syncCatcherAndUmp에서 호출
   function rttsStealCatcherPose(now, dtc, cat) {
