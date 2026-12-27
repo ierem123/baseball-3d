@@ -378,7 +378,12 @@ function rttsTick(dt) {
 }
 
 // ── 수동 이동(AI 타깃 대체) ──
+// 18차(유진님 "관성 아직 보여" · "가까이 가면 공 사라져"): 유령 자동 끌어당김 완전 제거 — 조이스틱/키보드에서 손을 떼면
+//   선수는 그 자리에 즉시 멈춘다(0.000m drift). 낙구 링으로 자동으로 끌어당기던 반경 3.4m(공중)·4.4m(땅볼) 어시스트는 0m 완전 OFF.
+//   (병설 피벗 2루 베이스 이동 보조 rttsPivotAssist 는 별도로 유지 — 일반 뜽공·땅볼 추격에는 전혀 쓰이지 않는다)
 function rttsAssistTarget(ent) {
+  return null;
+  /* legacy auto-pull (18차 제거):
   const play = S.play;
   if (!play || play.kind !== "hit" || play.ended || play.foul || play.foulContact || play.hr) return null;
   if (play.stage !== "air" && play.stage !== "ground") return null;
@@ -389,10 +394,9 @@ function rttsAssistTarget(ent) {
   const maxR = play.stage === "air" ? 3.4 : 4.4;
   if (!isMine && d > 2.4) return null;
   if (d > maxR || d < 0.25) return null;
-  // 13차: 공중 뜬공은 낙구 링 0.9m 안쪽부터 어시스트 속도를 서서히 줄여 자연스럽게 멈춰 선다
-  //   (기존엔 0.45 최소 속도로 링까지 돌진하다 0.25m에서 뚝 서서 포구 자세로 미끄러졌다)
   const minMag = play.stage === "air" ? (d < 0.9 ? clamp(0.12 + (d - 0.25) * 0.55, 0.12, 0.45) : 0.45) : 0.45;
   return { x: (pnt.x - ent.x) / d, z: (pnt.z - ent.z) / d, mag: clamp(d / 1.5, minMag, 0.95) };
+  */
 }
 // 3차: 병살 피벗 — 피더가 2루로 송구하는 동안 2루 베이스로 이동하는 어시스트(입력이 없을 때만)
 function rttsPivotAssist(f) {
@@ -643,7 +647,8 @@ function rttsTryField(play, b, pbx, pby, pbz) {
     if (b.y > 2.45 || b.y < 0.02) return;
     if (play.t <= (play.reaction || 0.24) * 0.4) return;
     const diving = ent.diveT > 0;
-    const rad = (diving ? 2.35 : (isFoulBall ? 1.4 : 1.85)) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
+    // 18차: 일반(걸어서/뛰어서) 포구 반경을 실제 글러브 리치(≈1.05m)로 현실화 — 멀리 떨어진 타구는 진짜 다이빙해야만 잡힌다 (다이빙 2.35m ≈ 2.24배)
+    const rad = (diving ? 2.35 : (isFoulBall ? 0.95 : 1.05)) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
     let hit = false;
     for (let s = 1; s <= 5 && !hit; s++) {
       const fr = s / 5;
@@ -661,7 +666,8 @@ function rttsTryField(play, b, pbx, pby, pbz) {
   } else if (play.stage === "ground") {
     if (b.y >= 1.35) return;
     const diving = ent.diveT > 0;
-    const rad = (diving ? 2.2 : 1.8) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
+    // 18차: 땅볼도 일반 포구 1.05m(다이빙 2.2m) — 걸어서 잡는 범위 축소, 다이빙 가치 복원
+    const rad = (diving ? 2.2 : 1.05) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
     const dxS = b.x - pbx, dzS = b.z - pbz; const l2 = dxS * dxS + dzS * dzS || 1e-6;
     const u = clamp(((ent.x - pbx) * dxS + (ent.z - pbz) * dzS) / l2, 0, 1);
     const px2 = pbx + dxS * u, pz2 = pbz + dzS * u;
@@ -696,6 +702,8 @@ function rttsOnAirCatch(idx, ent) {
   if (S.rttsPending) {
     const base = S.rttsPending; S.rttsPending = 0;
     if ((wasDive || gettingUp) && S.mode === "rtts" && idx === rttsMyIdx()) {
+      // 18차: '앉아서 송구' 해금 상태 + 빠른 송구 선택 → 일어서지 않고 무릎 상대로 레이저 송구
+      if (rttsKneelThrowSkill()) { rttsBeginKneelThrow(idx, base); return; }
       // 다이빙·기상 중에는 일어서기 전에 던지지 않는다 — 눌러 둔 송구는 기상이 끝나면 실행
       S.rttsPending = base; S.rttsPendingUntil = S.t + (ent.diveT || 0) + (ent._rttsGetUp || 0) + 2.6;
     } else rttsStartThrow(idx, base, { fromAir: true, ground: false, prebuffered: true });
@@ -717,6 +725,8 @@ function rttsOnGroundPick(idx, ent) {
     // 땅볼 다이빙 포구(또는 기상 중 포구): 먼저 일어선다 — 눌러 둔 송구(선입력)는 기상이 끝나면 실행
     const base = S.rttsPending || 0;
     rttsHoldBall(idx, true, wasDive);
+    // 18차: '앉아서 송구' 해금 + 빠른 송구(선입력) → 일어서지 않고 무릎 상대로 빠른 레이저 송구
+    if (base && rttsKneelThrowSkill()) { rttsBeginKneelThrow(idx, base); return; }
     if (base) { S.rttsPending = base; S.rttsPendingUntil = S.t + (ent._rttsGetUp || 0) + 3.0; }
   } else if (S.rttsPending) {
     const base = S.rttsPending; S.rttsPending = 0;
@@ -771,6 +781,19 @@ function rttsPivotReceive(play, tp, myIdx, fromF) {
     rttsStartThrow(myIdx, base, { fromAir: true, ground: false, prebuffered: true, pivot: true });
   }
 }
+// 18차: '앉아서 송구' 해금 — 다이빙/슬라이딩 직후 일어서지 않고 무릎 꿇은 자세에서 바로 던지는 빠른 레이저 송구
+function rttsBeginKneelThrow(idx, base) {
+  const play = S.play, ent = getDefender(idx);
+  if (!play || play.ended || play.kind !== "hit" || play.holder !== idx) return false;
+  if (S.mode !== "rtts" || idx !== rttsMyIdx() || !rttsKneelThrowSkill()) return false;
+  if (!(base >= 1 && base <= 4)) return false;
+  if (ent) { ent.diveT = 0; ent._diveRecover = 1; ent._rttsGetUp = 0; ent._rttsGetUpDur = 0; ent.vx = 0; ent.vz = 0; ent._rttsMove = false; }
+  S.rttsWasDiving = false;   // 다이빙 종료 프레임에 rttsDiveRecoverTick 이 기상을 다시 시작하지 않게
+  S.rttsPending = 0; S.rttsPendingUntil = 0;
+  rttsStartThrow(idx, base, { kneelThrow: true, prebuffered: true, ground: false });
+  rttsShowToast("앉아서 송구! → " + baseName(base), "gold");
+  return true;
+}
 function rttsStartThrow(idx, base, opts) {
   opts = opts || {};
   const play = S.play, f = getDefender(idx), b = S.ball;
@@ -779,6 +802,8 @@ function rttsStartThrow(idx, base, opts) {
   if (!(base >= 1 && base <= 4)) return;
   if (f.diveT > 0) { f.diveT = 0; f._diveRecover = 1; }
   f._rttsGetUp = 0;
+  play.kneelThrow = !!opts.kneelThrow;   // 18차: '앉아서 송구' 해금 시 무릎 송구(throw_seated) 플래그
+  if (!opts.kneelThrow) f.seatedThrow = false;
   play.rttsUserThrow = true;
   play.rttsThrowBase = base;
   play.stageT = 0; if (!opts.pivot) play.isRelay = false; play.delayedTag = null;
@@ -805,6 +830,16 @@ function rttsStartThrow(idx, base, opts) {
     windup = opts.prebuffered ? 0.16 : 0.26;
     factor = 1.04;
     play.cutoffPending = false; play.cutoffIdx = -1; play.cutoffTarget = -1; play.cutoffPos = null; play.cutoffToHome = false; play.isRelay = false;
+  } else if (opts.kneelThrow) {
+    // 18차: '앉아서 송구' 해금 — 다이빙/슬라이딩 직후 일어서지 않고 무릎 꿇은 자세(throw_seated)에서 바로 던지는 빠른 레이저 송구
+    //   · 기상(0.85~1.10초)을 생략하고 짧은 gather→whip (인필드 0.30초 · 외야 0.36초) · 송구 계수 1.06
+    play.catchHold = false; play.gloveHeld = true; play.groundScoop = null; play.recvThrow = false;
+    play.getupHoldPose = null;
+    f.groundScoopThrow = false; f.seatedThrow = true;
+    play.pickupStart = f._gloveW ? { x: f._gloveW.x, y: Math.max(0.12, f._gloveW.y), z: f._gloveW.z } : { x: b.x, y: Math.max(0.12, b.y), z: b.z };
+    f.catchYaw = f.drawYaw != null ? f.drawYaw : (f.yaw != null ? f.yaw : Math.atan2(-f.x, -f.z));
+    windup = inf ? 0.30 : 0.36;
+    factor = 1.06;
   } else if (opts.fromGetup) {
     // 13차: 다이빙·슬라이딩 기상 직후 첫 송구 — 기상이 끝난 자세(공중 포구=wait_catch · 땅볼 포구=ready)에서
     //   가슴 gather → plant → 송구로 자연스럽게 넘어간다. 몸 회전은 하체가 먼저 열리고 어깨가 뒤따라 돌며,
@@ -873,6 +908,9 @@ function rttsThrowInput(base) {
   // 다이빙 중·기상 중에는 바로 던지지 않는다 — 송구 버튼은 기상이 끝나면 실행되도록 버퍼에 쌓아 둔다 (일어나기 전에 서서 던지는 자세로 튀지 않게)
   const entMe = rttsEntity();
   if (entMe && (entMe.diveT > 0 || (entMe._rttsGetUp || 0) > 0) && S.phase === "play" && play && !play.ended && play.kind === "hit") {
+    // 18차: '앉아서 송구' 해금 상태에서 공을 쥐고 있으면 — 다이빙/기상 중에도 빠르게 송구 버튼을 누르는 순간
+    //   일어서지 않고 무릎 꿇은 자세(throw_seated)에서 바로 레이저 송구 발동! (미해금 시 기존 기상→송구 그대로)
+    if (play.holder === my && rttsKneelThrowSkill()) { rttsBeginKneelThrow(my, base); return; }
     S.rttsPending = base; S.rttsPendingUntil = S.t + (entMe.diveT || 0) + (entMe._rttsGetUp || 0) + 2.6;
     playSound("tick"); buzz(8);
     rttsShowToast((entMe.diveT > 0 ? "다이빙 후 송구 예약 → " : "기상 후 송구 → ") + baseName(base), "gold");
@@ -882,8 +920,7 @@ function rttsThrowInput(base) {
     const pvThrow = !!(play.rttsPivot && play.rttsPivot.received);
     rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: play.stage === "hold" && play.rttsHoldFrom === "ground", prebuffered: false, pivot: pvThrow });
     return;
-  }
-  // 3차: 병살 피벗 — 피더가 2루로 던지는 동안 1루(등)를 미리 눌러 두면 포구 즉시 피벗 송구(선입력)
+  }  // 3차: 병살 피벗 — 피더가 2루로 던지는 동안 1루(등)를 미리 눌러 두면 포구 즉시 피벗 송구(선입력)
   if (S.phase === "play" && play && !play.ended && play.kind === "hit" && play.rttsPivot && !play.rttsPivot.received && !play.rttsPivot.done && play.holder !== my && (play.stage === "air" || play.stage === "ground" || play.stage === "windup" || play.stage === "throw")) {
     S.rttsPending = base; S.rttsPendingUntil = S.t + 2.6;
     playSound("tick"); buzz(8);

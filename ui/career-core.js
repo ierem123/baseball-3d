@@ -21,7 +21,7 @@ const CAREER_POS_NAME = { SS: "유격수", "2B": "2루수", "3B": "3루수", "1B
 const CAREER_LEAGUES = {
   // 15차: 리그별 상대 수준 격차 강화 — pitch(구속) · brk(변화구/제구) · contact(상대 타자 컨택) · power(상대 타자 파워) · field(수비) · run(주력)
   hs:  { key: "hs",  name: "고교야구", short: "고교", next: "kbo", games: 3, pitch: 0.84, brk: 0.82, contact: 0.85, power: 0.85, field: 0.86, run: 0.86, goal: "KBO 드래프트", promo: "KBO 드래프트 지명", fail: "KBO 드래프트 미지명", stay: "고교야구 잔류" },
-  kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 5, pitch: 1.00, brk: 1.00, contact: 1.00, power: 1.00, field: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },
+  kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 144, pitch: 1.00, brk: 1.00, contact: 1.00, power: 1.00, field: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },   // 18차: KBO 144경기 정규시즌(10구단 라운드로빈) · 상위 5팀 가을야구
   mlb: { key: "mlb", name: "MLB",     short: "MLB",  next: null,  games: 0, pitch: 1.12, brk: 1.14, contact: 1.12, power: 1.12, field: 1.10, run: 1.10, goal: "", promo: "", fail: "", stay: "" }
 };
 // ── 5차: 선수 스텟 상수 (야수 6대 스텟 · 투수 4대 스텟, 범위 30~99, 기준 60 = ×1.00) ──
@@ -83,6 +83,9 @@ function newCareer(name, pos, club) {
     games: 0, kboSeasons: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0,
     salary: 0, training: null, contract: null, military: { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, agLastYear: 0, log: [] },
     kneelThrowUnlocked: false,   // 13차: 향후 커리어 훈련 '앉아서 송구' 해금 훅 (기본 false — 아직 해금 방법 없음, 기상 중 빠른 송구를 무릎 송구로 잇는 자리)
+    // ── 18차: 특수 기술 훈련('앉아서 송구') 진행도·슬롯 · 인터뷰 인기/케미 · 우승 반지·가을야구 기록 ──
+    skills: { kneelThrowUnlocked: false }, kneelThrowProg: 0, kneelTrainSessions: 1,
+    popularity: 50, chemistry: 50, rings: [], postHistory: [], postStats: zeroCareerStats(), postseason: null, interviews: {},
     community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null };
 }
 function careerSanitize(c) {
@@ -91,7 +94,7 @@ function careerSanitize(c) {
   c.name = String(c.name == null ? "박선우" : c.name).replace(/[<>"&]/g, "").trim().slice(0, 8) || "박선우";
   const fill = (dst, src) => { const z = zeroCareerStats(); for (const k in z) dst[k] = Math.max(0, Math.floor(Number(src && src[k]) || 0)); dst.games = Math.min(dst.games, 999); return dst; };
   c.season = fill(c.season || {}, c.season); c.total = fill(c.total || {}, c.total);
-  c.games = Math.max(0, Math.min(99, Math.floor(Number(c.games) || 0)));
+  c.games = Math.max(0, Math.min(999, Math.floor(Number(c.games) || 0)));   // 18차: KBO 144경기 대비 상한 999
   if (!Array.isArray(c.badges)) c.badges = [];
   if (!c.goals || typeof c.goals !== "object") c.goals = {};
   c.promos = Math.max(0, Math.floor(Number(c.promos) || 0)); c.fails = Math.max(0, Math.floor(Number(c.fails) || 0));
@@ -153,6 +156,23 @@ function careerSanitize(c) {
   c.contract = (c.contract && typeof c.contract === "object") ? { years: Math.max(1, Math.floor(Number(c.contract.years) || 1)), startYear: Math.max(1, Math.floor(Number(c.contract.startYear) || 1)), salary: Math.max(0, Math.round(Number(c.contract.salary) || 0)) } : null;
   c.lastGame = (c.lastGame && typeof c.lastGame === "object") ? c.lastGame : null;
   c.kneelThrowUnlocked = !!c.kneelThrowUnlocked;   // 13차: 옛 세이브는 false 로 자동 마이그레이션
+  // ── 18차 마이그레이션: 특수 기술 진행도/슬롯 · 인기/케미 · 우승 반지 · 가을야구 ──
+  c.kneelThrowProg = clamp(Math.floor(Number(c.kneelThrowProg) || 0), 0, 100);
+  if (c.kneelTrainSessions == null) c.kneelTrainSessions = 1;
+  c.kneelTrainSessions = clamp(Math.floor(Number(c.kneelTrainSessions) || 0), 0, 9);
+  if (!c.skills || typeof c.skills !== "object") c.skills = {};
+  c.kneelThrowUnlocked = !!(c.kneelThrowUnlocked || c.skills.kneelThrowUnlocked || c.kneelThrowProg >= 100);
+  c.skills.kneelThrowUnlocked = !!c.kneelThrowUnlocked;
+  if (c.kneelThrowUnlocked) c.kneelThrowProg = 100;
+  c.popularity = clamp(Math.floor(Number(c.popularity == null ? 50 : c.popularity) || 0), 0, 100);
+  c.chemistry = clamp(Math.floor(Number(c.chemistry == null ? 50 : c.chemistry) || 0), 0, 100);
+  if (!Array.isArray(c.rings)) c.rings = [];
+  c.rings = c.rings.filter(function (r) { return r && typeof r === "object"; }).slice(-20);
+  if (!Array.isArray(c.postHistory)) c.postHistory = [];
+  c.postHistory = c.postHistory.filter(function (r) { return r && typeof r === "object"; }).slice(-20);
+  c.postStats = fill(zeroCareerStats(), c.postStats || {});
+  if (c.postseason && (typeof c.postseason !== "object" || !Array.isArray(c.postseason.seeds) || !c.postseason.series)) c.postseason = null;
+  if (!c.interviews || typeof c.interviews !== "object") c.interviews = {};
   c.v = 2;
   return c;
 }
@@ -238,8 +258,8 @@ function careerScoreSeason(league, pos, s) {
     const out = Math.max(0, (s && s.outs) || 0), games = Math.max(1, (s && s.games) || 1);
     const era = out > 0 ? (s.runs || 0) * 27 / out : 9.99;
     const eraPts = out > 0 ? clamp((6.0 - era) / 4.5, 0, 1) * 35 : 0;
-    const kTarget = league === "hs" ? 5 : league === "kbo" ? 7 : 12;
-    const wTarget = league === "mlb" ? 3 : 2;
+    const kTarget = league === "hs" ? 5 : league === "kbo" ? 140 : 12;   // 18차: KBO 144경기 시즌 기준 (탈삼진 140)
+    const wTarget = league === "mlb" ? 3 : league === "kbo" ? 12 : 2;      // 18차: KBO 144경기 시즌 기준 (승리 12)
     const kPts = clamp(((s && s.k) || 0) / kTarget, 0, 1) * 25;
     const wPts = clamp(((s && s.wins) || 0) / wTarget, 0, 1) * 15;
     const hpg = ((s && s.hits) || 0) / Math.max(1, out / 9);
@@ -251,11 +271,12 @@ function careerScoreSeason(league, pos, s) {
     const poA = ((s && s.po) || 0) + ((s && s.a) || 0), err = (s && s.errors) || 0;
     const fp = (poA + err) > 0 ? poA / (poA + err) : 0.75;
     const fpPts = clamp((fp - 0.78) / 0.22, 0, 1) * 30;
-    const poTarget = league === "hs" ? 6 : league === "kbo" ? 10 : 15;
+    const poTarget = league === "hs" ? 6 : league === "kbo" ? 350 : 15;   // 18차: KBO 144경기 — 처리 350
     const poPts = clamp(poA / poTarget, 0, 1) * 25;
-    const errPts = err === 0 ? 15 : err === 1 ? 9 : err === 2 ? 4 : 0;
+    // 18차: KBO 144경기 — 실책 0→15점 · 24개 이상 0점 (기존 0/1/2개 15/9/4점을 144경기 스케일로 연속화)
+    const errPts = league === "kbo" ? clamp((24 - err) / 24, 0, 1) * 15 : (err === 0 ? 15 : err === 1 ? 9 : err === 2 ? 4 : 0);
     const big = ((s && s.dp) || 0) + ((s && s.ofAssist) || 0) + ((s && s.stealsCaught) || 0);
-    const bigTarget = league === "hs" ? 1 : league === "kbo" ? 2 : 3;
+    const bigTarget = league === "hs" ? 1 : league === "kbo" ? 40 : 3;   // 18차: KBO 144경기 — 병살·보살·도루저지 40
     const bigPts = clamp(big / bigTarget, 0, 1) * 20;
     const greatPts = clamp(((s && s.great) || 0) * 4, 0, 10);
     const defScore = fpPts + poPts + errPts + bigPts + greatPts;
@@ -268,7 +289,7 @@ function careerScoreSeason(league, pos, s) {
       const avg = hh / ab; const slg = ((hh - d2 - d3 - hrr) + 2 * d2 + 3 * d3 + 4 * hrr) / ab;
       const avgPts = clamp((avg - 0.180) / 0.150, 0, 1) * 40;
       const slgPts = clamp((slg - 0.250) / 0.300, 0, 1) * 35;
-      const hrTarget = league === "hs" ? 1 : 2;
+      const hrTarget = league === "hs" ? 1 : league === "kbo" ? 20 : 2;   // 18차: KBO 144경기 — 홈런 20
       const hrPts = clamp(hrr / hrTarget, 0, 1) * 25;
       const batScore = avgPts + slgPts + hrPts;
       score = defScore * 0.35 + batScore * 0.65;
@@ -298,9 +319,11 @@ function careerApplySeasonGrowth(c, grade, trainingKey) {
   });
   return growth;
 }
-function careerOvrReqRow(league, ovr) {
+function careerRingBonus(c) { return Math.min(2, (c && Array.isArray(c.rings)) ? c.rings.length : 0); }   // 18차: 한국시리즈 우승 반지 가산점 (1개당 OVR +1 · 최대 +2)
+function careerOvrReqRow(league, ovr, bonus) {
   const need = CAREER_OVR_REQ[league]; if (need == null) return null;
-  return { label: "실력(OVR)", cur: String(ovr), target: "≥ " + need, ok: ovr >= need, pct: clamp(ovr / need, 0, 1), ovr: true };
+  const b = Math.max(0, Math.floor(Number(bonus) || 0));
+  return { label: "실력(OVR)" + (b > 0 ? " +🏆반지" : ""), cur: String(ovr) + (b > 0 ? ("+" + b) : ""), target: "≥ " + need, ok: (ovr + b) >= need, pct: clamp((ovr + b) / need, 0, 1), ovr: true };
 }
 // 15차: KBO 완료 시즌 수 · 현재 연차(진행 중이거나 방금 끝난 시즌 포함)
 function careerKboSeasons(c) { return c ? Math.max(0, Math.floor(Number(c.kboSeasons) || 0)) : 0; }
@@ -479,14 +502,14 @@ function careerReqs(league, pos, s, ovr, extra) {
     if (isP) {
       const era = careerEra(s), hasOut = g(s.outs) > 0;
       rows.push({ label: "방어율(실점)", cur: hasOut ? era.toFixed(2) : "—", target: "≤ 3.50", ok: hasOut && era <= 3.50, pct: hasOut ? clamp(3.50 / Math.max(0.01, era), 0, 1) : 0 });
-      rows.push({ label: "승리", cur: String(g(s.wins)), target: "≥ 1", ok: g(s.wins) >= 1, pct: clamp(g(s.wins), 0, 1) });
-      rows.push({ label: "탈삼진", cur: String(g(s.k)), target: "≥ 7", ok: g(s.k) >= 7, pct: clamp(g(s.k) / 7, 0, 1) });
+      rows.push({ label: "승리", cur: String(g(s.wins)), target: "≥ 10", ok: g(s.wins) >= 10, pct: clamp(g(s.wins) / 10, 0, 1) });   // 18차: KBO 144경기 기준
+      rows.push({ label: "탈삼진", cur: String(g(s.k)), target: "≥ 130", ok: g(s.k) >= 130, pct: clamp(g(s.k) / 130, 0, 1) });
     } else {
       const d = careerPoA(s) + g(s.errors), fp = careerFpct(s);
-      rows.push({ label: "수비율(FPCT)", cur: d > 0 ? fpctText(fp) : "—", target: "≥ .920", ok: d > 0 && fp >= 0.920 - 1e-9, pct: d > 0 ? clamp(fp / 0.920, 0, 1) : 0 });
-      rows.push({ label: "실책(E)", cur: String(g(s.errors)), target: "≤ 2", ok: g(s.errors) <= 2, pct: g(s.errors) <= 2 ? 1 : 0 });
-      rows.push({ label: "처리(PO+A)", cur: String(careerPoA(s)), target: "≥ 10", ok: careerPoA(s) >= 10, pct: clamp(careerPoA(s) / 10, 0, 1) });
-      rows.push({ label: "병살·보살·도루저지", cur: String(careerBigPlays(s)), target: "≥ 2", ok: careerBigPlays(s) >= 2, pct: clamp(careerBigPlays(s) / 2, 0, 1) });
+      rows.push({ label: "수비율(FPCT)", cur: d > 0 ? fpctText(fp) : "—", target: "≥ .972", ok: d > 0 && fp >= 0.972 - 1e-9, pct: d > 0 ? clamp(fp / 0.972, 0, 1) : 0 });   // 18차: KBO 144경기 기준
+      rows.push({ label: "실책(E)", cur: String(g(s.errors)), target: "≤ 12", ok: g(s.errors) <= 12, pct: g(s.errors) <= 12 ? 1 : clamp(1 - (g(s.errors) - 12) / 12, 0, 1) });
+      rows.push({ label: "처리(PO+A)", cur: String(careerPoA(s)), target: "≥ 350", ok: careerPoA(s) >= 350, pct: clamp(careerPoA(s) / 350, 0, 1) });
+      rows.push({ label: "병살·보살·도루저지", cur: String(careerBigPlays(s)), target: "≥ 40", ok: careerBigPlays(s) >= 40, pct: clamp(careerBigPlays(s) / 40, 0, 1) });
     }
   }
   const orow = (ovr != null && CAREER_OVR_REQ[league] != null) ? careerOvrReqRow(league, ovr) : null;
@@ -497,7 +520,10 @@ function careerReqs(league, pos, s, ovr, extra) {
     const gr = (extra && extra.grade) ? extra.grade : ((cRef && cRef.lastGrade) || "—");
     const head = [];
     head.push({ label: "KBO 연차", cur: kboNo + "년차", target: "≥ " + CAREER_MLB_SEASONS + "시즌", ok: kboNo >= CAREER_MLB_SEASONS, pct: clamp(kboNo / CAREER_MLB_SEASONS, 0, 1) });
-    if (orow) head.push(orow);
+    // 18차: 한국시리즈 우승 반지 가산점 (OVR +1 per ring · 최대 +2)
+    const _rb = careerRingBonus(cRef);
+    const orowK = (orow && _rb > 0) ? careerOvrReqRow("kbo", ovr, _rb) : orow;
+    if (orowK) head.push(orowK);
     head.push({ label: "시즌 등급", cur: gr, target: "S / A", ok: CAREER_MLB_GRADES.indexOf(gr) >= 0, pct: CAREER_MLB_GRADES.indexOf(gr) >= 0 ? 1 : (gr === "B" ? 0.6 : (gr === "C" ? 0.4 : 0.2)) });
     return head.concat(rows);
   }
@@ -522,8 +548,10 @@ function careerMlbGoals(c) {
 }
 function careerAddStats(dst, src) { for (const k in dst) if (typeof dst[k] === "number" && typeof src[k] === "number") dst[k] += src[k]; }
 // 경기 종료 시 호출: 이번 경기 성적을 시즌·통산에 합산 → 시즌(1년)이 끝나면 S~F 평가·스텟 성장·승급 심사(성적 AND OVR)·클럽 선택 대기
+//   · 18차: KBO는 144경기 정규시즌 종료 시 1~5위 → 가을야구(postseason) 진출, 6~10위 → 바로 시즌 결산 / 가을야구 진행 중이면 가을야구 경기로 라우팅
 function careerApplyGame(result) {
   const c = S.career; if (!c) return null;
+  if (c.postseason && c.postseason.active && c.postseason.series) return careerApplyPostseasonGame(result);   // 18차: 가을야구 경기
   const L = CAREER_LEAGUES[c.league]; const isP = c.pos === "P";
   const gameNo = c.games || 0;   // 6차: 이번 시즌 몇 번째 경기인지(0-기반) — 순위표/일정 기록용
   const gs = zeroCareerStats(); gs.games = 1;
@@ -541,6 +569,7 @@ function careerApplyGame(result) {
     if (hb) { gs.ab = hb.ab || 0; gs.h = hb.h || 0; gs.b2 = hb.b2 || 0; gs.b3 = hb.b3 || 0; gs.hr = hb.hr || 0; gs.rbi = hb.rbi || 0; gs.bb = hb.bb || 0; gs.so = hb.so || 0; }
   }
   c.games = (c.games || 0) + 1;
+  careerKneelEarnSession(c, 1);   // 18차: 경기를 직접 뛰면 특수 기술 훈련 슬롯 +1
   careerAddStats(c.season, gs); careerAddStats(c.total, gs);
   if (typeof careerRecordSeasonResult === "function") careerRecordSeasonResult(c, result, gameNo);   // 6차: 순위표·일정·연승연패 갱신
   const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
@@ -548,6 +577,14 @@ function careerApplyGame(result) {
     out.bat = { pa: S.hl.bat.pa || 0, ab: gs.ab, h: gs.h, b2: gs.b2, b3: gs.b3, hr: gs.hr, rbi: gs.rbi, bb: gs.bb, so: gs.so };
     out.hl = { innings: S.hl.innings, batPlan: S.hl.batPlan, batDone: S.hl.batDone, fieldPlan: S.hl.fieldPlan, fieldDone: S.hl.fieldDone };
   }
+  // 18차: 이번 경기가 '핵심 경기'였는지 (인터뷰·결과 카드 표시용)
+  let playedKey = false, playedTag = "";
+  if (typeof careerEnsureSeason === "function") {
+    const stNow = careerEnsureSeason(c);
+    const sg = stNow && stNow.schedule ? stNow.schedule[gameNo] : null;
+    if (sg) { playedKey = !!sg.key; playedTag = sg.keyTag || ""; }
+  }
+  out.keyGame = playedKey; out.keyTag = playedTag;
   if (c.league === "mlb") {
     out.games = c.games; out.goals = careerMlbGoals(c);
     for (let i = 0; i < out.goals.length; i++) {
@@ -559,102 +596,26 @@ function careerApplyGame(result) {
   const need = careerSeasonLen(c);
   if (c.league !== "mlb") { out.need = need; out.games = c.games; }
   if (c.games >= need) {
-    // ── 1년(시즌) 결산 ────────────────────────────────────────
-    out.seasonEnd = true;
-    out.snapshot = JSON.parse(JSON.stringify(c.season));
-    out.year = c.year || 1;
-    out.seasonClub = c.club;
-    const ev = careerScoreSeason(c.league, c.pos, out.snapshot);
-    out.score = ev.score; out.grade = ev.grade; out.detail = ev.detail;
-    out.ovrBefore = careerOvr(c);
-    out.training = (typeof careerTrainingKey === "function") ? careerTrainingKey(c) : "none";
-    out.trainingName = careerTrainingOption(c.pos, out.training).name;
-    out.growth = careerApplySeasonGrowth(c, ev.grade, out.training);   // 6차: 등급 성장 + 집중 훈련 보너스
-    out.ovrAfter = careerOvr(c);
-    out.ovrReq = CAREER_OVR_REQ[c.league] != null ? CAREER_OVR_REQ[c.league] : null;
-    out.ovrGrade = careerOvrGrade(out.ovrAfter);
-    if (c.league === "hs") {
-      // ── 9차: 고교 3년제 — 1·2학년은 S~F 평가·성장 + 진급만(드래프트·이적 없음), 3학년(졸업) 결산에서만 KBO 신인 드래프트 ──
-      out.hsGrade = Math.min(CAREER_HS_YEARS, out.year || 1);
-      out.hsGraduation = (out.year || 1) >= CAREER_HS_YEARS;
-      out.reqs = careerReqs("hs", c.pos, out.snapshot, out.ovrAfter);
-      if (!out.hsGraduation) {
-        out.verdict = "advance"; out.to = null; out.nextGrade = out.hsGrade + 1;
-        out.offers = [];                                          // 고교 이적 오퍼 0개
-        out.stayOption = careerStayOption(c); out.stayOption.tag = "고교 " + out.nextGrade + "학년 진급"; out.stayOption.advance = true;
-      } else {
-        const statReqs = careerReqs("hs", c.pos, out.snapshot);
-        const okStat = statReqs.every((r) => r.ok);
-        const okOvr = out.ovrAfter >= out.ovrReq;
-        out.okStat = okStat; out.okOvr = okOvr;
-        const orow = careerOvrReqRow("hs", out.ovrAfter);
-        out.reqs = orow ? [orow].concat(statReqs) : statReqs;
-        if (okStat && okOvr) {
-          out.verdict = "promoted"; out.to = "kbo";
-          out.offers = careerMakeOffers("kbo", null, 3);          // KBO 드래프트 지명 — KBO 구단 선택
-          out.stayOption = null;                                  // 고교 이적·잔류 없음
-        } else {
-          out.verdict = "undrafted"; out.to = null;
-          c.fails = (c.fails || 0) + 1;
-          out.offers = [];                                        // 타 학교 이적 오퍼 0개
-          out.stayOption = careerStayOption(c); out.stayOption.tag = "드래프트 재도전";
-        }
+    if (c.league === "kbo") {
+      // 18차: KBO 144경기 종료 — 1~5위면 가을야구 진출(시즌 결산은 가을야구 종료 후), 6~10위면 바로 시즌 결산
+      const pre = careerKboRegularEnd(c, out);
+      if (pre && pre.postseasonStart) {
+        S.career = c;
+        if (typeof careerCommAddState === "function") careerCommAddState(c);
+        saveCareer();
+        careerResult = pre;
+        return pre;
       }
-    } else if (c.league === "kbo") {
-      // 15차: MLB 포스팅은 훨씬 빡세게 — KBO 3시즌 이상 + OVR 82+ + 시즌 등급 S/A + 세부 지표(성적) 모두 충족해야 오퍼
-      const statReqs = careerReqs("kbo", c.pos, out.snapshot);
-      const okStat = statReqs.every((r) => r.ok);
-      const okOvr = out.ovrAfter >= out.ovrReq;
-      const kboNo = careerKboSeasons(c) + 1;                     // 이번 시즌 포함 KBO 연차
-      const okYears = kboNo >= CAREER_MLB_SEASONS;
-      const okGrade = CAREER_MLB_GRADES.indexOf(out.grade) >= 0;
-      out.okStat = okStat; out.okOvr = okOvr; out.okYears = okYears; out.okGrade = okGrade; out.kboNo = kboNo;
-      out.reqs = careerReqs("kbo", c.pos, out.snapshot, out.ovrAfter, { kboNo: kboNo, grade: out.grade, career: c });
-      const reasons = [];
-      if (!okYears) reasons.push("KBO " + CAREER_MLB_SEASONS + "시즌 이상 필요 (" + kboNo + "년차)");
-      if (!okOvr) reasons.push("OVR " + out.ovrReq + "+ 미달 (OVR " + out.ovrAfter + ")");
-      if (!okGrade) reasons.push("시즌 등급 S/A 미달 (" + out.grade + "등급)");
-      if (!okStat) reasons.push("시즌 세부 지표 미달");
-      out.mlbReasons = reasons;
-      if (okStat && okOvr && okYears && okGrade) {
-        out.verdict = "promoted"; out.to = L.next;
-        out.offers = careerMakeOffers(L.next, null, 3);           // 상위 리그 영입 오퍼 3곳(MLB)
-        out.stayOption = careerStayOption(c);                     // 승격을 거절하고 현 소속 잔류
-      } else {
-        // 미충족 이유를 정확히 구분 (연차/OVR/등급/지표)
-        out.verdict = okStat ? "stay-ovr" : ((okOvr && okYears && okGrade) ? "stay-stat" : ((okStat && okOvr && okGrade) ? "stay-years" : ((okStat && okOvr && okYears) ? "stay-grade" : "stay-both")));
-        c.fails = (c.fails || 0) + 1;
-        out.offers = careerMakeOffers(c.league, c.club, 3);       // 같은 리그 이적 오퍼 3곳
-        out.stayOption = careerStayOption(c);
-      }
-      c.kboSeasons = Math.max(c.kboSeasons || 0, kboNo);          // KBO 완료 시즌 누적
+      // 6~10위: careerCompleteSeasonBlock 이 out 을 채웠다 (아래 공통 마무리로)
     } else {
-      out.offers = careerMakeOffers("mlb", c.club, 3);
-      out.stayOption = careerStayOption(c);
+      careerCompleteSeasonBlock(c, out);
     }
-    // 6차: 계약서 조건(기간·연봉·팀 순위·구단 평가)을 오퍼마다 확정 (고교 진급·재도전 카드는 계약서가 아니라 생략)
-    if (typeof careerDecorateOffer === "function") {
-      const _hsGo = out.from === "hs" && out.verdict !== "promoted";
-      const _okind = out.verdict === "promoted" ? "promote" : "transfer";
-      if (!_hsGo) {
-        out.offers.forEach((x) => careerDecorateOffer(out, x, _okind));
-        if (out.stayOption) careerDecorateOffer(out, out.stayOption, "stay");
-      }
-    }
-    const h = { year: out.year, league: out.from, club: c.club, grade: out.grade, score: out.score, ovr: out.ovrAfter, delta: out.ovrAfter - out.ovrBefore, verdict: out.verdict, ok: !!out.okStat, next: null, nextName: null, era: null, k: null, fpct: null };
-    if (isP) { h.era = (out.snapshot.outs || 0) > 0 ? Number(careerEra(out.snapshot).toFixed(2)) : null; h.k = out.snapshot.k || 0; }
-    else { h.fpct = (careerPoA(out.snapshot) + (out.snapshot.errors || 0)) > 0 ? Number(careerFpct(out.snapshot).toFixed(3)) : null; }
-    if (!Array.isArray(c.history)) c.history = [];
-    c.history.push(h); if (c.history.length > CAREER_MAX_HISTORY) c.history = c.history.slice(-CAREER_MAX_HISTORY);
-    c.lastGrade = out.grade; c.lastScore = out.score; c.lastYear = out.year;
-    c.year = Math.min(99, (c.year || 1) + 1);
-    c.games = 0; c.season = zeroCareerStats();
-    c.pending = out;   // 클럽(잔류/이적/입단) 선택 전까지 대기
-    out.age = (typeof careerAge === "function") ? careerAge(c) : (18 + c.year);
-    out.militaryEvent = (typeof careerMilSeasonCheck === "function") ? careerMilSeasonCheck(c) : null;   // 6차: 만 27세 경고 · 초과 시 강제 입대
   } else {
     out.snapshot = JSON.parse(JSON.stringify(c.season));
     if (c.league !== "mlb") { out.reqs = careerReqs(c.league, c.pos, out.snapshot, careerOvr(c)); out.left = need - c.games; }
+    // 18차: 핵심 경기(고교·MLB는 모든 경기) 종료 직후 짧은 '인터뷰 선택지'
+    const iv = careerMakeInterview(c, out, { isKey: playedKey, keyTag: out.keyTag, isPost: false });
+    if (iv) out.interview = iv;
   }
   S.career = c;
   if (typeof careerCommAddState === "function") careerCommAddState(c);   // 6차: 평가·연승·실책·이적 루머 커뮤니티 글
@@ -662,9 +623,310 @@ function careerApplyGame(result) {
   careerResult = out;
   return out;
 }
+
+// ── 18차: 시즌(1년) 결산 처리 (기존 careerApplyGame 안의 결산 블록을 그대로 분리 — 고교·MLB·KBO 6~10위 공통) ──
+function careerCompleteSeasonBlock(c, out) {
+  const L = CAREER_LEAGUES[c.league]; const isP = c.pos === "P";
+  out.seasonEnd = true;
+  out.snapshot = JSON.parse(JSON.stringify(c.season));
+  out.year = c.year || 1;
+  out.seasonClub = c.club;
+  const ev = careerScoreSeason(c.league, c.pos, out.snapshot);
+  out.score = ev.score; out.grade = ev.grade; out.detail = ev.detail;
+  out.ovrBefore = careerOvr(c);
+  out.training = (typeof careerTrainingKey === "function") ? careerTrainingKey(c) : "none";
+  out.trainingName = careerTrainingOption(c.pos, out.training).name;
+  out.growth = careerApplySeasonGrowth(c, ev.grade, out.training);   // 6차: 등급 성장 + 집중 훈련 보너스
+  out.ovrAfter = careerOvr(c);
+  out.ovrReq = CAREER_OVR_REQ[c.league] != null ? CAREER_OVR_REQ[c.league] : null;
+  out.ovrGrade = careerOvrGrade(out.ovrAfter);
+  if (c.league === "hs") {
+    // ── 9차: 고교 3년제 — 1·2학년은 S~F 평가·성장 + 진급만(드래프트·이적 없음), 3학년(졸업) 결산에서만 KBO 신인 드래프트 ──
+    out.hsGrade = Math.min(CAREER_HS_YEARS, out.year || 1);
+    out.hsGraduation = (out.year || 1) >= CAREER_HS_YEARS;
+    out.reqs = careerReqs("hs", c.pos, out.snapshot, out.ovrAfter);
+    if (!out.hsGraduation) {
+      out.verdict = "advance"; out.to = null; out.nextGrade = out.hsGrade + 1;
+      out.offers = [];                                          // 고교 이적 오퍼 0개
+      out.stayOption = careerStayOption(c); out.stayOption.tag = "고교 " + out.nextGrade + "학년 진급"; out.stayOption.advance = true;
+    } else {
+      const statReqs = careerReqs("hs", c.pos, out.snapshot);
+      const okStat = statReqs.every((r) => r.ok);
+      const okOvr = out.ovrAfter >= out.ovrReq;
+      out.okStat = okStat; out.okOvr = okOvr;
+      const orow = careerOvrReqRow("hs", out.ovrAfter);
+      out.reqs = orow ? [orow].concat(statReqs) : statReqs;
+      if (okStat && okOvr) {
+        out.verdict = "promoted"; out.to = "kbo";
+        out.offers = careerMakeOffers("kbo", null, 3);          // KBO 드래프트 지명 — KBO 구단 선택
+        out.stayOption = null;                                  // 고교 이적·잔류 없음
+      } else {
+        out.verdict = "undrafted"; out.to = null;
+        c.fails = (c.fails || 0) + 1;
+        out.offers = [];                                        // 타 학교 이적 오퍼 0개
+        out.stayOption = careerStayOption(c); out.stayOption.tag = "드래프트 재도전";
+      }
+    }
+  } else if (c.league === "kbo") {
+    // 15차: MLB 포스팅은 훨씬 빡세게 — KBO 3시즌 이상 + OVR 82+ + 시즌 등급 S/A + 세부 지표(성적) 모두 충족해야 오퍼
+    // 18차: 지표 기준을 144경기 시즌 스케일로 재조정 + 한국시리즈 우승 반지 가산점(OVR +1 per ring · 최대 +2)
+    const statReqs = careerReqs("kbo", c.pos, out.snapshot);
+    const okStat = statReqs.every((r) => r.ok);
+    const ringBonus = careerRingBonus(c);
+    out.ringBonus = ringBonus;
+    const okOvr = (out.ovrAfter + ringBonus) >= out.ovrReq;
+    const kboNo = careerKboSeasons(c) + 1;                     // 이번 시즌 포함 KBO 연차
+    const okYears = kboNo >= CAREER_MLB_SEASONS;
+    const okGrade = CAREER_MLB_GRADES.indexOf(out.grade) >= 0;
+    out.okStat = okStat; out.okOvr = okOvr; out.okYears = okYears; out.okGrade = okGrade; out.kboNo = kboNo;
+    out.reqs = careerReqs("kbo", c.pos, out.snapshot, out.ovrAfter, { kboNo: kboNo, grade: out.grade, career: c });
+    const reasons = [];
+    if (!okYears) reasons.push("KBO " + CAREER_MLB_SEASONS + "시즌 이상 필요 (" + kboNo + "년차)");
+    if (!okOvr) reasons.push("OVR " + out.ovrReq + "+ 미달 (OVR " + out.ovrAfter + (ringBonus > 0 ? " + 🏆반지 " + ringBonus : "") + ")");
+    if (!okGrade) reasons.push("시즌 등급 S/A 미달 (" + out.grade + "등급)");
+    if (!okStat) reasons.push("시즌 세부 지표 미달");
+    out.mlbReasons = reasons;
+    if (okStat && okOvr && okYears && okGrade) {
+      out.verdict = "promoted"; out.to = L.next;
+      out.offers = careerMakeOffers(L.next, null, 3);           // 상위 리그 영입 오퍼 3곳(MLB)
+      out.stayOption = careerStayOption(c);                     // 승격을 거절하고 현 소속 잔류
+    } else {
+      // 미충족 이유를 정확히 구분 (연차/OVR/등급/지표)
+      out.verdict = okStat ? "stay-ovr" : ((okOvr && okYears && okGrade) ? "stay-stat" : ((okStat && okOvr && okGrade) ? "stay-years" : ((okStat && okOvr && okYears) ? "stay-grade" : "stay-both")));
+      c.fails = (c.fails || 0) + 1;
+      out.offers = careerMakeOffers(c.league, c.club, 3);       // 같은 리그 이적 오퍼 3곳
+      out.stayOption = careerStayOption(c);
+    }
+    c.kboSeasons = Math.max(c.kboSeasons || 0, kboNo);          // KBO 완료 시즌 누적
+  } else {
+    out.offers = careerMakeOffers("mlb", c.club, 3);
+    out.stayOption = careerStayOption(c);
+  }
+  // 6차: 계약서 조건(기간·연봉·팀 순위·구단 평가)을 오퍼마다 확정 (고교 진급·재도전 카드는 계약서가 아니라 생략)
+  if (typeof careerDecorateOffer === "function") {
+    const _hsGo = out.from === "hs" && out.verdict !== "promoted";
+    const _okind = out.verdict === "promoted" ? "promote" : "transfer";
+    if (!_hsGo) {
+      out.offers.forEach((x) => careerDecorateOffer(out, x, _okind));
+      if (out.stayOption) careerDecorateOffer(out, out.stayOption, "stay");
+    }
+  }
+  const h = { year: out.year, league: out.from, club: c.club, grade: out.grade, score: out.score, ovr: out.ovrAfter, delta: out.ovrAfter - out.ovrBefore, verdict: out.verdict, ok: !!out.okStat, next: null, nextName: null, era: null, k: null, fpct: null };
+  if (isP) { h.era = (out.snapshot.outs || 0) > 0 ? Number(careerEra(out.snapshot).toFixed(2)) : null; h.k = out.snapshot.k || 0; }
+  else { h.fpct = (careerPoA(out.snapshot) + (out.snapshot.errors || 0)) > 0 ? Number(careerFpct(out.snapshot).toFixed(3)) : null; }
+  if (!Array.isArray(c.history)) c.history = [];
+  c.history.push(h); if (c.history.length > CAREER_MAX_HISTORY) c.history = c.history.slice(-CAREER_MAX_HISTORY);
+  c.lastGrade = out.grade; c.lastScore = out.score; c.lastYear = out.year;
+  if (out.regularRank != null) c.lastRegular = { year: out.year, rank: out.regularRank, w: c.lastRegular ? c.lastRegular.w : 0, d: c.lastRegular ? c.lastRegular.d : 0, l: c.lastRegular ? c.lastRegular.l : 0, pct: c.lastRegular ? c.lastRegular.pct : 0 };
+  c.year = Math.min(99, (c.year || 1) + 1);
+  c.games = 0; c.season = zeroCareerStats();
+  c.pending = out;   // 클럽(잔류/이적/입단) 선택 전까지 대기
+  out.age = (typeof careerAge === "function") ? careerAge(c) : (18 + c.year);
+  out.militaryEvent = (typeof careerMilSeasonCheck === "function") ? careerMilSeasonCheck(c) : null;   // 6차: 만 27세 경고 · 초과 시 강제 입대
+  // 18차: 가을야구 기록 보관 후 초기화
+  if (c.postseason) {
+    const ps = c.postseason;
+    out.postseasonSummary = { year: ps.year, seed: ps.seed, champ: !!ps.champ, finish: ps.finish || (ps.champ ? "champion" : (ps.eliminated ? "eliminated" : "")), stage: ps.series ? ps.series.short : "", log: ps.log.slice(-6) };
+    if (!Array.isArray(c.postHistory)) c.postHistory = [];
+    c.postHistory.push({ year: ps.year, seed: ps.seed, club: c.club, champ: !!ps.champ, finish: ps.finish || "", stage: ps.series ? ps.series.short : "", log: ps.log.slice(-8) });
+    if (c.postHistory.length > 20) c.postHistory = c.postHistory.slice(-20);
+    c.postseason = null;
+    c.postStats = zeroCareerStats();
+  }
+  return out;
+}
+
+// ── 18차: KBO 144경기 정규시즌 종료 처리 — 상위 5팀 가을야구 진출 or 6~10위 바로 시즌 결산 ──
+function careerKboRegularEnd(c, out) {
+  out = out || { from: "kbo", pos: c.pos, name: c.name, club: c.club, isP: c.pos === "P", gs: null, result: null, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
+  const rows = careerStandingsView(c);
+  const meRow = rows.find(function (x) { return x.id === c.club; }) || { rank: 10, w: 0, d: 0, l: 0, pct: 0 };
+  c.lastRegular = { year: c.year || 1, rank: meRow.rank, w: meRow.w, d: meRow.d, l: meRow.l, pct: meRow.pct };
+  out.regularRank = meRow.rank; out.regularRecord = meRow.w + "승 " + meRow.d + "무 " + meRow.l + "패";
+  out.regularRows = rows.map(function (r) { return { id: r.id, rank: r.rank, w: r.w, d: r.d, l: r.l, pct: r.pct, gb: r.gb }; });
+  out.seasonClub = c.club; out.year = c.year || 1; out.snapshot = JSON.parse(JSON.stringify(c.season));
+  if (meRow.rank <= KBO_PLAYOFF_TEAMS) {
+    const ps = careerStartPostseason(c, meRow.rank, rows);
+    out.postseasonStart = true; out.verdict = "postseason"; out.seasonEnd = false; out.left = 0; out.chosen = null;
+    out.postseasonInfo = { seed: meRow.rank, record: out.regularRecord,
+      series: ps.series ? { name: ps.series.name, short: ps.series.short, oppId: ps.series.oppId, oppSeed: ps.series.oppSeed, gameNo: 1, myW: ps.series.myW, oppW: ps.series.oppW, best: ps.series.best } : null,
+      log: ps.log.slice() };
+    return out;
+  }
+  careerCompleteSeasonBlock(c, out);
+  return out;
+}
+// 가을야구 종료 후(또는 자동 시뮬로 정규시즌이 끝난 6~10위) 시즌 결산 실행
+function careerSettleSeason(c) {
+  c = c || (S.career || career); if (!c) return null;
+  const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: c.pos === "P", gs: null, result: null, verdict: "pending", goalsNew: [], seasonEnd: true, chosen: null, settleOnly: true };
+  careerCompleteSeasonBlock(c, out);
+  if (c.lastRegular) { out.regularRank = c.lastRegular.rank; out.regularRecord = c.lastRegular.w + "승 " + c.lastRegular.d + "무 " + c.lastRegular.l + "패"; }
+  S.career = c;
+  if (typeof careerCommAddState === "function") careerCommAddState(c);
+  saveCareer();
+  careerResult = out;
+  return out;
+}
+
+// ── 18차: 가을야구 경기 결과 처리 (WC → 준PO → PO → KS) ──
+function careerPostseasonChampion(c, ps, s) {
+  if (!Array.isArray(c.rings)) c.rings = [];
+  c.rings.push({ year: ps.year || c.year || 1, club: c.club, seed: ps.seed, series: s.myW + "-" + s.oppW, ts: Date.now() });
+  if (c.badges.indexOf("한국시리즈 우승") < 0) c.badges.push("한국시리즈 우승");
+  const rn = "KS 우승 반지 " + c.rings.length + "호";
+  if (c.badges.indexOf(rn) < 0) c.badges.push(rn);
+  if (c.badges.indexOf("우승 퍼레이드") < 0) c.badges.push("우승 퍼레이드");
+  c.popularity = clamp((c.popularity == null ? 50 : c.popularity) + 8, 0, 100);
+  c.chemistry = clamp((c.chemistry == null ? 50 : c.chemistry) + 4, 0, 100);
+  careerCommAdd(c, { src: "뉴스", tag: "우승", title: "🏆 [속보] " + careerClubName(c.club) + " 한국시리즈 우승!! " + c.name + " 반지 손에 쥐었다", body: "한국시리즈 " + s.myW + "승 " + s.oppW + "패로 정상에 올랐다. " + c.name + "의 가을야구 활약이 빛났다. 우승 반지 " + c.rings.length + "개 획득 · MLB 포스팅 가산점 +" + careerRingBonus(c) + ".", comments: ["우승 가즈아!!!", "전설이다 진짜", "반지 몇 개째야 ㅋㅋ"] });
+  careerCommAdd(c, { src: "야갤", tag: "우승", title: "🏆 " + careerClubShort(c.club) + " 우승 기념 떡밥 — " + c.name + " \"이 선수 없었으면 우승 못 했다\"", body: "가을야구 내내 중심을 잡았다는 평가. 팬들은 우승 퍼레이드 준비에 나섰다.", comments: ["MVP 줘라", "유니폼 사러 간다"] });
+  careerCommAdd(c, { src: "에펨코", tag: "우승", title: "ㅋㅋㅋ " + careerClubShort(c.club) + " 우승에 홈도시가 들썩들썩", body: "거리 응원 인파가 몰렸다. " + c.name + " 이름이 담긴 유니폼이 불티나게 팔리는 중.", comments: ["나도 하나 샀다", "우승 반지 보여줘"] });
+}
+function careerApplyPostseasonGame(result) {
+  const c = S.career; if (!c || !c.postseason || !c.postseason.series) return null;
+  const ps = c.postseason, s = ps.series, isP = c.pos === "P";
+  const gs = zeroCareerStats(); gs.games = 1;
+  if (isP) {
+    const topInn = (S.lineScore && S.lineScore.away && S.lineScore.away.length) || 0;
+    gs.outs = Math.max(0, Math.min(27, topInn * 3));
+    gs.runs = Math.max(0, S.runs.away || 0); gs.hits = Math.max(0, S.hits.away || 0);
+    gs.k = Math.max(0, (S.st && S.st.kPitch) || 0);
+    gs.wins = (result === "win" || result === "walkoff") ? 1 : 0;
+  } else {
+    const st = S.rttsStats || {};
+    gs.po = st.po || 0; gs.a = st.a || 0; gs.errors = st.errors || 0; gs.dp = st.dp || 0; gs.great = st.great || 0; gs.stealsCaught = st.stealsCaught || 0; gs.ofAssist = st.ofAssist || 0;
+    const hb = (S.hl && S.hl.bat) ? S.hl.bat : null;
+    if (hb) { gs.ab = hb.ab || 0; gs.h = hb.h || 0; gs.b2 = hb.b2 || 0; gs.b3 = hb.b3 || 0; gs.hr = hb.hr || 0; gs.rbi = hb.rbi || 0; gs.bb = hb.bb || 0; gs.so = hb.so || 0; }
+  }
+  if (!c.postStats) c.postStats = zeroCareerStats();
+  careerAddStats(c.postStats, gs);
+  careerKneelEarnSession(c, 2);   // 가을야구 경기는 특수 훈련 슬롯 +2
+  const res = result === "draw" ? "무" : ((result === "win" || result === "walkoff") ? "승" : "패");
+  const scoreTxt = (S.runs.home || 0) + ":" + (S.runs.away || 0);
+  const out = { postseason: true, from: "kbo", pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "postseason",
+    stage: s.stage, stageName: s.name, short: s.short, gameNo: s.gameNo, oppId: s.oppId, oppName: careerClubName(s.oppId), oppShort: careerClubShort(s.oppId),
+    best: s.best, myW: s.myW, oppW: s.oppW, score: scoreTxt, draw: res === "무", seriesOver: false, seriesWon: false, eliminated: false, champ: false,
+    postseasonOver: false, seasonEnd: false, chosen: null, goalsNew: [], year: c.year || 1, settleOnly: false, seed: ps.seed };
+  if (!isP && S.hl && S.hl.bat) {
+    out.bat = { pa: S.hl.bat.pa || 0, ab: gs.ab, h: gs.h, b2: gs.b2, b3: gs.b3, hr: gs.hr, rbi: gs.rbi, bb: gs.bb, so: gs.so };
+    out.hl = { innings: S.hl.innings, batPlan: S.hl.batPlan, batDone: S.hl.batDone, fieldPlan: S.hl.fieldPlan, fieldDone: S.hl.fieldDone };
+  }
+  if (out.draw) {
+    ps.log.push(s.short + " " + s.gameNo + "차전 vs " + careerClubShort(s.oppId) + " 무승부 " + scoreTxt + " — 재경기");
+  } else {
+    if (res === "승") s.myW++; else s.oppW++;
+    s.games.push({ no: s.gameNo, result: res, score: scoreTxt });
+    ps.log.push(s.short + " " + s.gameNo + "차전 vs " + careerClubShort(s.oppId) + " " + res + " " + scoreTxt + " (시리즈 " + s.myW + "–" + s.oppW + ")");
+    s.gameNo++;
+    out.myW = s.myW; out.oppW = s.oppW;
+    if (s.myW >= s.best || s.oppW >= s.best) {
+      out.seriesOver = true; s.done = true;
+      if (s.myW >= s.best) {
+        out.seriesWon = true;
+        ps.results[s.stageIdx] = c.club;
+        ps.stageLog.push({ idx: s.stageIdx, stage: s.stage, a: s.oppId, b: c.club, winner: c.club, aw: s.myW, bw: s.oppW, simmed: false, log: s.games.map(function (g) { return g.result + " " + g.score; }) });
+        if (s.stageIdx >= 3) {
+          out.champ = true; ps.champ = true; ps.finish = "champion"; ps.active = false; ps.done = true; out.postseasonOver = true;
+          ps.log.push("🏆 한국시리즈 우승 (" + s.myW + "–" + s.oppW + ") — 우승 반지 " + ((c.rings || []).length + 1) + "호!");
+          careerPostseasonChampion(c, ps, s);
+        } else {
+          ps.stageIdx = s.stageIdx + 1;
+          ps.log.push(s.short + " 통과 (" + s.myW + "–" + s.oppW + ") → " + KBO_PS_STAGES[ps.stageIdx].name + " 진출!");
+          careerPostseasonNext(c);   // 다음 시리즈 준비 (상대 = 더 높은 시드)
+          out.nextSeries = ps.series ? { name: ps.series.name, short: ps.series.short, oppId: ps.series.oppId, oppSeed: ps.series.oppSeed, gameNo: 1, myW: ps.series.myW, oppW: ps.series.oppW, best: ps.series.best } : null;
+        }
+      } else {
+        out.eliminated = true; ps.eliminated = true; ps.finish = s.short + " 탈락"; ps.active = false; ps.done = true; out.postseasonOver = true;
+        ps.log.push(s.short + " 탈락 (" + s.myW + "–" + s.oppW + ") — 가을야구 종료");
+        careerCommAdd(c, { src: "엠팍", tag: "가을야구", title: "😢 " + careerClubShort(c.club) + " " + s.short + " 탈락… 가을야구 도전 마감", body: "시리즈 " + s.myW + "승 " + s.oppW + "패로 패퇴했다. 다음 시즌을 기다린다.", comments: ["내년에 가자", "수고했다"] });
+      }
+    }
+  }
+  out.seriesLog = ps.log.slice(-5);
+  if (!out.postseasonOver && !out.draw) { const iv = careerMakeInterview(c, out, { isKey: true, isPost: true }); if (iv) out.interview = iv; }
+  S.career = c;
+  saveCareer();
+  careerResult = out;
+  return out;
+}
+
+// ── 18차: 특수 기술 훈련 '앉아서 송구(무릎 송구)' — 진행도 0→100% · 해금 ──
+function careerKneelState(c) {
+  c = c || career; if (!c) return { prog: 0, unlocked: false, sessions: 0, gain: 10, focus: 0 };
+  const unlocked = !!(c.kneelThrowUnlocked || (c.skills && c.skills.kneelThrowUnlocked) || (c.kneelThrowProg || 0) >= 100);
+  const focus = c.training === "fld" ? 3 : 0;   // '수비 / 어깨' 집중 훈련 선택 시 슬롯당 +3%
+  return { prog: unlocked ? 100 : clamp(Math.floor(Number(c.kneelThrowProg) || 0), 0, 100), unlocked: unlocked, sessions: Math.max(0, Math.floor(Number(c.kneelTrainSessions) || 0)), gain: 10 + focus, focus: focus };
+}
+function careerKneelEarnSession(c, n) {
+  if (!c) return;
+  c.kneelTrainSessions = clamp(Math.floor(Number(c.kneelTrainSessions) || 0) + (n || 1), 0, 9);
+}
+function careerKneelTrain(c) {
+  c = c || career; if (!c) return { ok: false, reason: "커리어 없음" };
+  const k = careerKneelState(c);
+  if (k.unlocked) return { ok: false, reason: "이미 습득한 특수 기술", unlocked: true, prog: 100, sessions: k.sessions };
+  if (k.sessions <= 0) return { ok: false, reason: "훈련 슬롯이 없습니다 — 경기를 직접 뛰면 슬롯이 쌓입니다", sessions: 0, prog: k.prog, unlocked: false };
+  c.kneelTrainSessions = k.sessions - 1;
+  c.kneelThrowProg = clamp(k.prog + k.gain, 0, 100);
+  let unlocked = false;
+  if (c.kneelThrowProg >= 100) {
+    c.kneelThrowProg = 100; c.kneelThrowUnlocked = true; unlocked = true;
+    if (!c.skills || typeof c.skills !== "object") c.skills = {};
+    c.skills.kneelThrowUnlocked = true;
+    if (c.badges.indexOf("앉아서 송구 습득") < 0) c.badges.push("앉아서 송구 습득");
+    careerCommAdd(c, { src: "뉴스", tag: "기술", title: "🎓 " + c.name + " '앉아서 송구' 장착… 수비 전문가들 \"다이빙 후 동작이 0.3초 빨라졌다\"", body: "다이빙·슬라이딩 직후 일어서지 않고 무릎 꿇은 자세에서 바로 송구하는 특수 기술을 완성했다. 이제 빠른 송구 버튼으로 무릎 송구가 발동된다.", comments: ["이게 프로의 기본이지", "다이빙 후 송구 미쳤다"] });
+  }
+  saveCareer();
+  return { ok: true, prog: c.kneelThrowProg, unlocked: unlocked, sessions: c.kneelTrainSessions, gain: k.gain };
+}
+
+// ── 18차: 경기 후 짧은 인터뷰 선택지 (3지선다 → 인기·팀 케미·커뮤니티 여론 반응) ──
+function careerMakeInterview(c, o, ctx) {
+  if (!c || !o) return null;
+  ctx = ctx || {};
+  const isPost = !!ctx.isPost, key = !!ctx.isKey;
+  // KBO는 핵심 경기·가을야구만 / 고교·MLB는 모든 경기(시즌 3~5경기)에서 인터뷰
+  if (!isPost && c.league === "kbo" && !key) return null;
+  if (o.seasonEnd || o.postseasonOver) return null;
+  const win = o.result === "win" || o.result === "walkoff";
+  const draw = o.result === "draw";
+  const qs = isPost
+    ? [win ? "가을야구 승리 소감 — 오늘 경기 어땠습니까?" : "가을야구 아쉬운 패배, 무엇이 부족했습니까?", "가을야구 무대, 팬들에게 한마디 부탁합니다."]
+    : [win ? (ctx.keyTag ? ("'" + ctx.keyTag + "' 승리! 오늘 팀 분위기 어떻습니까?") : "오늘 승리 소감은?") : "아쉬운 패배였는데, 오늘 경기 어떻게 봤습니까?", "오늘 경기, 팬들에게 한마디 부탁합니다."];
+  const q = qs[draw ? 1 : (win ? 0 : Math.floor(Math.random() * 2))];
+  const choices = [
+    { key: "team", label: "팀 퍼스트", text: "\"팀이 이기는 게 먼저입니다. 제 기록은 그다음이에요.\"", dPop: win ? 2 : 3, dChem: 6,
+      head: "[인터뷰] " + c.name + " \"팀이 먼저\" — 팬들 \"주장감 있다\"", body: c.name + "이 '팀 퍼스트' 인터뷰로 덕담을 전했다. 동료들을 향한 신뢰가 돋보였다.", rcomments: ["이런 선수 최고", "팀 케미 좋아진다"] },
+    { key: "swag", label: "패기 · 자신감", text: win ? "\"다음 경기도 이기겠습니다. 자신 있어요.\"" : "\"오늘은 운이 없었을 뿐입니다. 다음엔 다릅니다.\"", dPop: win ? 6 : 2, dChem: win ? 2 : 3,
+      head: "[인터뷰] " + c.name + (win ? " \"다음 경기도 자신 있다\"" : " \"다음엔 다릅니다\""), body: (win ? "승리에도 물러서지 않는 자신감" : "패배에도 꺾이지 않는 패기") + "를 보이며 팬들의 기대감을 키웠다.", rcomments: win ? ["이 패기 좋다", "내일도 기대해"] : ["정신력 좋다", "다음 경기 믿는다"] },
+    { key: "fun", label: "유쾌한 한마디", text: "\"오늘 밤은 치킨이 먼저죠. 팬들도 같이 드세요!\"", dPop: 4, dChem: 4,
+      head: "[인터뷰] " + c.name + " \"오늘은 치킨 먼저\" — 팬들 웃음", body: "유쾌한 한마디에 인터뷰실이 웃음으로 가득 찼다. 팬들 반응도 뜨겁다.", rcomments: ["ㅋㅋㅋ 치킨 각", "유머 감각 좋네"] }
+  ];
+  return { q: q, choices: choices, answered: false, chosen: null, isPost: isPost, keyTag: ctx.keyTag || "",
+    before: { popularity: c.popularity == null ? 50 : c.popularity, chemistry: c.chemistry == null ? 50 : c.chemistry } };
+}
+function careerInterviewAnswer(idx, out) {
+  const c = career || S.career; const o = out || careerResult;
+  if (!c || !o || !o.interview || o.interview.answered) return null;
+  const iv = o.interview, ch = iv.choices[idx]; if (!ch) return null;
+  const before = { popularity: c.popularity == null ? 50 : c.popularity, chemistry: c.chemistry == null ? 50 : c.chemistry };
+  c.popularity = clamp(before.popularity + ch.dPop, 0, 100);
+  c.chemistry = clamp(before.chemistry + ch.dChem, 0, 100);
+  iv.answered = true; iv.chosen = idx;
+  iv.result = { key: ch.key, label: ch.label, dPop: c.popularity - before.popularity, dChem: c.chemistry - before.chemistry, popularity: c.popularity, chemistry: c.chemistry, post: null };
+  if (!c.interviews || typeof c.interviews !== "object") c.interviews = {};
+  c.interviews[o.year || (c.year || 1) + (o.postseason ? "-post" : "")] = { key: ch.key, pop: c.popularity, chem: c.chemistry };
+  const post = careerCommAdd(c, { src: "엠팍", tag: "인터뷰", title: ch.head, body: ch.body, comments: ch.rcomments.slice() });
+  iv.result.post = post ? { title: post.title, comments: post.comments.slice() } : null;
+  saveCareer();
+  if (typeof playSound === "function") playSound("nice");
+  return iv.result;
+}
 function hideCareerResult() { const el = document.getElementById("career-result"); if (el) el.classList.remove("show"); }
 function showCareerResult() {
   const o = careerResult; if (!o) return;
+  if (o.postseason) { showPostseasonResultCard(o); return; }   // 18차: 가을야구 경기 결과 카드
   const L = CAREER_LEAGUES[o.from];
   const $cr = (id) => document.getElementById(id);
   if (!$cr("career-result")) return;
@@ -713,14 +975,31 @@ function showCareerResult() {
     tip = "🏆 " + o.goalsNew.join(" · ") + " 달성!"; vcls = " good";
   } else if (o.verdict === "mlb") {
     tip = "MLB 도전 계속 — 목표: MLB 올스타 · 골드글러브";
+  } else if (o.verdict === "postseason" && o.postseasonStart) {
+    // 18차: KBO 144경기 정규시즌 종료 — 5위 안에 들어 가을야구 진출
+    const pi = o.postseasonInfo || {};
+    const sh = pi.series ? (pi.series.short + " " + pi.series.gameNo + "차전 vs " + careerClubShort(pi.series.oppId) + " (" + pi.series.oppSeed + "위) · " + pi.series.best + "승 선착") : "";
+    title = "🔥 정규시즌 " + o.regularRank + "위 — 가을야구 진출!";
+    tip = "144경기 정규시즌 " + (o.regularRecord || "") + " · " + o.regularRank + "위로 상위 5팀 가을야구 진출! 첫 상대: " + sh + (pi.log && pi.log.length ? (" · " + pi.log.join(" / ")) : "");
+    vcls = " good"; nextLabel = "🔥 가을야구 시작 ▶";
   } else {
     tip = L.goal + " 심사까지 " + o.left + "경기 남음";
+    if (o.keyGame) { title = (o.result === "win" || o.result === "walkoff") ? "⭐ 핵심 경기 승리!" : (o.result === "loss" ? "아쉬운 패배" : "무승부"); if (o.keyTag) tip = "⭐ " + o.keyTag + " · " + tip; }
   }
   if (se && o.chosen) {
     tip = (o.chosen.promoted ? "🎉 " : (o.chosen.kind === "advance" ? (o.chosen.retry ? "🔁 " : "🎓 ") : (o.chosen.moved ? "🔁 " : "🏠 "))) + o.chosen.text + (o.chosen.promoted ? " — 새 리그에서 다음 시즌을 시작하세요!" : " — 다음 시즌을 시작하세요.");
+  } else if (se && !o.settleOnly) {
+    if (o.regularRank != null && o.from === "kbo") tip = "정규시즌 " + o.regularRank + "위 (" + (o.regularRecord || "") + ") · " + tip;
+    if (o.ringBonus > 0) tip += " · 🏆 우승 반지 가산점 OVR +" + o.ringBonus;
+  }
+  if (se && o.postseasonSummary) {
+    const psx = o.postseasonSummary;
+    tip = (psx.champ ? "🏆 한국시리즈 우승 (" + (psx.log && psx.log.length ? psx.log[psx.log.length - 1] : "") + ") · " : ((psx.stage || "가을야구") + " 탈락 · ")) + tip;
   }
   $cr("cr-title").textContent = title;
-  $cr("cr-score").textContent = (typeof TEAMS !== "undefined" ? (TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name) : `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`);
+  $cr("cr-score").textContent = o.settleOnly
+    ? ("정규시즌 " + (o.regularRank != null ? o.regularRank + "위" : "—") + " · " + (o.regularRecord || "—") + (o.postseasonSummary ? (" · " + (o.postseasonSummary.champ ? "🏆 한국시리즈 우승" : ((o.postseasonSummary.stage || "") + " 탈락"))) : ""))
+    : (typeof TEAMS !== "undefined" ? (TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name) : `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`);
   const hbR = (!o.isP && o.bat) ? o.bat : null;   // 7차: 하이라이트 경기 내 타격 성적
   if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : (hbR ? "이번 경기 수비 · 타격" : "이번 경기 수비");
   const gsR = o.gs || zeroCareerStats();   // 6차: 저장된 대기 결과에 경기 기록이 없어도 안전하게
@@ -793,8 +1072,96 @@ function showCareerResult() {
   if (o.reqs) rq.innerHTML = o.reqs.map(reqRowHtml).join("");
   else if (o.goals) rq.innerHTML = o.goals.map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(o.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · 진행")}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
   else rq.innerHTML = "";
+  renderCareerInterview(o);   // 18차: 경기 후 인터뷰 3지선다
   const nb = $cr("cr-next-btn");
   nb.textContent = nextLabel;
   nb.style.display = (se && !o.chosen) ? "none" : "";
   $cr("career-result").classList.add("show");
+}
+
+// ── 18차: 가을야구 결과 카드 (같은 #career-result DOM 재사용) ──
+function showPostseasonResultCard(o) {
+  const $cr = (id) => document.getElementById(id);
+  const root = $cr("career-result"); if (!root) return;
+  const c = career || S.career;
+  const cardEl = root.querySelector(".cr-card"); if (cardEl && cardEl.classList) cardEl.classList.remove("season");
+  const myW = o.myW || 0, oppW = o.oppW || 0;
+  $cr("cr-league").textContent = "🔥 가을야구";
+  $cr("cr-player").textContent = o.pos + " " + o.name + " · " + careerClubName(o.club);
+  $cr("cr-season").textContent = o.short + " " + o.gameNo + "차전 · 시리즈 " + myW + "–" + oppW;
+  let title, tip, vcls = " good";
+  if (o.draw) {
+    title = "무승부 — 재경기"; vcls = "";
+    tip = o.short + " " + o.gameNo + "차전 무승부 · 승패 없이 같은 차전을 다시 칩니다. (시리즈 " + myW + "–" + oppW + " · " + o.best + "승 선착)";
+  } else if (o.champ) {
+    title = "🏆 한국시리즈 우승!!";
+    tip = "한국시리즈 " + myW + "승 " + oppW + "패 — " + careerClubName(o.club) + "가 정상에 올랐습니다! 🏆 우승 반지 " + ((c && c.rings) ? c.rings.length : 1) + "개 획득 · 커뮤니티 폭발 · MLB 포스팅 가산점 +" + careerRingBonus(c);
+  } else if (o.seriesOver && o.seriesWon) {
+    title = "🎉 " + o.short + " 통과!";
+    tip = o.short + " " + myW + "승 " + oppW + "패 → " + (o.nextSeries ? (o.nextSeries.name + " 진출! 다음 상대 " + careerClubShort(o.nextSeries.oppId) + " (" + o.nextSeries.oppSeed + "위) · " + o.nextSeries.best + "승 선착") : "다음 라운드 진출!");
+  } else if (o.eliminated) {
+    title = "😢 가을야구 탈락"; vcls = " bad";
+    tip = o.short + " " + myW + "승 " + oppW + "패 — 가을야구가 여기서 끝났습니다. [📊 시즌 결산]으로 정규시즌 평가를 받으세요.";
+  } else if (o.result === "win" || o.result === "walkoff") {
+    title = "🏆 가을야구 승리!";
+    tip = o.short + " " + o.gameNo + "차전 승리! 시리즈 " + myW + "–" + oppW + " · " + o.best + "승 선착 필요" + (o.nextSeries ? " · 다음 상대 " + careerClubShort(o.nextSeries.oppId) : "");
+  } else {
+    title = "아쉬운 패배"; vcls = " bad";
+    tip = o.short + " " + o.gameNo + "차전 패배 — 시리즈 " + myW + "–" + oppW + " · " + o.best + "승 선착 필요";
+  }
+  $cr("cr-title").textContent = title;
+  $cr("cr-score").textContent = (typeof TEAMS !== "undefined" ? (TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name) : "");
+  const hbR = (!o.isP && o.bat) ? o.bat : null;
+  if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : (hbR ? "이번 경기 수비 · 타격" : "이번 경기 수비");
+  const gsR = o.gs || zeroCareerStats();
+  const items = o.isP
+    ? [["이닝", careerIp(gsR)], ["실점", gsR.runs], ["피안타", gsR.hits], ["탈삼진", gsR.k], ["승리", gsR.wins ? "승" : "—"]]
+    : [["처리", gsR.po + "/" + gsR.a], ["실책", gsR.errors], ["병살", gsR.dp], ["호수비", gsR.great], ["도루저지", gsR.stealsCaught], ["보살", gsR.ofAssist]];
+  const gg = $cr("cr-game-grid");
+  gg.style.gridTemplateColumns = "repeat(" + items.length + ", minmax(0, 1fr))";
+  gg.innerHTML = items.map((it) => `<div class="cg-item"><span>${it[0]}</span><b>${it[1]}</b></div>`).join("");
+  const blEl = $cr("cr-bat-line");
+  if (blEl) {
+    if (hbR) {
+      blEl.classList.remove("hidden");
+      const bits = [hbR.ab + "타수 " + hbR.h + "안타"];
+      if (hbR.hr) bits.push(hbR.hr + "홈런");
+      if (hbR.b2) bits.push("2루타 " + hbR.b2);
+      if (hbR.b3) bits.push("3루타 " + hbR.b3);
+      if (hbR.rbi) bits.push(hbR.rbi + "타점");
+      if (hbR.bb) bits.push(hbR.bb + "볼넷");
+      if (hbR.so) bits.push(hbR.so + "삼진");
+      const psTxt = (c && c.postStats && (c.postStats.ab || 0) > 0) ? `<span class="bl-season">가을야구 타율 <b>${((c.postStats.h || 0) / c.postStats.ab).toFixed(3).replace(/^0/, "")}</b> · ${c.postStats.hr || 0}홈런 ${c.postStats.rbi || 0}타점</span>` : "";
+      blEl.innerHTML = `<span class="bl-tag">⚾ 내 타격</span><span class="bl-main">${bits.join(" · ")}</span>${psTxt}`;
+    } else { blEl.classList.add("hidden"); blEl.innerHTML = ""; }
+  }
+  const evEl = $cr("cr-eval"); if (evEl) evEl.classList.add("hidden");
+  const clEl = $cr("cr-club"); if (clEl) clEl.classList.add("hidden");
+  $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
+  const rq = $cr("cr-reqs");
+  rq.innerHTML = (o.seriesLog || []).map((t) => `<div class="ps-logrow">${commEsc(t)}</div>`).join("");
+  renderCareerInterview(o);
+  const nb = $cr("cr-next-btn");
+  nb.textContent = o.postseasonOver ? "📊 시즌 결산 ▶" : (o.draw ? "🔁 재경기 ▶" : "다음 가을야구 경기 ▶");
+  nb.style.display = "";
+  root.classList.add("show");
+}
+
+// ── 18차: 경기 후 인터뷰 블록 렌더 ──
+function renderCareerInterview(o) {
+  const box = document.getElementById("cr-interview"); if (!box) return;
+  const iv = o && o.interview;
+  if (!iv) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.classList.remove("hidden");
+  if (!iv.answered) {
+    box.innerHTML = `<div class="ci-head">🎤 경기 후 인터뷰</div><div class="ci-q">${commEsc(iv.q)}</div><div class="ci-opts">` +
+      iv.choices.map((ch, i) => `<button class="ci-opt" data-ci="${i}" type="button"><b>${commEsc(ch.label)}</b><span>${commEsc(ch.text)}</span></button>`).join("") + `</div>`;
+    box.querySelectorAll(".ci-opt").forEach((b) => { b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); careerInterviewAnswer(Number(b.dataset.ci), o); showCareerResult(); }); });
+  } else {
+    const ch = iv.choices[iv.chosen] || null, rs = iv.result || {};
+    box.innerHTML = `<div class="ci-head">🎤 경기 후 인터뷰</div><div class="ci-q">${commEsc(iv.q)}</div>` +
+      `<div class="ci-done"><b>${commEsc(ch ? ch.label : "")}</b><span>${commEsc(ch ? ch.text : "")}</span></div>` +
+      `<div class="ci-eff"><span>🔥 인기 <b>${iv.before ? iv.before.popularity : "—"} → ${rs.popularity != null ? rs.popularity : "—"}</b> (+${rs.dPop || 0})</span><span>🤝 팀 케미 <b>${iv.before ? iv.before.chemistry : "—"} → ${rs.chemistry != null ? rs.chemistry : "—"}</b> (+${rs.dChem || 0})</span></div>` +
+      `<div class="ci-react">💬 ${commEsc(ch ? (ch.rcomments || []).join(" · ") : "")}${rs.post ? " — " + commEsc(rs.post.title) : ""}</div>`;
+  }
 }

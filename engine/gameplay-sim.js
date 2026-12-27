@@ -235,10 +235,18 @@ function moveFielders(dt) {
     // smooth acceleration ramp + braking curve as fielder approaches target
     // (chasing a ground ball: sprint right to the ball — the old 2.2m easy-settle brake made him stop ~2m short
     //  and reach for a dive instead of fielding it cleanly in a low ready stance)
-    const arrive = clamp(d / (coverRun ? 0.30 : (chaseRun ? 0.45 : 2.2)), 0, 1);
+    // 18차(유진님 "예측하는데 근처에 가서는 천천히" — AI 수비수 대상): 공중(air) 뜽공을 자동 추격하는 AI 수비수는
+    //   낙구 예측점 반경 2.4m 안쪽부터 부드럽게 감속 — d=2.4m → 100% · d=0.35m → 30% · d<0.25m → 정지 후 공 밑에서 대기.
+    //   (유저 조이스틱 조작(_rttsMove)은 이 분기를 타지 않음 — 기존 풀 반응성 / 17차 달리기 자세 안전망도 그대로)
+    let arrive;
+    if (chaseRun && S.play && S.play.kind === "hit" && S.play.stage === "air") {
+      arrive = d < 0.25 ? 0 : clamp(0.30 + 0.70 * smooth(0.35, 2.4, d), 0.30, 1);
+    } else {
+      arrive = clamp(d / (coverRun ? 0.30 : (chaseRun ? 0.45 : 2.2)), 0, 1);
+    }
     const tgtVx = d > 0.08 ? (dx / d) * maxSpd * arrive : 0;
     const tgtVz = d > 0.08 ? (dz / d) * maxSpd * arrive : 0;
-    const accel = d > 0.08 ? (coverRun ? 10.0 : (chaseRun ? 8.0 : 6.2)) : 9.0;
+    const accel = d > 0.08 ? (coverRun ? 10.0 : (chaseRun ? ((S.play && S.play.kind === "hit" && S.play.stage === "air") ? 11.5 : 8.0) : 6.2)) : 9.0;
     const k = 1 - Math.exp(-dt * accel);
     f.vx = (f.vx || 0) + (tgtVx - (f.vx || 0)) * k;
     f.vz = (f.vz || 0) + (tgtVz - (f.vz || 0)) * k;

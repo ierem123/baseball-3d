@@ -72,6 +72,8 @@
       <span class="hl-line" id="hl-line"></span>
     </div>
 
+    <div class="ps-badge hidden" id="ps-badge" aria-live="polite">🔥 가을야구</div>
+
     <div class="rtts-bar hidden" id="rtts-bar">
       <div class="rtts-pos-row" id="rtts-pos-row">
         <button class="pos-chip active" data-pos="SS">SS</button>
@@ -320,13 +322,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.15</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.17</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.15</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.17</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -349,9 +351,11 @@
           <span class="hub-chip hub-ovr">OVR <b id="hub-ovr">57</b><em id="hub-ovr-grade" class="g-d">D</em></span>
           <span class="hub-chip hub-mil-chip mil-none" id="hub-mil-chip">미필</span>
           <span class="hub-chip hub-sal">연봉 <b id="hub-salary">—</b></span>
+          <span class="hub-chip hub-ring hidden" id="hub-ring-chip">🏆 우승 <b id="hub-ring-count">0</b></span>
           <span class="hub-chip hub-lock" id="hub-lock">🔒 시즌 중 이적 불가</span>
         </div>
         <div class="hub-actions">
+          <button class="hub-roster-btn" id="hub-roster-btn" type="button" aria-label="선수단 열기">👥 선수단</button>
           <button class="hub-rot-btn" id="hub-rot-btn" type="button" aria-label="화면 가로로 회전"><span class="rb-ico" aria-hidden="true">↻</span><span class="rot-txt">가로</span></button>
           <button class="hub-play-btn" id="hub-play-btn" type="button">다음 경기 시작 ▶</button>
           <button class="hub-title-btn" id="hub-title-btn" type="button">타이틀</button>
@@ -371,6 +375,30 @@
         <section class="hub-pane" id="hub-pane-mil" data-tab="mil" role="tabpanel"></section>
         <section class="hub-pane" id="hub-pane-comm" data-tab="comm" role="tabpanel"></section>
       </div>
+    </div>
+  </div>
+
+  <!-- 18차: KBO 10구단 전체 선수단(1,037명) 열람 모달 -->
+  <div class="roster-modal" id="roster-modal" role="dialog" aria-modal="true" aria-label="KBO 선수단">
+    <div class="rm-card">
+      <div class="rm-head">
+        <div class="rm-title">👥 KBO 전체 선수단<span id="rm-sub">1,037명</span></div>
+        <button class="rm-x" id="rm-close-btn" type="button" aria-label="선수단 닫기">✕</button>
+      </div>
+      <div class="rm-clubs" id="rm-clubs"></div>
+      <div class="rm-filters" id="rm-filters"></div>
+      <div class="rm-list" id="rm-list"></div>
+      <div class="rm-foot" id="rm-foot">⭐ 핵심 140명 — 상세 스텟·공식 구종 적용 선수 (KBO_ROSTERS) · 그 외 897명은 이름·등번호·포지션·투타 데이터</div>
+    </div>
+  </div>
+
+  <!-- 18차: 자동 시뮬 요약 모달 -->
+  <div class="sim-modal" id="sim-modal" role="dialog" aria-modal="true" aria-label="자동 시뮬 결과">
+    <div class="sm-card">
+      <div class="sm-head"><span class="sm-kicker">⏩ 자동 시뮬 완료</span><button class="sm-x" id="sm-close-btn" type="button" aria-label="닫기">✕</button></div>
+      <div class="sm-title" id="sm-title"></div>
+      <div class="sm-body" id="sm-body"></div>
+      <button class="primary-btn" id="sm-ok-btn" type="button">확인</button>
     </div>
   </div>
 
@@ -396,6 +424,7 @@
             <div class="cr-growth" id="cr-growth"></div>
           </div>
           <div class="cr-verdict" id="cr-verdict"></div>
+          <div class="cr-interview hidden" id="cr-interview"></div>
           <div class="cr-reqs" id="cr-reqs"></div>
         </div>
         <div class="cr-col cr-col-b">
@@ -446,6 +475,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 <script src="data/patch-notes.js"></script> <!-- 패치노트 히스토리 데이터 + #pn-list 렌더 -->
 <script src="data/teams-world.js"></script> <!-- 팀·리그·클럽·유니폼 팔레트 데이터 -->
 <script src="data/kbo-rosters.js"></script> <!-- KBO 10구단 실제 2026 로스터 140명 + 구단 키트 -->
+<script src="data/kbo-full-roster.js"></script> <!-- 18차: KBO 10구단 전체 선수단 1,037명 경량 데이터 (이름·등번호·포지션·그룹·투타) -->
 <script src="engine/app-shell.js"></script> <!-- 앱 셸 — DOM 참조·사운드·뷰포트/카메라 공유 상태·기본 상수/수식 -->
 <script src="ui/hud-comm.js"></script> <!-- 인게임 HUD — 배너/콜아웃·KBO 문자 중계·추측 패드·구종 버튼·점수판 갱신 -->
 <script src="engine/gameplay-sim.js"></script> <!-- 야구 시뮬레이션 핵심 — 투구·타격·물리·판정 -->

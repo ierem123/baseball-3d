@@ -110,3 +110,63 @@ window.__BB.career = {
   starPitchKmh: careerStarPitchKmh, starPitchScalars: careerStarPitchScalars, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
   refreshHub: renderCareerHub
 };
+
+// ── 18차 테스트 훅: 전체 선수단 · 144경기 자동 시뮬 · 가을야구 · 인터뷰 · 특수 기술(앉아서 송구) ──
+if (window.__BB && window.__BB.career) {
+  Object.assign(window.__BB.career, {
+    rosterIds: function () { return CAREER_CLUBS.kbo.map(function (x) { return x.id; }); },
+    fullRoster: function (id) { return careerKboRosterList(id); },
+    rosterCounts: function (id) { return careerKboRosterCounts(id); },
+    fullTotal: function () { return careerKboFullTotal(); },
+    rosterMeta: function () { return (typeof KBO_FULL_ROSTER_META !== "undefined") ? JSON.parse(JSON.stringify(KBO_FULL_ROSTER_META)) : null; },
+    bullpenExtra: function (id) { var r = KBO_ROSTERS[id]; return r ? careerKboBullpenExtra(id, r.pitchers) : []; },
+    nextGame: function () { return careerNextGameInfo(career); },
+    form5: function () { return careerForm5(career); },
+    toNextKey: function () { return careerKboToNextKey(career); },
+    simToNextKey: function () { return careerKboSimToNextKey(career); },
+    simToNextKeyNoSave: function () { return careerKboSimToNextKey(career); },
+    keyCount: function () { return career ? careerKboKeyCount(career) : 0; },
+    pitcherPreview: function (id) { return careerKboPitcherPreview(id || (career && career.club), career); },
+    postseason: function () { return career ? career.postseason : null; },
+    psSeries: function () { return career && career.postseason ? career.postseason.series : null; },
+    psStages: function () { return KBO_PS_STAGES.map(function (s) { return { key: s.key, name: s.name, short: s.short, best: s.best }; }); },
+    psApply: function (result) { return careerApplyPostseasonGame(result); },
+    psNext: function () { return careerPostseasonNext(career); },
+    regularEnd: function (out) { return careerKboRegularEnd(career, out); },
+    settle: function () { return careerSettleSeason(career); },
+    ringBonus: function () { return careerRingBonus(career); },
+    kneelState: function () { return careerKneelState(career); },
+    kneelTrain: function () { return careerKneelTrain(career); },
+    kneelEarn: function (n) { careerKneelEarnSession(career, n); return career.kneelTrainSessions; },
+    interviewAnswer: function (i) { return careerInterviewAnswer(i); },
+    interview: function () { return careerResult ? careerResult.interview : null; },
+    // 테스트 편의: KBO 커리어를 원하는 상태로 빠르게 셋업
+    setupKbo: function (clubId, year, games, opt) {
+      opt = opt || {};
+      career = newCareer(opt.name || "김유진", opt.pos || "SS", CAREER_DEFAULT_CLUB.hs);
+      career.league = "kbo"; career.club = clubId || "kbo-kia"; career.year = year || 4; career.ageBase = 16; career.games = games || 0;
+      career.salary = 5000; career.contract = { years: 2, startYear: career.year, salary: 5000, club: career.club };
+      if (opt.stats) Object.assign(career.stats, opt.stats);
+      career.standings = null; career.pending = null; career.postseason = null; career.history = opt.history || [];
+      career.kboSeasons = opt.kboSeasons != null ? opt.kboSeasons : 0;
+      S.career = career; saveCareer();
+      careerEnsureSeason(career);
+      return { games: career.games, keys: careerKboKeyCount(career), total: careerKboFullTotal() };
+    },
+    simResultDirect: function (result, scoreHome, scoreAway) {
+      // 직접 경기 1경기를 가짜 점수로 끝낸 것처럼 처리(헤드리스 검증용 — finishGame 대신)
+      if (S.runs) { S.runs.home = scoreHome != null ? scoreHome : 5; S.runs.away = scoreAway != null ? scoreAway : 3; }
+      return careerApplyGame(result);
+    }
+  });
+  window.__BB.rtts.kneelSkill = function () { return rttsKneelThrowSkill(); };
+  window.__BB.rtts.assistTarget = function () { const e = rttsEntity(); return e ? rttsAssistTarget(e) : null; };
+  window.__BB.rtts.pivotAssist = function () { const e = rttsEntity(); return e ? rttsPivotAssist(e) : null; };
+}
+if (window.__BB) {
+  window.__BB.hub18 = {
+    openRoster: openRosterModal, closeRoster: closeRosterModal, rosterUi: rosterUi,
+    simModal: showSimSummaryModal, closeSim: closeSimSummaryModal, playMain: careerHubPlayMain, advance: careerAdvanceAfterResultCard, psSettle: careerPostseasonSettle
+  };
+  window.__BB._int18 = { careerNextCardHtml: careerNextCardHtml, careerPostseasonCardHtml: careerPostseasonCardHtml, careerCompleteSeasonBlock: careerCompleteSeasonBlock, careerMakeInterview: careerMakeInterview, careerSpecialTrainHtml: careerSpecialTrainHtml };
+}

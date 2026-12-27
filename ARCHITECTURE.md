@@ -179,3 +179,54 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 파일 백업: `/workspace/backups/baseball-3d_before_16th_refactor.html` (1,824,107 B, 18,137줄)
 - git 태그: `v0.15-monolith-backup` → `3d35e17`
 - 원복: `git -C repos/baseball-3d checkout v0.15-monolith-backup -- index.html` 후 Vercel 재배포(새 폴더 `assets/ data/ engine/ ui/ vendor/` 는 삭제해도 무방).
+
+---
+
+## 8. 18차 — KBO 1,037명·144경기·상위 5팀 가을야구·커리어 허브 대개편 (+ 조작감 긴급 수정)
+
+### 새 파일 / 로드 순서
+- **`data/kbo-full-roster.js`** (약 52KB) — `index.html` 에서 `data/kbo-rosters.js` 바로 뒤에 로드.
+  - `KBO_FULL_ROSTER[clubId]` = `[name, num(""=미정), pos, group("1"|"Y"|"M"|"A"), bt]` 압축 배열(총 1,037명: 1군 588 · 육성 229 · 군보류 135 · 활성 85).
+  - `KBO_FULL_ROSTER_META[clubId] = {total,"1",Y,M,A,core}` · `KBO_FULL_GROUP_LABEL` · `KBO_FULL_GROUP_ORDER` · `KBO_FULL_POS_LABEL` · `KBO_FULL_CORE_ALIAS`(KT 힐리어드·데이비스 대니얼).
+  - 생성 스크립트: `/workspace/tmp/task18/gen_full_roster.py` (원본 `/workspace/tmp/kbo-full-rosters-2026.json`).
+- **핵심 140명 `KBO_ROSTERS`(9+5 ±10구단)는 손대지 않음** — 상세 스텟·공식 구종·양현종 arsenal 그대로. `careerKboRosterList(clubId)` 가 동명이인(예: KIA 김선빈 #3/#125, SSG 김민준 #40/번호 미정)을 **등번호로** 핵심 140명과 구분한다.
+
+### `engine/career-sim.js` (18차 추가 블록: `KBO_SEASON_GAMES` 이후)
+- `KBO_SEASON_GAMES=144` · `KBO_PLAYOFF_TEAMS=5` · `KBO_KEY_TOTAL_CAP=12` · `KBO_RIVALS` · `KBO_PS_STAGES`(wc best2 max2 · junpo best3 · po best3 · ks best4 max7).
+- 일정: `careerKboRoundRounds(year)` 결정론적 9라운드×16블록=144라운드(라운드당 5경기, 상대 9팀×16경기). `careerMarkKboKeyGames` → 개막전(0) · 라이벌전 · 연전 주요 경기 · 5강 막판 승부처 = 8~12경기(현재 12).
+- 진행: `careerKboSimOtherGames` (같은 라운드 다른 4경기) · `careerKboSimOurRound` · `careerKboSimToNextKey(c)` (다음 핵심 경기까지 자동 시뮬 요약 반환) · `careerKboToNextKey(c)` · `careerKboGameNo(c)` (가을야구 = 144+stageIdx*12+gameNo).
+- 로스터: `careerKboRosterList` · `careerKboRosterCounts` · `careerKboFullTotal` · `careerKboCoreNumbers` · `careerKboBullpenExtra` (팀 객체 불펜에 비핵심 1군 투수 최대 4명 추가 — 선발 로테이션·구종 로직 불변).
+- 가을야구: `careerStartPostseason` → `careerPostseasonNext`(1위는 WC·준PO·PO 자동 시뮬 후 KS) · `careerPsStagePair/EntryStage/SimSeries` · `careerNextGameInfo(c)` · `careerForm5(c)` · `careerKboPitcherPreview` (상대 선발 = 핵심 SP1~3 + 공식 구종).
+- 세이브 마이그레이션: `careerEnsureSeason` 이 `st.v !== 18 || schedule.length !== 144` 면 옛 `games:5` 세이브의 결과를 144 일정으로 재매핑(양현종 등 코어 데이터 불변).
+
+### `ui/career-core.js`
+- `CAREER_LEAGUES.kbo.games = 144`. `newCareer` 신규 필드: `skills:{kneelThrowUnlocked}`, `kneelThrowProg`, `kneelTrainSessions`, `popularity`, `chemistry`, `rings[]`, `postHistory[]`, `postStats`, `postseason`, `interviews{}` (전부 `careerSanitize` 로 보정·마이그레이션).
+- `careerApplyGame`: KBO 는 `c.games>=144` 에서 `careerKboRegularEnd` → 1~5위 `careerStartPostseason`(out.verdict="postseason") / 6~10위 즉시 `careerCompleteSeasonBlock` 결산. 가을야구 경기는 `careerApplyPostseasonGame` (draw = 재경기 · 시리즈 승/탈락 · KS 우승 `careerPostseasonChampion`: `c.rings.push`, 배지, 인기+8/케미+4, 커뮤니티 3건). 반지 가산 `careerRingBonus = min(2, rings.length)` → KBO OVR 심사(+🏆반지).
+- 인터뷰: `careerMakeInterview` (KBO 핵심 경기·가을야구만, 고교/MLB 전 경기) → 3지선다 `팀 퍼스트(+2/+6)` · `패기·자신감(승 +6/+2, 패 +2/+3)` · `유쾌한 한마디(+4/+4)` → `careerInterviewAnswer` 가 popularity/chemistry/커뮤니티 반영.
+- 특수 훈련: `careerKneelState/EarnSession/Train` — `kneelThrowProg` 0→100 (1회 +10%, 집중 훈련 `fld` 면 +13%, 직접 경기 +1슬롯 · 가을야구 +2슬롯, 상한 9) → 100% 에서 `kneelThrowUnlocked=true` & `skills.kneelThrowUnlocked=true`.
+- 결과 카드: `showCareerResult` 에 `o.postseason → showPostseasonResultCard`, 정규시즌 종료 "가을야구 진출" 분기, `renderCareerInterview` (`#cr-interview` DOM).
+
+### `ui/career-hub.js`
+- `careerNextCardHtml` (다음 경기 히어로: 구단 컬러 · 상대 선발/구종 · 순위/전적 · 핵심/가을야구 배지 · 최근 5경기 폼 · 인기/케미 · 선수단 링크 · 뉴스 티커) · `careerSpecialTrainHtml`(앉아서 송구 진행도) · `careerPostseasonCardHtml`(WC→KS 4칸 브래킷) · 순위표 7열(승·무·패·승률·GB)+커트라인 · 144경기 일정 윈도.
+- 선수단 모달 `openRosterModal/renderRosterModal/closeRosterModal` (`#roster-modal`: 10구단 · 1군/육성/군보류/활성 필터 · ⭐핵심 배지) — 허브 탭은 5개 그대로.
+- `careerHubPlayMain` (핵심 경기 시작/자동 시뮬/가을야구/결산 분기) · `careerAdvanceAfterResultCard` · `careerPostseasonSettle` · `showSimSummaryModal` (`#sim-modal`).
+
+### `ui/title-ui.js`
+- `#hub-play-btn` → `careerHubPlayMain`, `#cr-next-btn` → 가을야구 종료 시 `careerPostseasonSettle`, 그 외 `careerAdvanceAfterResultCard`. `#hub-roster-btn`·`#rm-close-btn`·`#sm-ok-btn` 바인딩.
+- `updateCareerHUD`: 가을야구 중 `#cb-prog` 시리즈 상황 + `#ps-badge`(인게임 상단 시리즈 배지). `startCareerGame` 가을야구 배너.
+
+### 수비 조작감 긴급 수정 (18차)
+- `engine/rtts-defense.js`: `rttsAssistTarget` → **항상 null** (손 떼면 0.000m 정지, 유령 자동 끌어당김 제거; 병살 피벗 보조 `rttsPivotAssist` 만 유지). 일반 포구 반경 **1.05m**(파울 0.95m, 땅볼 1.05m) vs 다이빙 2.35m(공중)/2.2m(땅볼) — ≈×2.2. `rttsBeginKneelThrow` + `rttsStartThrow({kneelThrow})` (무릎 자세 `throw_seated` · 기상 생략 · 윈드업 0.30/0.36s · 송구계수 1.06) — 해금 시 다이빙/기상 중 빠른 송구 버튼으로 즉시 발동, 미해금 시 기존 기상→송구.
+- `engine/fielding-play.js`: `onCatch` 에 `play._catchFrom/_catchS` 저장, `holdBallAtFielder/placeHeldBall` 이 `play.kneelThrow` 도 dive-stop 무릎 경로로 처리.
+- `engine/scene-sync.js`: 포구 후 0.12초 동안 `_catchFrom → 글러브 포켓` 활주(공이 가까이서 뚝 사라지지 않음).
+- `engine/gameplay-sim.js` `moveFielders`: AI 수비수 **공중(air) 추격**은 낙구점 2.4m 안쪽부터 감속(`d=2.4m 100% → 0.35m 30% → <0.25m 정지`, accel 11.5). 유저 조이스틱(`_rttsMove`)은 이 분기를 타지 않음(풀 반응성).
+- `engine/rtts-chance-highlight.js`: `rttsKneelThrowSkill` 이 `c.skills.kneelThrowUnlocked` 도 인정 · `rttsDiveRecoverTick` 은 `play.kneelThrow` 중 기상 재시작 금지.
+
+### 데이터 / HTML / CSS
+- `data/patch-notes.js`: v0.17(18차) · v0.16(17차) 추가, v0.15 `latest:false`. `index.html`: `kbo-full-roster.js` 스크립트 · `#hub-roster-btn` · `#hub-ring-chip` · `#ps-badge` · `#cr-interview` · `#roster-modal` · `#sim-modal` · 패치노트 버전 v0.17.
+- `assets/styles.css` 끝 `⑨ hub18` 섹션(구단 컬러 `--club` · 히어로 카드 `.hb-next/.hbn-*` · 7열 `.hb-tr` · `.hb-post/.ps-*` · 특수 훈련 `.hb-special/.hbs-*` · 인터뷰 `.cr-interview/.ci-*` · 모달 `.roster-modal/.rm-*`/`.sim-modal/.sm-*` · `#hub-pane-stand:has(.hb-post)` 행 템플릿).
+
+### 검증
+- `python3 /workspace/tmp/task18/verify18.py` (156 체크: 데이터·144경기·가을야구 전 시드·인터뷰·특수 훈련·조작감 실측·실제 KBO 경기 e2e·허브 3뷰포트 스크린샷 `tmp/task18/shots/`).
+- 회귀: `tmp/refactor16/verify16.py local` (패치노트 개수 15→17 항목만 의도적으로 변경), `tmp/task17/verify17.py`, `tmp/task17/verify17_fly.py`.
+- 백업: `/workspace/backups/baseball-3d_before_18th/` · git tag `v0.16-before-18th`.

@@ -1101,8 +1101,8 @@ function rttsGetupDp(ent, guIn) {
   const g2 = smooth(0.55, 1.0, gu);    // 1.0 → 1.35 (선 자세)
   return dp0 + (1.0 - dp0) * g1 + 0.35 * g2;
 }
-// 13차: 커리어 훈련 '앉아서 송구' 해금 여부 (훅 — 기본 false라 지금은 항상 기본 기상 송구로 동작)
-function rttsKneelThrowSkill() { return !!(S.careerOn && S.career && S.career.kneelThrowUnlocked); }
+// 13차: 커리어 훈련 '앉아서 송구' 해금 여부 (18차: 훈련 탭 특수 기술 진행도 100% 달성 시 해금 — c.kneelThrowUnlocked / c.skills.kneelThrowUnlocked)
+function rttsKneelThrowSkill() { return !!(S.careerOn && S.career && (S.career.kneelThrowUnlocked || (S.career.skills && S.career.skills.kneelThrowUnlocked))); }
 // 기상이 끝난 순간: 기상 중 눌러 둔 송구(선입력)가 있으면 이제 던진다
 function rttsFinishGetup(ent) {
   const play = S.play;
@@ -1127,7 +1127,7 @@ function rttsDiveRecoverTick(dt) {
   if (S.rttsWasDiving) {
     S.rttsWasDiving = false;
     // 공중 다이빙 캐치(RTTS 내 선수)는 onCatch에서 _diveRecover = 1 로 AI용 회복 분기를 끄고, 여기서 같은 기상 타이머를 시작한다
-    if (!(ent._diveRecover != null && ent._diveRecover < 1) && !((ent._rttsGetUp || 0) > 0)) rttsBeginGetup(ent);   // 13차: 다이빙 도중 포구로 이미 기상이 시작됐으면(dp0 보존) 다시 시작하지 않는다
+    if (!(ent._diveRecover != null && ent._diveRecover < 1) && !((ent._rttsGetUp || 0) > 0) && !(play && play.kneelThrow)) rttsBeginGetup(ent);   // 13차: 다이빙 도중 포구로 이미 기상이 시작됐으면(dp0 보존) 다시 시작하지 않는다 · 18차: 앉아서 송구(무릎 송구) 중이면 기상 시작 금지
   }
   if (ent._rttsGetUp > 0) {
     ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);

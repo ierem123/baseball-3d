@@ -22,7 +22,20 @@ function updateCareerHUD() {
   const hsG = c.league === "hs" ? Math.min(CAREER_HS_YEARS, c.year || 1) : 0;
   if (lg) lg.textContent = c.league === "hs" ? careerHsShortLabel(c) : L.short;
   if (nm) nm.textContent = c.pos + " " + c.name + " · " + careerClubShort(c.club);
-  if (pg) pg.textContent = c.league === "mlb" ? ("MLB " + (c.games + 1) + "번째 경기 · " + (c.year || 1) + "년차") : (c.league === "hs" ? ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · 고교 " + hsG + "학년 · " + (hsG >= CAREER_HS_YEARS ? "졸업·KBO 드래프트 시즌" : "3학년 졸업 때 KBO 드래프트")) : ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · " + (c.year || 1) + "년차 · " + L.goal + "까지 " + Math.max(0, L.games - c.games) + "경기"));
+  const psOn = !!(c.postseason && c.postseason.active && c.postseason.series);
+  if (pg) {
+    if (psOn) { const s = c.postseason.series; pg.textContent = "🔥 가을야구 " + s.short + " " + s.gameNo + "차전 vs " + careerClubShort(s.oppId) + " · " + s.myW + "–" + s.oppW + " (" + s.best + "승 선착)"; }
+    else pg.textContent = c.league === "mlb" ? ("MLB " + (c.games + 1) + "번째 경기 · " + (c.year || 1) + "년차") : (c.league === "hs" ? ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · 고교 " + hsG + "학년 · " + (hsG >= CAREER_HS_YEARS ? "졸업·KBO 드래프트 시즌" : "3학년 졸업 때 KBO 드래프트")) : ("시즌 " + (c.games + 1) + "/" + L.games + "경기 · " + (c.year || 1) + "년차 · " + L.goal + "까지 " + Math.max(0, L.games - c.games) + "경기"));
+  }
+  // 18차: 가을야구 시리즈 상황 배지 (인게임 상단 — 시리즈 전적·차전·선착 승수)
+  const pb = document.getElementById("ps-badge");
+  if (pb) {
+    if (psOn) {
+      const s = c.postseason.series;
+      pb.textContent = "🔥 가을야구 · " + s.name + " " + s.gameNo + "차전 · " + careerClubShort(c.club) + " " + s.myW + " : " + s.oppW + " " + careerClubShort(s.oppId) + " · " + s.best + "승 선착" + (s.advantage ? " (4위 1승 어드밴티지)" : "");
+      pb.classList.remove("hidden");
+    } else pb.classList.add("hidden");
+  }
 }
 function careerProgressText(c) {
   if (!c) return "";
@@ -102,7 +115,12 @@ function startCareerGame() {
   updateCareerHUD();
   if (S.hl && S.hl.on) {
     // 7차: 하이라이트 경기 안내 — 내 타석·수비 찬스만 직접 플레이, 나머지는 빠른 스킵
-    after(0.45, () => { if (S.careerOn && S.hl && S.phase !== "over") showBanner("⭐ 하이라이트 경기", "내 타석 " + S.hl.batPlan + "회 · 수비 찬스 " + S.hl.fieldPlan + "회 (나머지는 빠른 스킵)", 1900); });
+    if (career.postseason && career.postseason.active && career.postseason.series) {
+      const ps = career.postseason, s = ps.series;
+      after(0.45, () => { if (S.careerOn && S.hl && S.phase !== "over") showBanner("🔥 가을야구 " + s.short + " " + s.gameNo + "차전", "vs " + careerClubShort(s.oppId) + " · 시리즈 " + s.myW + "–" + s.oppW + " · " + s.best + "승 선착", 2300); });
+    } else {
+      after(0.45, () => { if (S.careerOn && S.hl && S.phase !== "over") showBanner("⭐ 하이라이트 경기", (career.keyTag ? (career.keyTag + " · ") : "") + "내 타석 " + S.hl.batPlan + "회 · 수비 찬스 " + S.hl.fieldPlan + "회 (나머지는 빠른 스킵)", 1900); });
+    }
   }
   if (career.league === "mlb" && career.games === 0) {
     after(S.hl ? 2.5 : 0.65, () => { if (S.careerOn && S.phase !== "over") showBanner("MLB 데뷔!", "도전 목표 · MLB 올스타 / 골드글러브", 2100); });
@@ -330,7 +348,15 @@ function initTitleUI() {
   });
   on("home-btn", () => { playSound("ui"); exitToTitle(); });
   on("pause-home-btn", () => { playSound("ui"); exitToTitle(); });
-  on("cr-next-btn", () => { playSound("ui"); const wasSeason = !!(careerResult && careerResult.seasonEnd && careerResult.chosen); hideCareerResult(); if (wasSeason) openCareerHub("home"); else startCareerGame(); });   // 6차: 시즌 결산 후 다음 시즌은 허브에서
+  on("cr-next-btn", () => {
+    playSound("ui"); const o = careerResult;
+    const wasSeason = !!(o && o.seasonEnd && o.chosen);
+    hideCareerResult();
+    if (wasSeason) { openCareerHub("home"); return; }   // 6차: 시즌 결산 후 다음 시즌은 허브에서
+    if (o && o.postseason && o.postseasonOver) { careerPostseasonSettle(); return; }   // 18차: 가을야구 종료 → 시즌 결산 카드
+    if (typeof careerAdvanceAfterResultCard === "function") { careerAdvanceAfterResultCard(); return; }   // 18차: 다음 핵심 경기 시작 or 자동 시뮬 후 허브
+    startCareerGame();
+  });
   on("cr-status-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); openTitlePanel("status"); });
   on("cr-home-btn", () => { playSound("ui"); hideCareerResult(); exitToTitle(); });
   // ── 6차: 커리어 허브 이벤트 ──
@@ -340,8 +366,18 @@ function initTitleUI() {
     if (c.pending) { careerResult = c.pending; showCareerResult(); return; }         // 계약서 사인 대기 → 계약서 카드
     const m = careerMil(c);
     if (m.status === "sangmu" || m.status === "active") { careerMilHubAction("serve"); return; }   // 복무 시즌 진행
+    if (typeof careerHubPlayMain === "function") { careerHubPlayMain(); return; }   // 18차: 핵심 경기 / 자동 시뮬 / 가을야구 분기
     startCareerGame();
   });
+  // 18차: 선수단 모달 · 자동 시뮬 요약 모달
+  on("hub-roster-btn", () => { openRosterModal(career ? career.club : null); });
+  on("rm-close-btn", () => { closeRosterModal(); });
+  on("sm-close-btn", () => { closeSimSummaryModal(); });
+  on("sm-ok-btn", () => { playSound("ui"); closeSimSummaryModal(); });
+  const rmModal = document.getElementById("roster-modal");
+  if (rmModal) rmModal.addEventListener("click", (e) => { if (e && e.target === rmModal) closeRosterModal(); });
+  const smModal = document.getElementById("sim-modal");
+  if (smModal) smModal.addEventListener("click", (e) => { if (e && e.target === smModal) closeSimSummaryModal(); });
   on("hub-title-btn", () => { playSound("ui"); closeCareerHub(); refreshTitleUI(); });
   document.querySelectorAll("#hub-tabs .hub-tab").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); careerHubSetTab(b.dataset.tab); }));
 }

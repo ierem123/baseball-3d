@@ -781,8 +781,10 @@ function placeHeldBall(f, prog) {
   const play = S.play, b = S.ball;
   const tp = throwDestPos(play);
   const destYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
-  if (play.divingStop) {
-    // ── dive-stop → seated throw ball path (matches the dive & throw_seated poses) ──
+  if (play.divingStop || play.kneelThrow) {
+    // ── dive-stop / kneel → seated throw ball path (matches the throw_seated pose) ──
+    // 18차: kneelThrow(앉아서 송구)는 이미 무릎 자세에서 시작하므로 진행도를 0.38 → 1.0(무릎 gather → whip) 구간으로 매핑
+    if (play.kneelThrow) prog = DIVE_STOP_DIVE_FRAC + clamp(prog, 0, 1) * (1 - DIVE_STOP_DIVE_FRAC);
     // 0.00–0.38 dive/slide: the knocked-down ball sits on the infield and is smothered into the outstretched glove
     // 0.38–0.57 gather: rides in the LEFT glove as he comes up on his knee
     // 0.57–0.64 transfer: glove → RIGHT hand at the belly
@@ -915,13 +917,14 @@ function holdBallAtFielder(f, dt) {
   const prog = clamp(1 - play.throwTimer / play.windupDur, 0, 1);
   // 외야 fly 포구(catchHold): 포구 프레임의 경과 시간을 기록(이후 블렌드·전환 시각의 기준점 — dt와 무관하게 포구 프레임 자세가 wait_catch와 일치)
   if (play.catchHold && play._catchEl0 == null) play._catchEl0 = Math.max(0, play.windupDur - play.throwTimer);
-  if (play.divingStop) {
+  const progK = play.kneelThrow ? (DIVE_STOP_DIVE_FRAC + clamp(prog, 0, 1) * (1 - DIVE_STOP_DIVE_FRAC)) : prog;   // 18차: 앉아서 송구는 0.38(무릎 gather)부터
+  if (play.divingStop || play.kneelThrow) {
     const sy0 = f.catchYaw != null ? f.catchYaw : destYaw;
     const dy0 = Math.atan2(Math.sin(destYaw - sy0), Math.cos(destYaw - sy0));
-    const tu0 = clamp((prog - 0.34) / 0.32, 0, 1);
+    const tu0 = clamp((progK - 0.34) / 0.32, 0, 1);
     f.yaw = sy0 + dy0 * (tu0 * tu0 * (3 - 2 * tu0));
-    S.throwAnim = prog;
-    placeHeldBall(f, prog);
+    S.throwAnim = progK;
+    placeHeldBall(f, progK);
     return;
   }
   const gsScoopOwn = (play.groundScoop && play.groundScoop.owner === play.holder) ? play.groundScoop : null;
@@ -1263,6 +1266,8 @@ function onCatch(idx) {
     play.diveCatchYaw = f.diveYaw != null ? f.diveYaw : f.yaw;
   }
   if (rttsMineCatch) { play.stageT = 0; play.holdT = 0; }
+  play._catchFrom = { x: b.x, y: b.y, z: b.z };   // 18차: 포구 순간 공 위치 — 글러브 포켓까지 짧은 활주(순간이동 방지)
+  play._catchS = (typeof S.t === "number") ? S.t : 0;
   b.vx = 0; b.vy = 0; b.vz = 0; b.trail = [];
   b.x = f.x; b.y = play.diveCatch && f._gloveW ? f._gloveW.y : 1.45; b.z = f.z;
   play.catchDist = Math.hypot(b.x, b.z);

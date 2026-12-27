@@ -919,6 +919,16 @@ function syncBallAndTrail(now, dt) {
       const cg0 = _cf0._gloveW, cyaw0 = _cf0.drawYaw != null ? _cf0.drawYaw : _cf0.yaw;
       bx = cg0.x + Math.sin(cyaw0) * 0.06; by = cg0.y + 0.02; bz = cg0.z + Math.cos(cyaw0) * 0.06;
     }
+    // 18차: 포구 직후 공이 순간이동하지 않고 잡힌 자리(_catchFrom)에서 글러브 포켓까지 ~0.12초 활주해 꽂힌다
+    if (_pl0._catchFrom && _pl0._catchS != null) {
+      const _cfT = Math.max(0, (typeof S.t === "number" ? S.t : 0) - _pl0._catchS);
+      if (_cfT < 0.12) {
+        const u = clamp(_cfT / 0.12, 0, 1), e = u * u * (3 - 2 * u);
+        bx = _pl0._catchFrom.x + (bx - _pl0._catchFrom.x) * e;
+        by = _pl0._catchFrom.y + (by - _pl0._catchFrom.y) * e;
+        bz = _pl0._catchFrom.z + (bz - _pl0._catchFrom.z) * e;
+      }
+    }
     b.x = bx; b.y = by; b.z = bz; show = true;
   } else if (S.mitt && (S.mitt.state === "caught" || S.mitt.state === "done") && S.mitt.hold && (S.phase === "pitch" || S.phase === "dead") && RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) {
     const cg = RIGS.catcher._gloveW;
