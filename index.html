@@ -738,7 +738,7 @@
   .cs-badge { font-size: 9.5px; font-weight: 800; color: #ffe6a6; background: rgba(255,209,102,.14); border: 1px solid rgba(255,209,102,.4); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
   .cs-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 9px 0 2px; font-size: 11.5px; font-weight: 900; color: #cfe3f3; }
   .cs-sub span { font-size: 10.5px; font-weight: 800; color: var(--gold); white-space: nowrap; }
-  .cs-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  .cs-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
   .cs-cell { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 9px; padding: 5px 3px 4px; text-align: center; min-width: 0; }
   .cs-cell span { display: block; font-size: 9px; font-weight: 700; color: #9db3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cs-cell b { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 16px; font-weight: 800; color: var(--gold); line-height: 1.15; }
@@ -1646,6 +1646,75 @@
     .hb-stat { grid-template-columns: 32px minmax(0, 1fr) 19px; }
   }
 </style>
+<style id="hl7-css">
+  /* ═════════════════════════════════════════════════════════════
+     7차: 커리어 하이라이트 경기 배지 · 결과 카드 내 타격 스트립
+     ═════════════════════════════════════════════════════════════ */
+  .hl-badge {
+    display: flex; align-items: center; gap: 5px; min-height: 22px; padding: 2px 8px;
+    background: linear-gradient(90deg, rgba(125,211,252,.16), rgba(6,17,30,.82));
+    border: 1px solid rgba(125,211,252,.40); border-radius: 9px;
+    font-size: 10.5px; font-weight: 800; color: #e6f3ff; backdrop-filter: blur(10px);
+    white-space: nowrap; overflow: hidden; line-height: 1.25;
+  }
+  .hl-badge .hl-star { flex: none; font-size: 10px; line-height: 1; }
+  .hl-badge .hl-kind { flex: none; color: #fff; letter-spacing: -.01em; }
+  .hl-badge .hl-count { flex: none; color: var(--gold); font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+  .hl-badge .hl-line { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #c9dcec; font-weight: 700; font-size: 10px; }
+  .hl-badge.bat { border-color: rgba(255,209,102,.62); background: linear-gradient(90deg, rgba(255,209,102,.24), rgba(6,17,30,.82)); }
+  .hl-badge.bat .hl-kind { color: #fff3c9; }
+  .hl-badge.field { border-color: rgba(56,189,248,.62); background: linear-gradient(90deg, rgba(56,189,248,.24), rgba(6,17,30,.82)); }
+  .hl-badge.sim { border-color: rgba(148,163,184,.38); background: linear-gradient(90deg, rgba(148,163,184,.14), rgba(6,17,30,.82)); }
+  .hl-badge.sim .hl-kind { color: #cfe3f3; }
+  body.title-mode #hl-badge { display: none !important; }
+  @media (max-width: 619px) {
+    /* 좁은 화면: top-ui가 화면 폭을 다 쓰므로 FPS·품질 칩을 배지/수비 바 아래로 내린다 */
+    body.career-run .perf-tools { top: calc(env(safe-area-inset-top, 0px) + 188px); }
+    body.career-run:not(.rtts-mode) .perf-tools { top: calc(env(safe-area-inset-top, 0px) + 160px); }
+  }
+  @media (max-height: 460px) {
+    .hl-badge { min-height: 19px; padding: 1px 7px; font-size: 9.5px; }
+    .hl-badge .hl-count { font-size: 11px; }
+    .hl-badge .hl-line { font-size: 9px; }
+    body.career-run .callout { top: 50% !important; }
+    body.career-run.rtts-mode .callout { top: 54% !important; }
+    body.career-run .banner { top: 57% !important; }
+  }
+  /* 결과 카드: 내 타격 스트립 */
+  .cr-bat-line {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin: -1px 0 7px; padding: 5px 8px;
+    border-radius: 10px; border: 1px solid rgba(255,209,102,.42); background: rgba(255,209,102,.10);
+    font-size: 11px; font-weight: 800; color: #ffe6a6; line-height: 1.35; text-align: left;
+  }
+  .cr-bat-line.hidden { display: none; }
+  .cr-bat-line .bl-tag { flex: none; color: #1a1203; background: var(--gold); border-radius: 6px; padding: 1px 6px; font-size: 9.5px; font-weight: 900; white-space: nowrap; }
+  .cr-bat-line .bl-main { color: #fff; font-weight: 900; }
+  .cr-bat-line .bl-season { margin-left: auto; color: #cfe3f3; font-weight: 700; font-size: 10px; white-space: nowrap; }
+  .cr-bat-line .bl-season b { color: var(--gold); font-family: "Barlow Condensed", sans-serif; font-size: 12.5px; }
+  @media (min-width: 900px) {
+    /* 데스크톱 시즌 결산 2단: 왼쪽 [캡 → 수비 그리드 → 내 타격 스트립 → 판정 → 조건] / 오른쪽 [등급·성장 → 클럽] */
+    .cr-card.season #cr-bat-line { grid-column: 1; grid-row: 3; margin: 0 0 6px; }
+    .cr-card.season #cr-verdict { grid-column: 1; grid-row: 4; }
+    .cr-card.season #cr-reqs { grid-column: 1; grid-row: 5; }
+    .cr-card.season #cr-eval { grid-column: 2; grid-row: 1 / span 4; }
+    .cr-card.season #cr-club { grid-column: 2; grid-row: 5; }
+  }
+  @media (min-width: 900px) and (max-height: 680px) {
+    .cr-card.season #cr-bat-line { margin: 0 0 4px; padding: 3px 7px; font-size: 10px; }
+  }
+  @media (max-height: 480px) {
+    .cr-card.season #cr-bat-line { grid-column: 1; grid-row: 3; margin: 0 0 2px; padding: 2px 5px; font-size: 8.5px; gap: 1px 4px; border-radius: 6px; }
+    .cr-card.season #cr-verdict { grid-column: 1; grid-row: 4; }
+    .cr-card.season #cr-reqs { grid-column: 1; grid-row: 5; }
+    .cr-card.season #cr-eval { grid-column: 2; grid-row: 1 / span 4; }
+    .cr-card.season #cr-club { grid-column: 2; grid-row: 5; }
+    .cr-bat-line { margin: -2px 0 4px; padding: 3px 6px; font-size: 9.5px; }
+  }
+  @media (max-width: 380px) {
+    .hl-badge { font-size: 9.5px; gap: 4px; padding: 2px 6px; }
+    .hl-badge .hl-line { display: none; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -1700,6 +1769,13 @@
       <span class="cb-league" id="cb-league">고교</span>
       <span class="cb-name" id="cb-name">SS 박선우</span>
       <span class="cb-prog" id="cb-prog">시즌 1/3경기</span>
+    </div>
+
+    <div class="hl-badge hidden" id="hl-badge" aria-live="polite">
+      <span class="hl-star">⭐</span>
+      <span class="hl-kind" id="hl-kind">하이라이트 경기</span>
+      <span class="hl-count" id="hl-count"></span>
+      <span class="hl-line" id="hl-line"></span>
     </div>
 
     <div class="rtts-bar hidden" id="rtts-bar">
@@ -1978,6 +2054,7 @@
         <div class="cr-col cr-col-a">
           <div class="cr-game-cap" id="cr-game-cap">이번 경기 수비</div>
           <div class="cr-game-grid" id="cr-game-grid"></div>
+          <div class="cr-bat-line hidden" id="cr-bat-line"></div>
           <div class="cr-eval hidden" id="cr-eval">
             <div class="cr-eval-top">
               <div class="cr-grade g-s" id="cr-grade">S</div>
@@ -2722,7 +2799,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     ui.scoreAway.textContent = String(S.runs.away);
     const halfTxt = S.half === "bottom" ? "말 ▼" : "초 ▲";
     ui.inningMain.textContent = `${S.inning}회 ${halfTxt}`;
-    ui.inningSub.textContent = S.mode === "bat" ? "공격" : "수비";
+    ui.inningSub.textContent = (S.mode === "bat" || (S.careerOn && S.career && S.hl && S.hl.on && S.half === "bottom")) ? "공격" : "수비";
     for (let i = 0; i < 3; i++) ui.bd[i].classList.toggle("on", i < S.balls);
     for (let i = 0; i < 2; i++) ui.sd[i].classList.toggle("on", i < S.strikes);
     for (let i = 0; i < 2; i++) ui.od[i].classList.toggle("on", i < S.outs);
@@ -2800,10 +2877,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     document.documentElement.style.setProperty("--callout-left", _pitchUI ? "42%" : "50%");
     document.documentElement.style.setProperty("--banner-top", _ban);
     if (S.mode === "rtts" && !_pitchUI) {
-      document.documentElement.style.setProperty("--callout-top", "max(31%, 168px)");
+      // 7차: 하이라이트 경기는 배지 한 줄이 더 있어 콜아웃·배너를 그만큼 아래로 내린다
+      document.documentElement.style.setProperty("--callout-top", hlOn() ? "max(34%, 214px)" : "max(31%, 168px)");
       document.documentElement.style.setProperty("--callout-left", "50%");
-      document.documentElement.style.setProperty("--banner-top", "max(41%, 180px)");
+      document.documentElement.style.setProperty("--banner-top", hlOn() ? "max(44%, 214px)" : "max(41%, 180px)");
     }
+    hlBadgeUpdate();
     lastHUDPhase = S.phase;
   }
   function updateLiveHUD() {
@@ -3008,6 +3087,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     rttsResetCat();
     rttsHudPrev = { skip: null, pend: -1, dp: null, cool: null, toast: "", stealPulse: 0, ap: 0 };
     S.rttsChance = null; S.rttsChanceUsed = null; S.rttsSteal = null; S.rttsWasDiving = false;
+    // 7차: 커리어 야수 경기 = 하이라이트 경기 상태 초기화 (바로 한 판·커리어 투수는 null)
+    S.hl = (S.careerOn && S.career && S.career.pos !== "P") ? hlNewState() : null;
     if (ui.rttsSim && ui.rttsSim.classList) ui.rttsSim.classList.remove("show");
     rttsShowCard(false);
     S.outs = 0; S.balls = 0; S.strikes = 0;
@@ -3050,6 +3131,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     updateDockVisibility(); updatePitchGrid(); updateGuessPad();
     setCameraView(true);
     hideBanner();
+    hlBadgeUpdate();
     beginHalf(true);
   }
 
@@ -3063,8 +3145,19 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchFollow = 0; S.pitchAnim = 0;   // 새 이닝은 세트 자세에서 시작 (직전 타석의 투구·복귀 클럭 초기화)
     resetFielders(); resetPitcher();
     // pitching change on the final regulation inning (fresh arm, V26 style)
-    if (S.inning >= MAX_INNINGS) {
-      if ((S.mode === "pitch" || S.mode === "rtts") && S.pitcherIdx.home === 0 && TEAMS.home.pitchers.length > 1) {
+    const _hlHalfNow = hlOn();
+    const _finalInn = _hlHalfNow ? Math.max(1, S.hl.innings - 1) : MAX_INNINGS;
+    if (S.inning >= _finalInn) {
+      if (_hlHalfNow) {
+        // 7차: 하이라이트 경기 — 초(수비)에는 우리 팀 불펜, 말(공격)에는 상대 마무리가 등판
+        if (S.half === "top" && S.pitcherIdx.home === 0 && TEAMS.home.pitchers.length > 1) {
+          S.pitcherIdx.home = 1; S.staminaByTeam.home = 100;
+          showBanner("투수 교체", `구원 #${pitcherOf("home").num} ${pitcherOf("home").name} 등판`, 1250);
+        } else if (S.half === "bottom" && S.pitcherIdx.away === 0 && TEAMS.away.pitchers.length > 1) {
+          S.pitcherIdx.away = 1; S.staminaByTeam.away = 100;
+          showBanner("상대 투수 교체", `마무리 #${pitcherOf("away").num} ${pitcherOf("away").name}`, 1250);
+        }
+      } else if ((S.mode === "pitch" || S.mode === "rtts") && S.pitcherIdx.home === 0 && TEAMS.home.pitchers.length > 1) {
         S.pitcherIdx.home = 1; S.staminaByTeam.home = 100;
         showBanner("투수 교체", `구원 #${pitcherOf("home").num} ${pitcherOf("home").name} 등판`, 1250);
         if (ui.banner) ui.banner.classList.add("compact");   // aim 중에도 배트·존 오버레이를 가리지 않는 자리
@@ -3074,7 +3167,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     const pitchingSide = fieldingTeam();
-    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + 4 * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복
+    S.staminaByTeam[pitchingSide] = Math.min(100, S.staminaByTeam[pitchingSide] + (_hlHalfNow ? 11 : 4) * (isPitchCtrl() ? careerStatMul("sta") : 1));   // 5차: 커리어 체력 회복 · 7차: 하이라이트 9이닝은 회복량 ↑
     if (isPitchCtrl()) S.staminaByTeam.home = Math.max(S.staminaByTeam.home, S.pitcherIdx.home === 1 ? 100 : S.staminaByTeam.home);
     if (S.mode === "rtts") { rttsResetCat(); S.rttsPending = 0; if (rttsCardOpen) rttsShowCard(false); }
     syncRunnersFromBases();
@@ -3122,7 +3215,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         showCallout("상대 투수 체력 저하!", "구속·변화구가 떨어지기 시작해요", "#fbbf24", 900);
       }
       if (ui.pitchBadge) {
-        const clutch = S.inning >= MAX_INNINGS && S.runs.home <= S.runs.away;
+        const clutch = S.inning >= (hlOn() ? S.hl.innings : MAX_INNINGS) && S.runs.home <= S.runs.away;
         const risp = S.bases[1] || S.bases[2];
         if (clutch && S.balls === 0 && S.strikes === 0) { ui.pitchBadge.textContent = "🔥 끝내기 찬스!"; ui.pitchBadge.style.color = "#ffd166"; }
         else if (risp && S.balls === 0 && S.strikes === 0) { ui.pitchBadge.textContent = "🔥 득점권 찬스!"; ui.pitchBadge.style.color = "#4ade80"; }
@@ -3214,6 +3307,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     S.pitchCount.away++;
     S.staminaByTeam.away = Math.max(0, S.staminaByTeam.away - 5.5);
     S.swingResult = null; S.userSwung = false; S.pendingContact = null; S.whiffPending = false; S.swingToContact = 0; S.swingRate = 0; S.swingAim = null;
+    if (hlBatOn()) S.hl.bat.pitches++;
     if (ui.pitchBadge) ui.pitchBadge.innerHTML = `<b style="color:${def.col}">${def.name}</b> ${kmh}km/h` + (S.staminaByTeam.away / 100 < 0.36 ? ` <span style="color:#fbbf24;font-size:9.5px">체력↓</span>` : "");
     playSound("whoosh");
     updateHUD();
@@ -3415,6 +3509,11 @@ window.addEventListener("unhandledrejection", function(ev) {
   function swingWindows(guessHit, inZ) {
     let wPerf = 0.045, wGreat = 0.075, wGood = 0.115, wContact = inZ ? 0.175 : 0.125;
     if (guessHit) { wContact += 0.025; wGood += 0.012; }
+    // 7차: 커리어 하이라이트 내 타석에서만 선구안(eye)이 타이밍 창을 소폭 보정 (기준 60 = ×1.00 · 바로 한 판 ×1.000)
+    if (hlBatOn()) {
+      const em = hlStatMul("eye", 0.004, 0.82, 1.15);
+      wPerf *= em; wGreat *= em; wGood *= em; wContact *= em;
+    }
     return { wPerf: wPerf, wGreat: wGreat, wGood: wGood, wContact: wContact };
   }
 
@@ -3492,7 +3591,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dxOut = Math.max(ZONE.xL - px, px - ZONE.xR, 0);
       const dyOut = Math.max(ZONE.yB - py, py - ZONE.yT, 0);
       const outDist = Math.hypot(dxOut, dyOut);
-      if (outDist > 0.08) {
+      const _zoneEye = hlBatOn() ? hlStatMul("eye", 0.004, 0.82, 1.15) : 1;   // 7차: 커리어 하이라이트 타석 — 선구안 존 보정
+      if (outDist > 0.08 * _zoneEye) {
         S.whiffPending = true;
         showCallout("헛스윙!", "존에서 너무 먼 볼", "#ff6b6b", 800);
         if (S.pitchInfo && S.pitchInfo.crossed) after(0.04, resolveWhiffIfPending);
@@ -3505,9 +3605,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       scheduleContact(tRem, params);
       return;
     }
-    const q = clamp(quality + (guessHit ? 0.06 : 0), 0, 1.05);
+    // 7차: 커리어 하이라이트 내 타석 — 컨택(con)이 스위트스팟 여유(q 가산·약타구 파울 확률)에 소폭 반영
+    const _conShift = hlConQShift();
+    const q = clamp(quality + (guessHit ? 0.06 : 0) + _conShift, 0, 1.05);
     let forceFoul = false;
-    if (q < 0.4 && Math.random() < 0.42) forceFoul = true;
+    if (q < 0.4 && Math.random() < 0.42 / (1 + _conShift * 2.2)) forceFoul = true;
     showCallout(grade + (guessHit ? " · 적중!" : ""), guessHit ? "게스 적중 보너스!" : "타이밍 타격", gradeColor(grade), 800);
     if (grade === "PERFECT") buzz([20, 20, 30]);
     const params = makeBattedBall({ q: q, type: type, inZone: true, guessHit: guessHit, tErr: tRem, px: px, py: py, forceFoul: forceFoul });
@@ -3569,6 +3671,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (guessHit) { exit *= 1.03; launch += 1.2; }
     exit *= 1.54;
+    if (hlBatOn() && type !== "ai") exit *= hlStatMul("pow", 0.0020, 0.90, 1.08);   // 7차: 커리어 하이라이트 타석 — 파워(pow)가 출구속도에 소폭 반영
     launch = clamp(launch, -18, 62);
     let spray;
     if (!inZ) {
@@ -4019,6 +4122,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     updateHUD();
     if (S.strikes >= 3) {
       S.outs++; S.balls = 0; S.strikes = 0;
+      if (hlBatOn()) hlApplyBatEvent("so", 0);   // 7차: 하이라이트 내 타석 삼진 기록
       if (S.mode === "pitch") S.points += 120;
       if (S.st) { if (S.mode === "bat") S.st.kBat++; else S.st.kPitch++; if (title.indexOf("헛스윙") >= 0) { if (S.mode === "bat") S.st.kBatSwing++; else S.st.kPitchSwing++; } else { if (S.mode === "bat") S.st.kBatLook++; else S.st.kPitchLook++; } }
       const kToss = S.mode === "pitch";
@@ -4091,6 +4195,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.st) { if (S.mode === "bat") S.st.bbBat++; else S.st.bbPitch++; }
     S.play = { kind: "walk", t: 0, stage: "walk", stageT: 0, ended: false, runsAtStart: S.runs[bt], outsBefore: S.outs };
     const on = [S.bases[0], S.bases[1], S.bases[2]];
+    if (hlBatOn()) hlApplyBatEvent("bb", (on[0] && on[1] && on[2]) ? 1 : 0);   // 7차: 하이라이트 내 타석 볼넷 기록(만루면 밀어내기 1타점)
     const list = [];
     for (let b = 3; b >= 1; b--) {
       if (!on[b - 1]) continue;
@@ -5536,6 +5641,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         S.hits[bt]++; pts = 100 + sc * 80;
       }
     } else { title = "플레이 종료"; }
+    if (hlBatOn()) hlRecordBatPlay(play, br, sc);   // 7차: 하이라이트 내 타석 인플레이 결과 기록
     if (S.mode === "bat") {
       const isUserHit = play.hr || (br && br.state !== "out" && !play.caught);
       if (isUserHit) {
@@ -5974,6 +6080,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function finishHalf() {
     if (S.phase === "over") return;
+    if (hlOn()) { hlFinishHalf(); return; }   // 7차: 커리어 하이라이트 경기 — 초/말 교대·9이닝 종료
     const bt = battingTeam();
     S.lineScore[bt][S.inning - 1] = S.runsThisInning[bt];
     S.phase = "break";
@@ -6032,9 +6139,15 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function afterPlay() {
     if (S.phase === "over") return;
+    if (hlBatOn()) hlExitBatting();   // 7차: 내 타석 종료 → 수비/시뮬 흐름(RTTS)으로 복귀
     const bt = battingTeam();
     S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
     if (S.outs >= 3) { finishHalf(); return; }
+    if (hlOn()) {
+      if (S.half === "bottom" && S.inning >= S.hl.innings && S.runs.home > S.runs.away) { finishGame("walkoff"); return; }
+      beginAtBat();
+      return;
+    }
     if (S.mode === "bat" && S.inning >= MAX_INNINGS && S.runs.home > S.runs.away) { finishGame("walkoff"); return; }
     beginAtBat();
   }
@@ -12921,7 +13034,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const sr = ENG.rttsSelfRing;
     if (sr) {
       const me = rttsEntity();
-      const showSelf = !!(me && !S.gameOver);
+      const showSelf = !!(me && !S.gameOver && S.half === "top");   // 7차: 하이라이트 경기 말(공격·시뮬)에는 내 수비수 링 숨김
       sr.visible = showSelf;
       if (showSelf) {
         const pu = 1 + Math.sin(S.t * 3.4) * 0.04;
@@ -13134,7 +13247,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (S.careerOn && S.career && S.mode === "rtts" && careerIsUserBatter(bat)) r = careerBatSimRoll(r);
     if (S.careerOn && S.career && S.career.league === "kbo" && typeof careerStarBatRoll === "function") r = careerStarBatRoll(bat, r);   // 6차: KBO 스타 타자 소폭 보정
     // 포수 모드: 주자가 없으면 출루 확률을 살짝 올려 도루·번트 찬스가 빨리 찾아오게 한다(내러티브 보정)
-    if (S.rttsPos === "C" && !on[0] && !on[1] && !on[2] && S.outs < 2) r *= 0.72;
+    if (S.half === "top" && S.rttsPos === "C" && !on[0] && !on[1] && !on[2] && S.outs < 2) r *= 0.72;   // 7차: 수비(초) 때만 — 말(내 팀 공격) 시뮬에는 미적용
     const nb = [on[0], on[1], on[2]];
     let runs = 0, text = "", tone = "info", hit = false;
     if (r < 0.085) {
@@ -13244,11 +13357,239 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 반환 true = 이번 타석은 내 찬스(정상 진행), false = 시뮬레이션으로 대체(다음 단계 타이머 예약됨).
   function rttsAtBatPlan() {
     if (S.phase === "over" || S.gameOver) return false;
+    if (hlOn()) return hlAtBatPlan();   // 7차: 커리어 하이라이트 경기 — 내 타석/내 수비 찬스만 직접, 나머지는 빠른 시뮬
     if (S.rttsChance) { rttsSimChip(false); return true; }
     const ch = rttsTryChance();
     if (ch) { S.rttsChance = ch; rttsSimChip(false); return true; }
     rttsSimStep();
     return false;
+  }
+
+  // ═════════════════════════════════════════════════════════════
+  // 7차: 커리어 하이라이트 경기 (야수 8포지션)
+  //   · 유진님: "커리어 모드에서는 한 경기의 하이라이트만 하게 해줘. 치는건 왜 안해?"
+  //   · 한 경기(9이닝)에서 내 타석 3~4회(기존 타자 모드 그대로 직접 타격) + 내 수비 찬스 2~4회(RTTS 직접 수비)만 플레이,
+  //     나머지 타석·수비는 0.3초대 빠른 시뮬 스킵으로 점수·주자·아웃·이닝을 현실적으로 갱신한다.
+  //   · S.careerOn && S.career.pos !== "P" && S.hl 일 때만 동작 → '바로 한 판'·커리어 투수는 0줄 영향(기존 흐름 그대로).
+  // ═════════════════════════════════════════════════════════════
+  const HL_INNINGS = 9;        // 하이라이트 경기 이닝 수
+  const HL_EXTRA_CAP = 3;      // 연장 최대 +3이닝 뒤 무승부
+  const HL_SIM_DELAY = 0.32;   // 시뮬레이션 한 타석 표시(초)
+  const HL_HALF_DELAY = 0.5;   // 하프 이닝 전환 대기(초)
+  const HL_BAT_PLAN_MIN = 3, HL_BAT_PLAN_MAX = 4;       // 내 타석 하이라이트 3~4회
+  const HL_FIELD_PLAN_MIN = 2, HL_FIELD_PLAN_MAX = 4;   // 내 수비 찬스 하이라이트 2~4회
+
+  function hlOn() { return !!(S.careerOn && S.career && S.hl && S.hl.on); }
+  function hlBatOn() { return !!(S.careerOn && S.career && S.hl && S.hl.batting); }
+  function hlNewState() {
+    // 내 타순: 상위 1~4번은 9이닝 내 4타석, 5~9번은 3타석이 자연스럽다 (내 타석 하이라이트 3~4회)
+    let slot = 5;
+    try { for (let i = 0; i < TEAMS.home.lineup.length; i++) if (hlIsMyBat(TEAMS.home.lineup[i])) slot = i; } catch (e) {}
+    const batPlan = clamp(slot <= 3 ? HL_BAT_PLAN_MAX : HL_BAT_PLAN_MIN, HL_BAT_PLAN_MIN, HL_BAT_PLAN_MAX);
+    const fieldPlan = HL_FIELD_PLAN_MIN + Math.floor(Math.random() * (HL_FIELD_PLAN_MAX - HL_FIELD_PLAN_MIN + 1));
+    return { on: true, innings: HL_INNINGS, extraCap: HL_EXTRA_CAP, batPlan: batPlan, fieldPlan: fieldPlan,
+      batDone: 0, fieldDone: 0, batting: false, fieldInn: 0, curName: "", curNum: 0,
+      bat: { pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, rbi: 0, bb: 0, so: 0, pitches: 0 } };
+  }
+  // 커리어 스텟 배율 — 기준 60 = ×1.00 · 과장되지 않게(con/pow/eye 45 ↔ 90 차이 ±3~12%)
+  function hlStatMul(k, per, lo, hi) {
+    if (!(S.careerOn && S.career && S.career.stats)) return 1;
+    const v = Number(S.career.stats[k]);
+    if (!isFinite(v)) return 1;
+    return clamp(1 + (clamp(v, CAREER_STAT_MIN, CAREER_STAT_MAX) - CAREER_STAT_BASE) * per, lo, hi);
+  }
+  // 컨택(con) 스위트스팟 보정: 품질 q 가산치 (con 90 ≈ +0.045 · con 45 ≈ −0.022)
+  function hlConQShift() {
+    if (!hlBatOn()) return 0;
+    return (hlStatMul("con", 0.003, 0.94, 1.12) - 1) * 0.5;
+  }
+  function hlIsMyBat(bat) {
+    const c = S.career; if (!c || c.pos === "P" || !bat) return false;
+    if (c.pos === "C") return bat === TEAMS.home.lineup[8];
+    const i = RTTS_FIELD_IDX[c.pos];
+    if (!(i >= 0 && i < FIELDER_POS_NAMES.length)) return false;
+    return bat === lineupEntry(TEAMS.home, FIELDER_POS_NAMES[i]);
+  }
+  function hlBatLineText(b) {
+    b = b || {};
+    if (!b.pa) return "이번 경기 첫 타석";
+    const parts = [(b.ab || 0) + "타수 " + (b.h || 0) + "안타"];
+    if (b.hr) parts.push(b.hr + "홈런");
+    else if (b.b3) parts.push(b.b3 + "3루타");
+    else if (b.b2) parts.push(b.b2 + "2루타");
+    if (b.rbi) parts.push(b.rbi + "타점");
+    if (b.bb) parts.push(b.bb + "볼넷");
+    if (b.so) parts.push(b.so + "삼진");
+    return parts.join(" ");
+  }
+  // 상단 하이라이트 배지: "하이라이트 · 내 타석 (1/3)" / "하이라이트 · 수비 찬스 (1/2)" / "⏩ 하이라이트 스킵"
+  function hlBadgeUpdate() {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById("hl-badge"); if (!el) return;
+    const hl = S.hl;
+    if (!(S.careerOn && S.career && hl && hl.on)) { if (!el.classList.contains("hidden")) el.classList.add("hidden"); return; }
+    if (el.classList.contains("hidden")) el.classList.remove("hidden");
+    const kindEl = document.getElementById("hl-kind"), cntEl = document.getElementById("hl-count"), lineEl = document.getElementById("hl-line");
+    let cls = "hl-badge", kind = "하이라이트 경기", cnt = "", line = "";
+    const ph = S.phase;
+    if (hl.batting) {
+      cls += " bat"; kind = "하이라이트 · 내 타석"; cnt = "(" + hl.batDone + "/" + hl.batPlan + ")";
+      line = hlBatLineText(hl.bat);
+    } else if (S.half === "top" && hl.fieldDone > 0 && (ph === "pre" || ph === "windup" || ph === "pitch" || ph === "play" || ph === "dead")) {
+      cls += " field"; kind = "하이라이트 · 수비 찬스"; cnt = "(" + hl.fieldDone + "/" + hl.fieldPlan + ")";
+      const st = S.rttsStats || {};
+      line = "처리 " + ((st.po || 0) + (st.a || 0)) + " · 실책 " + (st.errors || 0);
+    } else if (ph === "rttsSim") {
+      cls += " sim"; kind = "⏩ 하이라이트 스킵"; cnt = "타석 " + hl.batDone + "/" + hl.batPlan + " · 수비 " + hl.fieldDone + "/" + hl.fieldPlan;
+      line = hlBatLineText(hl.bat);
+    } else {
+      cnt = "타석 " + hl.batDone + "/" + hl.batPlan + " · 수비 " + hl.fieldDone + "/" + hl.fieldPlan;
+      line = hlBatLineText(hl.bat);
+    }
+    if (el.className !== cls) el.className = cls;
+    if (kindEl && kindEl.textContent !== kind) kindEl.textContent = kind;
+    if (cntEl && cntEl.textContent !== cnt) cntEl.textContent = cnt;
+    if (lineEl && lineEl.textContent !== line) lineEl.textContent = line;
+  }
+  // beginAtBat 진입: 말(공격)이면 내 타석일 때 타자 모드로 전환, 초(수비)면 내 포지션 찬스일 때 RTTS 수비, 아니면 빠른 시뮬
+  function hlAtBatPlan() {
+    const hl = S.hl; if (!hl) return false;
+    if (S.half === "bottom") {
+      const bat = currentBatter();
+      if (hl.batDone < hl.batPlan && hlIsMyBat(bat)) { hlEnterBatting(bat); return true; }
+      hlSimStep();
+      return false;
+    }
+    if (hl.fieldDone < hl.fieldPlan && hl.fieldInn !== S.inning) {
+      // 수비 찬스는 이닝당 최대 1회 — 경기 전체에 고루 분산 · 남은 이닝이 부족하면 반드시 한 번은 열어 준다
+      const leftInn = Math.max(1, hl.innings - S.inning + 1);
+      const ch = ((hl.fieldPlan - hl.fieldDone) >= leftInn) ? rttsRollChance() : rttsTryChance();
+      if (ch) { S.rttsChance = ch; hl.fieldDone++; hl.fieldInn = S.inning; rttsSimChip(false); hlBadgeUpdate(); return true; }
+    }
+    hlSimStep();
+    return false;
+  }
+  function hlEnterBatting(bat) {
+    const hl = S.hl; if (!hl) return;
+    hl.batting = true; hl.batDone++;
+    hl.curName = bat ? bat.name : ""; hl.curNum = bat ? bat.num : 0;
+    S.mode = "bat";
+    S.rttsChance = null; S.rttsChanceUsed = null; S.rttsSteal = null; S.rttsPending = 0;
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("rtts-mode");
+    rttsSimChip(false);
+    if (typeof ENG !== "undefined" && ENG) {
+      if (ENG.rttsMarker) ENG.rttsMarker.visible = false;
+      if (ENG.rttsRingOuter) ENG.rttsRingOuter.visible = false;
+      if (ENG.rttsSelfRing) ENG.rttsSelfRing.visible = false;
+    }
+    camSnapNext = true;
+    updateDockVisibility();
+    hlBadgeUpdate();
+  }
+  function hlExitBatting() {
+    const hl = S.hl; if (!hl || !hl.batting) return;
+    hl.batting = false;
+    if (S.phase !== "over") S.mode = "rtts";
+    if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("rtts-mode");
+    S.rttsChance = null; S.rttsChanceUsed = null;
+    camSnapNext = true;
+    updateDockVisibility();
+    hlBadgeUpdate();
+  }
+  // 내 타석 결과 누적: bb(볼넷) / so(삼진) / sf(희생플라이) / h1·b2·b3·hr(안타) / out(범타)
+  function hlApplyBatEvent(ev, runs) {
+    const hl = S.hl; if (!hl || !hl.batting) return;
+    const b = hl.bat; const r = Math.max(0, runs || 0);
+    b.pa++;
+    if (ev === "bb") { b.bb++; b.rbi += r; }
+    else if (ev === "so") { b.ab++; b.so++; }
+    else if (ev === "sf") { b.rbi += r; }
+    else {
+      b.ab++;
+      if (ev === "h1") { b.h++; b.rbi += r; }
+      else if (ev === "b2") { b.h++; b.b2++; b.rbi += r; }
+      else if (ev === "b3") { b.h++; b.b3++; b.rbi += r; }
+      else if (ev === "hr") { b.h++; b.hr++; b.rbi += Math.max(1, r); }
+      else { b.rbi += r; }
+    }
+    hlBadgeUpdate();
+  }
+  function hlRecordBatPlay(play, br, sc) {
+    if (!hlBatOn()) return;
+    let ev = "out";
+    if (play.hr) ev = "hr";
+    else if (play.caught) ev = (sc > 0 && !play.foulFlyOut) ? "sf" : "out";
+    else if (br && br.state === "out") ev = "out";
+    else if (br) {
+      const bd = br.cur;
+      if (bd >= 4) ev = "hr";
+      else if (bd === 3) ev = "b3";
+      else if (bd === 2) ev = "b2";
+      else ev = "h1";
+    }
+    hlApplyBatEvent(ev, sc);
+  }
+  // 시뮬레이션 한 타석: 결과 반영 → 상태 표시 → 다음 타석(하이라이트 or 시뮬 계속)
+  function hlSimStep() {
+    const bt = battingTeam();
+    S.rttsChance = null; S.rttsChanceUsed = null;
+    rttsSimOnePA();
+    S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
+    S.balls = 0; S.strikes = 0;
+    S.phase = "rttsSim";
+    S.play = null; S.mitt = null; S.ball.visible = false; S.ball.trail = [];
+    rttsResetCat();
+    syncRunnersFromBases();
+    rttsSimChip(true, "⏩ 시뮬레이션 중… " + rttsSimSituation());
+    updateHUD();
+    hlBadgeUpdate();
+    const gen = S.gen;
+    if (S.outs >= 3) {
+      after(0.40, () => { if (S.gen !== gen || S.phase !== "rttsSim") return; rttsSimChip(false); finishHalf(); });
+      return;
+    }
+    after(HL_SIM_DELAY, () => { if (S.gen !== gen || S.phase !== "rttsSim") return; rttsSimChip(false); beginAtBat(); });
+  }
+  // 하프 이닝 종료(3아웃) — 하이라이트 경기는 초(수비)→말(공격)→다음 이닝 초로 양 팀 공격을 모두 진행한다
+  function hlFinishHalf() {
+    const hl = S.hl; if (!hl) return;
+    const bt = battingTeam();
+    S.lineScore[bt][S.inning - 1] = S.runsThisInning[bt];
+    if (hl.batting) hlExitBatting();
+    S.phase = "break";
+    setCameraView(false);
+    S.ball.visible = false;
+    rttsSimChip(false);
+    rttsShowCard(false);
+    updateHUD();
+    hlBadgeUpdate();
+    const gen = S.gen, N = hl.innings;
+    if (S.half === "top") {
+      if (S.inning >= N && S.runs.home > S.runs.away) { finishGame("win"); return; }
+      S.half = "bottom";
+      showBanner(`${S.inning}회말 공격`, `${TEAMS.home.name} 공격 차례`, 1000);
+      commSay(`${S.inning}회말 ${TEAMS.home.kor} 공격 시작!`, "info", { half: "bottom", batter: "" });
+      after(HL_HALF_DELAY, () => {
+        if (S.gen !== gen || S.phase !== "break") return;
+        beginHalf(false);
+        if (S.careerOn && S.hl) showCallout(`${S.inning}회말 공격`, TEAMS.home.name + " 타격", "#ffd166", 700);
+      });
+    } else {
+      if (S.inning >= N) {
+        if (S.runs.home > S.runs.away) { finishGame("win"); return; }
+        if (S.runs.home < S.runs.away) { finishGame("loss"); return; }
+        if (S.inning >= N + (hl.extraCap || 0)) { finishGame("draw"); return; }
+      }
+      S.inning++;
+      S.half = "top";
+      showBanner(`${S.inning}회초 수비`, S.inning > N ? "연장전" : `${TEAMS.away.name} 공격`, 1000);
+      commSay(`${S.inning}회초 ${TEAMS.away.kor} 공격 시작!`, "info", { half: "top", batter: "" });
+      after(HL_HALF_DELAY, () => {
+        if (S.gen !== gen || S.phase !== "break") return;
+        beginHalf(false);
+        if (S.careerOn && S.hl) showCallout(`${S.inning}회초 수비`, TEAMS.away.name + " 타격", "#ffd166", 700);
+      });
+    }
   }
 
   // ── 찬스 타구 생성: 실제 타구 물리와 같은 적분으로 '내 구역'에 떨어지는 (exit, launch, spray)를 찾는다 ──
@@ -13900,7 +14241,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   let setupPos = "SS";
   let setupClub = CAREER_DEFAULT_CLUB.hs;   // 5차: 고교 신입 소속 학교
 
-  function zeroCareerStats() { return { games: 0, po: 0, a: 0, errors: 0, dp: 0, great: 0, stealsCaught: 0, ofAssist: 0, outs: 0, runs: 0, hits: 0, k: 0, wins: 0 }; }
+  // 7차: 타격 기록(ab·h·b2·b3·hr·rbi·bb·so) 추가 — 옛 세이브는 careerSanitize.fill이 0으로 자동 마이그레이션
+  function zeroCareerStats() { return { games: 0, po: 0, a: 0, errors: 0, dp: 0, great: 0, stealsCaught: 0, ofAssist: 0, outs: 0, runs: 0, hits: 0, k: 0, wins: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, rbi: 0, bb: 0, so: 0 }; }
   function newCareer(name, pos, club) {
     const p = (CAREER_POS.indexOf(pos) >= 0 ? pos : "SS");
     const cb = careerClub(club);
@@ -14037,7 +14379,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   // ── 5차: 시즌(1년) S~F 평가 · 스텟 성장 ───────────────────────
   function careerSeasonLen(c) { return c.league === "mlb" ? CAREER_MLB_SEASON : CAREER_LEAGUES[c.league].games; }
   function careerGradeOfScore(score) { return score >= 92 ? "S" : score >= 82 ? "A" : score >= 72 ? "B" : score >= 62 ? "C" : score >= 52 ? "D" : score >= 42 ? "E" : "F"; }
-  // 0~100점: 야수 = 수비율30 + 처리25 + 실책억제15 + 빅플레이20 + 호수비10 / 투수 = 방어율35 + 탈삼진25 + 승리15 + 피안타15 + 이닝10
+  // 0~100점: 야수 = 수비율30 + 처리25 + 실책억제15 + 빅플레이20 + 호수비10 (수비 60%) + 타격(타율·장타율·홈런) 40% / 투수 = 방어율35 + 탈삼진25 + 승리15 + 피안타15 + 이닝10
   function careerScoreSeason(league, pos, s) {
     const isP = pos === "P"; let score = 0; const detail = [];
     if (isP) {
@@ -14064,8 +14406,22 @@ window.addEventListener("unhandledrejection", function(ev) {
       const bigTarget = league === "hs" ? 1 : league === "kbo" ? 2 : 3;
       const bigPts = clamp(big / bigTarget, 0, 1) * 20;
       const greatPts = clamp(((s && s.great) || 0) * 4, 0, 10);
-      score = fpPts + poPts + errPts + bigPts + greatPts;
+      const defScore = fpPts + poPts + errPts + bigPts + greatPts;
+      score = defScore;
       detail.push("수비율 " + ((poA + err) > 0 ? fpctText(fp) : "—"), "처리 " + poA, "실책 " + err, "빅플레이 " + big, "호수비 " + ((s && s.great) || 0));
+      // 7차: 타격 기록(타율·장타율·홈런)을 수비 점수와 균형(수비 60% + 타격 40%) 반영 — 타석 기록이 없는 옛 세이브·투수는 기존 수비 100% 그대로
+      const ab = Math.max(0, (s && s.ab) || 0);
+      if (ab > 0) {
+        const hh = Math.max(0, (s && s.h) || 0), d2 = Math.max(0, (s && s.b2) || 0), d3 = Math.max(0, (s && s.b3) || 0), hrr = Math.max(0, (s && s.hr) || 0);
+        const avg = hh / ab; const slg = ((hh - d2 - d3 - hrr) + 2 * d2 + 3 * d3 + 4 * hrr) / ab;
+        const avgPts = clamp((avg - 0.180) / 0.150, 0, 1) * 40;
+        const slgPts = clamp((slg - 0.250) / 0.300, 0, 1) * 35;
+        const hrTarget = league === "hs" ? 1 : 2;
+        const hrPts = clamp(hrr / hrTarget, 0, 1) * 25;
+        const batScore = avgPts + slgPts + hrPts;
+        score = defScore * 0.60 + batScore * 0.40;
+        detail.push("타율 " + avg.toFixed(3).replace(/^0/, "") + " · 장타율 " + slg.toFixed(3).replace(/^0/, "") + " · " + hh + "안타 " + hrr + "홈런");
+      }
     }
     score = clamp(Math.round(score), 0, 100);
     return { score: score, grade: careerGradeOfScore(score), detail: detail.join(" · ") };
@@ -14271,11 +14627,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     } else {
       const st = S.rttsStats || {};
       gs.po = st.po || 0; gs.a = st.a || 0; gs.errors = st.errors || 0; gs.dp = st.dp || 0; gs.great = st.great || 0; gs.stealsCaught = st.stealsCaught || 0; gs.ofAssist = st.ofAssist || 0;
+      // 7차: 하이라이트 경기 내 타격 기록을 시즌·통산에 누적
+      const hb = (S.hl && S.hl.bat) ? S.hl.bat : null;
+      if (hb) { gs.ab = hb.ab || 0; gs.h = hb.h || 0; gs.b2 = hb.b2 || 0; gs.b3 = hb.b3 || 0; gs.hr = hb.hr || 0; gs.rbi = hb.rbi || 0; gs.bb = hb.bb || 0; gs.so = hb.so || 0; }
     }
     c.games = (c.games || 0) + 1;
     careerAddStats(c.season, gs); careerAddStats(c.total, gs);
     if (typeof careerRecordSeasonResult === "function") careerRecordSeasonResult(c, result, gameNo);   // 6차: 순위표·일정·연승연패 갱신
     const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
+    if (!isP && S.hl && S.hl.bat) {   // 7차: 경기 결과 카드용 내 타격 성적 + 하이라이트 요약
+      out.bat = { pa: S.hl.bat.pa || 0, ab: gs.ab, h: gs.h, b2: gs.b2, b3: gs.b3, hr: gs.hr, rbi: gs.rbi, bb: gs.bb, so: gs.so };
+      out.hl = { innings: S.hl.innings, batPlan: S.hl.batPlan, batDone: S.hl.batDone, fieldPlan: S.hl.fieldPlan, fieldDone: S.hl.fieldDone };
+    }
     if (c.league === "mlb") {
       out.games = c.games; out.goals = careerMlbGoals(c);
       for (let i = 0; i < out.goals.length; i++) {
@@ -14400,7 +14763,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     $cr("cr-title").textContent = title;
     $cr("cr-score").textContent = (typeof TEAMS !== "undefined" ? (TEAMS.home.name + " " + S.runs.home + " : " + S.runs.away + " " + TEAMS.away.name) : `LIONS ${S.runs.home} : ${S.runs.away} EAGLES`);
-    if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : "이번 경기 수비";
+    const hbR = (!o.isP && o.bat) ? o.bat : null;   // 7차: 하이라이트 경기 내 타격 성적
+    if ($cr("cr-game-cap")) $cr("cr-game-cap").textContent = o.isP ? "이번 경기 투구" : (hbR ? "이번 경기 수비 · 타격" : "이번 경기 수비");
     const gsR = o.gs || zeroCareerStats();   // 6차: 저장된 대기 결과에 경기 기록이 없어도 안전하게
     const items = o.isP
       ? [["이닝", careerIp(gsR)], ["실점", gsR.runs], ["피안타", gsR.hits], ["탈삼진", gsR.k], ["승리", gsR.wins ? "승" : "—"]]
@@ -14408,6 +14772,23 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gg = $cr("cr-game-grid");
     gg.style.gridTemplateColumns = "repeat(" + items.length + ", minmax(0, 1fr))";
     gg.innerHTML = items.map((it) => `<div class="cg-item"><span>${it[0]}</span><b>${it[1]}</b></div>`).join("");
+    const blEl = $cr("cr-bat-line");   // 7차: 내 타격 스트립 (타수·안타·홈런·타점·볼넷·삼진 + 시즌 타율)
+    if (blEl) {
+      if (hbR) {
+        blEl.classList.remove("hidden");
+        const bits = [hbR.ab + "타수 " + hbR.h + "안타"];
+        if (hbR.hr) bits.push(hbR.hr + "홈런");
+        if (hbR.b2) bits.push("2루타 " + hbR.b2);
+        if (hbR.b3) bits.push("3루타 " + hbR.b3);
+        if (hbR.rbi) bits.push(hbR.rbi + "타점");
+        if (hbR.bb) bits.push(hbR.bb + "볼넷");
+        if (hbR.so) bits.push(hbR.so + "삼진");
+        const cNow = career || S.career;
+        const sNow = (!se && cNow && cNow.season) ? cNow.season : null;
+        const sTxt = (sNow && (sNow.ab || 0) > 0) ? `<span class="bl-season">시즌 타율 <b>${((sNow.h || 0) / sNow.ab).toFixed(3).replace(/^0/, "")}</b> · ${sNow.hr || 0}홈런 ${sNow.rbi || 0}타점</span>` : "";
+        blEl.innerHTML = `<span class="bl-tag">⚾ 내 타격</span><span class="bl-main">${bits.join(" · ")}</span>${sTxt}`;
+      } else { blEl.classList.add("hidden"); blEl.innerHTML = ""; }
+    }
     // ── 시즌 결산: 등급 배지 + 스텟 성장 내역 ──
     const evEl = $cr("cr-eval");
     if (evEl) {
@@ -15002,7 +15383,9 @@ window.addEventListener("unhandledrejection", function(ev) {
     const t = res === "승" ? "W" : (res === "패" ? "L" : null);
     if (t && c.streak.type === t) c.streak.n++; else { c.streak.type = t; c.streak.n = t ? 1 : 0; }
     const rs = S.rttsStats || {};
-    c.lastGame = { result: res, score: g.score, oppId: g.oppId, year: c.year || 1, no: idx + 1, errors: c.pos === "P" ? 0 : (rs.errors || 0), great: c.pos === "P" ? 0 : (rs.great || 0) };
+    const rb = (S.hl && S.hl.bat) ? S.hl.bat : {};   // 7차: 경기 타격 성적(커뮤니티 반응용)
+    c.lastGame = { result: res, score: g.score, oppId: g.oppId, year: c.year || 1, no: idx + 1, errors: c.pos === "P" ? 0 : (rs.errors || 0), great: c.pos === "P" ? 0 : (rs.great || 0),
+      ab: rb.ab || 0, h: rb.h || 0, b2: rb.b2 || 0, b3: rb.b3 || 0, hr: rb.hr || 0, rbi: rb.rbi || 0, bb: rb.bb || 0, so: rb.so || 0 };
   }
 
   // ── 계약서: 기간 · 연봉 · 팀 순위 · 구단 한 줄 평가 ─────────────
@@ -15075,6 +15458,22 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (lg && lg.great > 0 && careerCommFlag(c, "great:" + (lg.year || 1) + ":" + (lg.no || 0))) {
       careerCommAdd(c, { src: "엠팍", tag: "호수비", title: "🧤 " + c.name + " 다이빙 캐치 — 오늘의 호수비각", body: "몸을 던지는 수비로 안타 하나를 지워냈다. 영상이 벌써 난리다.", comments: ["이게 프로다", "내야가 든든하다"] });
+    }
+    // 7차: 내 타격 성적(홈런·멀티히트·삼진·무안타)에 반응하는 커뮤니티 글
+    if (lg && (lg.ab || 0) > 0) {
+      const bk = (lg.year || 1) + ":" + (lg.no || 0);
+      const lineTxt = lg.ab + "타수 " + (lg.h || 0) + "안타" + ((lg.hr || 0) > 0 ? " " + lg.hr + "홈런" : "") + ((lg.rbi || 0) > 0 ? " " + lg.rbi + "타점" : "");
+      if ((lg.hr || 0) >= 1 && careerCommFlag(c, "bat:hr:" + bk)) {
+        careerCommAdd(c, { src: "야갤", tag: "홈런", title: "💥 " + c.name + " 홈런 폭발! " + lineTxt, body: "담장을 넘기는 큰 타구에 홈 관중이 들썩였다. " + careerClubShort(c.club) + " 타선에 힘이 붙는다는 평가.", comments: ["폼 미쳤다 진짜", "오늘 치킨은 내가 쏜다"] });
+      } else if ((lg.h || 0) >= 2 && careerCommFlag(c, "bat:multi:" + bk)) {
+        careerCommAdd(c, { src: "엠팍", tag: "멀티히트", title: "🔥 " + c.name + " 멀티히트 — " + lineTxt, body: "꾸준한 타격감. " + careerClubShort(c.club) + " 공격에 힘이 실렸다.", comments: ["이 정도면 상위 타선감", "타격폼 봐라 예쁘다"] });
+      }
+      if ((lg.so || 0) >= 2 && careerCommFlag(c, "bat:so:" + bk)) {
+        careerCommAdd(c, { src: "야갤", tag: "삼진", title: "😤 " + c.name + " 삼진 " + lg.so + "개… 방망이가 무겁다", body: lineTxt + ". 타이밍이 계속 어긋나며 물러섰다. 다음 경기 반등이 필요하다.", comments: ["오늘은 그냥 넘어가자", "특타 지시 내려라"] });
+      }
+      if ((lg.ab || 0) >= 3 && (lg.h || 0) === 0 && (lg.so || 0) < 2 && careerCommFlag(c, "bat:ohfor:" + bk)) {
+        careerCommAdd(c, { src: "에펨코", tag: "부진", title: "😮‍💨 " + c.name + " " + lg.ab + "타수 무안타… 오늘은 침묵", body: "잘 맞은 타구도 야수 정면으로 향했다. " + careerClubShort(c.club) + " 타선 전체가 답답했다.", comments: ["운도 없었다", "내일 터지면 된다"] });
+      }
     }
     const m = careerMil(c);
     if (m && m.status === "none" && careerMilCanAct(c) && careerAge(c) >= 22 && careerCommFlag(c, "mil:ask:" + Math.min(3, careerAge(c) - 21))) {
@@ -15216,13 +15615,15 @@ window.addEventListener("unhandledrejection", function(ev) {
       return `<div class="hb-stat"><span class="sk">${CAREER_STAT_LABEL[k]}</span><span class="sbar"><i style="width:${pct}%"></i></span><b>${v}</b></div>`; }).join("");
     const tr = careerTrainingOption(c.pos, c.training);
     const t = c.total || zeroCareerStats();
+    const sB = c.season || zeroCareerStats();
+    const sBatTxt = (!isP && (sB.ab || 0) > 0) ? `<span>이번 시즌 타격 <b>${sB.ab}타수 ${sB.h || 0}안타 · ${sB.hr || 0}홈런 · ${sB.rbi || 0}타점 · 타율 ${((sB.h || 0) / sB.ab).toFixed(3).replace(/^0/, "")}</b></span>` : "";
     const totTxt = isP
       ? `통산 <b>${t.games || 0}</b>경기 · 탈삼진 <b>${t.k || 0}</b> · 승 <b>${t.wins || 0}</b> · 방어율 <b>${(t.outs || 0) > 0 ? careerEra(t).toFixed(2) : "—"}</b>`
-      : `통산 <b>${t.games || 0}</b>경기 · 처리 <b>${careerPoA(t)}</b> · 실책 <b>${t.errors || 0}</b> · 수비율 <b>${(careerPoA(t) + (t.errors || 0)) > 0 ? fpctText(careerFpct(t)) : "—"}</b>`;
+      : `통산 <b>${t.games || 0}</b>경기 · ${(t.ab || 0) > 0 ? ("타율 <b>" + ((t.h || 0) / t.ab).toFixed(3).replace(/^0/, "") + "</b> · <b>" + (t.h || 0) + "</b>안타 · <b>" + (t.hr || 0) + "</b>홈런 · ") : ""}처리 <b>${careerPoA(t)}</b> · 실책 <b>${t.errors || 0}</b> · 수비율 <b>${(careerPoA(t) + (t.errors || 0)) > 0 ? fpctText(careerFpct(t)) : "—"}</b>`;
     out += `<div class="hub-card hb-stats${c.pending ? " wide" : ""}">` +
       `<div class="hub-card-title"><span>선수 스텟 <small>기준 60 = ×1.00</small></span><span class="hb-ovr">OVR <b>${ovr}</b><em class="${careerGradeClass(og)}">${og}</em></span></div>` +
       `<div class="hb-bars">${bars}</div>` +
-      `<div class="hb-lines"><span>집중 훈련 <b>${commEsc(tr.name)}</b> (${commEsc(tr.desc)})</span><span>${totTxt}</span></div></div>`;
+      `<div class="hb-lines"><span>집중 훈련 <b>${commEsc(tr.name)}</b> (${commEsc(tr.desc)})</span>${sBatTxt}<span>${totTxt}</span></div></div>`;
     const prog = Math.min(c.games || 0, L.games), left = Math.max(0, L.games - (c.games || 0));
     let reqHtml = "";
     if (c.league !== "mlb") reqHtml = careerReqs(c.league, c.pos, c.season, ovr).map(reqRowHtml).join("");
@@ -15233,7 +15634,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       `<div class="hb-prog"><i style="width:${Math.round(clamp(prog / Math.max(1, L.games), 0, 1) * 100)}%"></i></div>` +
       `<div class="hb-reqs">${reqHtml || '<div class="cs-note">시즌 결산 때 심사</div>'}</div>` +
       `<div class="hub-card-sub">최근 연도 평가</div><div class="hb-hist">${hist || "<span>아직 결산 기록 없음</span>"}</div>` +
-      `<div class="cs-note">승격·영입 ${c.promos || 0}회 · 잔류 ${c.fails || 0}회 · 매년 결산 후 계약서 사인</div></div>`;
+      `<div class="cs-note">승격·영입 ${c.promos || 0}회 · 잔류 ${c.fails || 0}회 · 매년 결산 후 계약서 사인${isP ? "" : " · 경기 하이라이트: 내 타석 3~4회 + 수비 찬스 2~4회만 직접 플레이"}</div></div>`;
     return out;
   }
   function careerHubTrainHtml(c) {
@@ -15467,8 +15868,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch();   // 6차: 내 구단·상대 구단 유니폼/모자/등번호/팀 이니셜 적용
     startMode("rtts");
     updateCareerHUD();
+    if (S.hl && S.hl.on) {
+      // 7차: 하이라이트 경기 안내 — 내 타석·수비 찬스만 직접 플레이, 나머지는 빠른 스킵
+      after(0.45, () => { if (S.careerOn && S.hl && S.phase !== "over") showBanner("⭐ 하이라이트 경기", "내 타석 " + S.hl.batPlan + "회 · 수비 찬스 " + S.hl.fieldPlan + "회 (나머지는 빠른 스킵)", 1900); });
+    }
     if (career.league === "mlb" && career.games === 0) {
-      after(0.65, () => { if (S.careerOn && S.phase !== "over") showBanner("MLB 데뷔!", "도전 목표 · MLB 올스타 / 골드글러브", 2100); });
+      after(S.hl ? 2.5 : 0.65, () => { if (S.careerOn && S.phase !== "over") showBanner("MLB 데뷔!", "도전 목표 · MLB 올스타 / 골드글러브", 2100); });
     }
   }
   function startQuickGame(mode) {
@@ -15499,7 +15904,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   function careerTotalsCells(t, isP) {
     const cells = isP
       ? [["통산 경기", t.games], ["이닝", careerIp(t)], ["탈삼진", t.k], ["승리", t.wins], ["방어율", t.outs > 0 ? careerEra(t).toFixed(2) : "—"], ["피안타", t.hits]]
-      : [["통산 경기", t.games], ["처리", careerPoA(t)], ["실책", t.errors], ["수비율", careerPoA(t) + t.errors > 0 ? fpctText(careerFpct(t)) : "—"], ["병살·보살", t.dp + t.ofAssist], ["호수비", t.great]];
+      : [["통산 경기", t.games], ["타율", (t.ab || 0) > 0 ? ((t.h || 0) / t.ab).toFixed(3).replace(/^0/, "") : "—"], ["안타", t.h || 0], ["홈런", t.hr || 0], ["타점", t.rbi || 0], ["처리", careerPoA(t)], ["실책", t.errors], ["수비율", careerPoA(t) + t.errors > 0 ? fpctText(careerFpct(t)) : "—"], ["병살·보살", t.dp + t.ofAssist], ["호수비", t.great]];
     return cells.map((x) => `<div class="cs-cell"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
   }
   function careerStatBarsHtml(c) {
@@ -15705,6 +16110,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     simPA: rttsSimOnePA, chanceBall: rttsChanceBall, shotAir: rttsShotAir, chaserAir: rttsAirChaserOf,
     card: rttsShowCard, summary: rttsSummaryText, pivotTiming: rttsPivotTiming, pivotOf: function () { return S.play && S.play.rttsPivot; },
     assistOf: function () { return S.play && S.play.rttsAssist; }
+  };
+  window.__BB.hl = {
+    on: function () { return hlOn(); }, batOn: function () { return hlBatOn(); },
+    state: function () { return S.hl; }, newState: hlNewState,
+    statMul: hlStatMul, conQShift: hlConQShift, windows: function () { return swingWindows(true, true); },
+    isMyBat: hlIsMyBat, badge: hlBadgeUpdate, atBatPlan: hlAtBatPlan, batLine: hlBatLineText
   };
   window.__BB.career = {
     get: function () { return career; },
