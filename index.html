@@ -2027,6 +2027,91 @@
     }
   }
 </style>
+<style id="patch14-css">
+  /* ═════════════════════════════════════════════════════════════
+     14차: 타이틀 화면 패치노트 배지 버튼 + 전체 개발 히스토리 모달
+       · 게임 로직·성능·렌더링 0줄 — 타이틀 화면 위 순수 UI 추가
+       · 버튼은 flex 흐름(메뉴 아래 오른쪽 구석)에 넣어 어떤 뷰포트에서도 기존 버튼과 겹치지 않는다
+       · 가로(높이 480px 이하)에서는 타이틀이 2열 grid 라서 버튼만 우하단 절대 배치
+     ═════════════════════════════════════════════════════════════ */
+  .title-patch-btn {
+    flex: none; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px;
+    margin: 8px 0 0 auto; min-height: 26px; padding: 0 10px 0 8px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.20); background: rgba(6, 17, 30, 0.64); color: #cfe3f3;
+    font-family: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: 0.01em; line-height: 1;
+    cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32); touch-action: manipulation; white-space: nowrap;
+  }
+  .title-patch-btn .tpb-ver { color: var(--gold); font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 12.5px; font-weight: 900; letter-spacing: 0.02em; }
+  .title-patch-btn .tpb-dot { color: #7f97ad; }
+  .title-patch-btn:active { transform: translateY(1px); filter: brightness(1.15); }
+
+  #patch-notes-modal {
+    position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    background: rgba(3, 9, 16, 0.78); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #patch-notes-modal.show { display: flex; }
+  .pn-card {
+    width: 100%; max-width: 430px; max-height: 100%; min-height: 0; display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(16, 36, 58, 0.98), rgba(7, 20, 34, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 20px; padding: 14px 10px 11px 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+  .pn-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding-right: 2px; }
+  .pn-title { font-size: 18px; font-weight: 900; letter-spacing: 0.01em; color: #fff; line-height: 1.2; }
+  .pn-title small { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
+  .pn-x {
+    flex: none; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06);
+    color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; padding: 0; line-height: 1; touch-action: manipulation;
+  }
+  .pn-x:active { transform: translateY(1px); filter: brightness(1.15); }
+  .pn-list {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    display: flex; flex-direction: column; gap: 8px; padding-right: 5px; overscroll-behavior: contain;
+  }
+  .pn-list::-webkit-scrollbar { width: 4px; }
+  .pn-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 2px; }
+  .pn-item { flex: none; border: 1px solid rgba(255, 255, 255, 0.10); background: rgba(255, 255, 255, 0.045); border-radius: 12px; padding: 8px 10px 9px; }
+  .pn-item.latest { border-color: rgba(255, 209, 102, 0.55); background: rgba(255, 209, 102, 0.09); box-shadow: 0 0 16px rgba(255, 209, 102, 0.12); }
+  .pn-item-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+  .pn-v { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 16px; font-weight: 900; letter-spacing: 0.02em; color: var(--gold); line-height: 1; }
+  .pn-date { font-size: 10px; font-weight: 800; color: #9db3c8; white-space: nowrap; }
+  .pn-new { margin-left: auto; align-self: center; font-size: 9px; font-weight: 900; color: #1a1203; background: var(--gold); border-radius: 999px; padding: 2px 7px; line-height: 1; white-space: nowrap; }
+  .pn-ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+  .pn-ul li { position: relative; padding-left: 10px; font-size: 11.5px; font-weight: 700; color: #dbe8f4; line-height: 1.42; word-break: keep-all; }
+  .pn-ul li::before { content: ""; position: absolute; left: 1px; top: 6px; width: 4px; height: 4px; border-radius: 50%; background: #7f97ad; }
+  .pn-item.latest .pn-ul li::before { background: var(--gold); }
+  .pn-foot { flex: none; margin-top: 7px; text-align: center; font-size: 9.5px; font-weight: 700; color: #7f97ad; padding-right: 4px; }
+  body.is-phone:has(#patch-notes-modal.show) .rot-btn { display: none; }
+  @media (min-width: 900px) {
+    .pn-card { max-width: 620px; padding: 18px 14px 14px 20px; border-radius: 22px; }
+    .pn-title { font-size: 22px; }
+    .pn-title small { font-size: 12px; }
+    .pn-v { font-size: 20px; }
+    .pn-date { font-size: 11.5px; }
+    .pn-item { padding: 10px 13px 11px; border-radius: 14px; }
+    .pn-ul li { font-size: 12.5px; }
+    .pn-foot { font-size: 11px; }
+  }
+  @media (max-height: 480px) {
+    .title-patch-btn { position: absolute; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); margin: 0; min-height: 24px; padding: 0 9px 0 7px; font-size: 9.5px; }
+    .title-patch-btn .tpb-ver { font-size: 11px; }
+    .pn-card { max-width: min(600px, 94vw); padding: 9px 8px 8px 12px; border-radius: 16px; }
+    .pn-title { font-size: 15px; }
+    .pn-title small { display: none; }
+    .pn-head { margin-bottom: 5px; }
+    .pn-x { width: 26px; height: 26px; }
+    .pn-list { gap: 5px; }
+    .pn-item { padding: 6px 8px 6px; border-radius: 10px; }
+    .pn-item-head { margin-bottom: 2px; }
+    .pn-v { font-size: 14px; }
+    .pn-ul { gap: 1px; }
+    .pn-ul li { font-size: 10.5px; line-height: 1.36; }
+    .pn-ul li::before { top: 5px; }
+    .pn-foot { display: none; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -2336,6 +2421,147 @@
           </div>
           <div class="modal-switch"><button class="ghost-btn" data-close-panel>닫기</button></div>
         </div>
+      </div>
+    </div>
+
+    <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.14</span><span class="tpb-dot">·</span>패치노트</button>
+
+    <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
+    <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
+      <div class="pn-card">
+        <div class="pn-head">
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.14</small></div>
+          <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
+        </div>
+        <div class="pn-list" id="pn-list">
+          <article class="pn-item latest">
+            <div class="pn-item-head"><span class="pn-v">v0.14</span><span class="pn-date">2026.12.27</span><span class="pn-new">최신</span></div>
+            <ul class="pn-ul">
+              <li>타이틀 화면 <b>v0.14 · 패치노트</b> 버튼 · 전체 개발 히스토리 모달 추가</li>
+              <li>외야·내야 RTTS 이동 관성 제거 — 조이스틱 해제·낙구 링 도착 시 즉시 정지</li>
+              <li>뜬공 포구 대기 자세는 완전히 멈췄을 때만 · 이동 중엔 항상 달리기 다리 동작</li>
+              <li>외야 뜬공 포구 줌아웃 카메라 — 얼굴 정면 대신 등 뒤 3/4 어깨너머 구도</li>
+              <li>공을 잡은 뒤 글러브·양손 즉시 가슴 높이로 내림</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.13</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>수비 카메라 터치/마우스 드래그 회전</li>
+              <li>외야 뜬공 포구 미끄러짐 수정</li>
+              <li>슬라이딩·다이빙 기상→송구 자연화(+앉아서 송구 스킬 훅)</li>
+              <li>모바일 스텟 게이지 발광 강화</li>
+              <li>가로 수비 발끝 구도</li>
+              <li>저스텟 뜬공 보정 완화</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.12</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>하이라이트 스킵 이닝 투수 투구수·체력 현실적 소모</li>
+              <li>집중 훈련 밸런스 개편</li>
+              <li>아시안게임 4년 주기 대기</li>
+              <li>가로 커리어 허브 2단 그리드</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.11</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>가로 모드 초슬림 1줄 상단 바 &amp; 컴팩트 스윙 버튼</li>
+              <li>공 잡은 뒤(hold) 자유 이동 &amp; 직접 베이스 밟기 포스 아웃</li>
+              <li>투수 이름 다양화('리카르도' 제거)</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.10</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>1루 송구→2루타 버그 수정</li>
+              <li>1B/3B 비찬스 커버</li>
+              <li>핸드폰 전용 화면 회전 버튼</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.9</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>외야 뜬공 MLB The Show 스타일 카메라(바닥 낙구 링 추격→도달 시 줌아웃 포구)</li>
+              <li>고교 3년제·졸업 드래프트·시즌 중 이적 잠금</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.8</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>외야 뜬공 카메라 고정 앵커 &amp; 현실적 다이빙 기상</li>
+              <li>커리어 저스텟 타격 난이도 현실화</li>
+              <li>공 예측 위치 떨림 제거</li>
+              <li>유격수 강습 바운드/좌우 땅볼 분포</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.7</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>정규 9이닝 전환</li>
+              <li>하이라이트 스킵 전용 전환 카드 &amp; 자동 투수 교체 제거</li>
+              <li>시즌 결산 수비 35% / 타격 65%</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.6</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>커리어 전용 허브(홈·집중 훈련·순위/일정·병역·커뮤니티·계약서)</li>
+              <li>하이라이트 직접 타격+수비 교차</li>
+              <li>KBO 10구단 유니폼/대표 선수</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.5</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>커리어 스텟(30~99)</li>
+              <li>연 1회 S~F 평가/성장</li>
+              <li>OVR 영입 심사</li>
+              <li>총 144개 팀(고교 104 / KBO 10 / MLB 30)</li>
+              <li>반응형 레이아웃</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.4</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>광주-기아 챔피언스 필드 실제 사진 기반 재건축</li>
+              <li>메인 타이틀 화면</li>
+              <li>병살타/지면 마찰 현실화</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.3</span><span class="pn-date">2026.12.27</span></div>
+            <ul class="pn-ul">
+              <li>RTTS 고정 포지션 직접 수비 — 전 9포지션</li>
+              <li>조이스틱·원터치 송구·내 포지션 찬스 100% 진입</li>
+              <li>포수 도루 저지·병살 피벗·외야 보살</li>
+              <li>수비 성적 카드</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.2</span><span class="pn-date">2026.12.26</span></div>
+            <ul class="pn-ul">
+              <li>타구 회전(백/탑/사이드스핀)</li>
+              <li>홈런 밸런스</li>
+              <li>구장 파울 구역 &amp; 전체 최적화(태블릿·저사양 대응)</li>
+              <li>투수 폼 전면 재작성</li>
+              <li>타자 폼 마크 3 확정</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.1</span><span class="pn-date">2026.12.22~25</span></div>
+            <ul class="pn-ul">
+              <li>Three.js WebGL 3D 전면 개편</li>
+              <li>수비 다이빙/송구</li>
+              <li>주루/슬라이딩</li>
+              <li>KBO 문자 중계</li>
+              <li>실시간 타격폼/배트 회수 다듬기</li>
+            </ul>
+          </article>
+        </div>
+        <div class="pn-foot">바깥을 누르거나 ESC로 닫기</div>
       </div>
     </div>
   </div>
@@ -5067,6 +5293,8 @@ window.addEventListener("unhandledrejection", function(ev) {
   //   0.115~끝: throw 포즈 0.14→1.00 (knee load → stride → overhand release → follow-through)
   //   루트 전진(hop)·몸 회전도 같은 재타이밍 진행도(pp)를 따라 움직인다(진입 중 발 미끄러짐 없음).
   const CATCH_DROP_TIME = 0.08, CATCH_XFER_A = 0.08, CATCH_XFER_B = 0.115, CATCH_POSE_HOLD = 0.14;
+  // 14차: 공을 잡은 직후(caught) 글러브를 가슴 높이(ready)로 내리는 짧은 cross-fade 시간(초) — 만세 자세 유지 0초(≤0.15초)
+  const CATCH_DOWN_FADE = 0.12;
   // 비선형 리타이밍: 전환(0.115초) 이후 남은 시간(q 0→1)을 throw 포즈 진행도(p 0.14→1.00)에 1:1로 붙이지 않고,
   // 손이 가장 빠르게 움직이는 구간(arm cock p 0.19~0.33 · 릴리스 p 0.85~1.00)에 시간을 더 주고
   // 거의 정지에 가까운 구간(가슴 gather 직후 p 0.14~0.19 · p 0.33~0.44)의 시간을 덜어낸다.
@@ -9730,6 +9958,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   }
   function poseFielder(rig, pose, opts) {
     opts = opts || {};
+    rig._poseName = pose;   // 14차: 현재 자세 이름(검증용 · 렌더/로직 영향 0)
     const T = (opts.now || 0) * 0.001;
     const seed = opts.seed || 0;
     let hipY = 0.94, hipZ = 0, lean = 0.10, torsoYaw = 0, hipsYaw = 0, roll = 0;
@@ -9765,14 +9994,17 @@ window.addEventListener("unhandledrejection", function(ev) {
       headPitch = -0.22;
       gloveRot = [-0.95, 0.25, 0.0];
     } else if (pose === "wait_catch") {
-      // tracking a fly ball: glove hand up above the shoulder, eyes in the sky, subtle footwork if drifting
+      // tracking a fly ball: glove hand up above the shoulder, eyes in the sky.
+      // 14차: 이 자세는 '완전히 멈췄을 때'만 켜진다(syncFielders 가 실제 이동 속도 < 0.10 m/s 검사).
+      //   혹시라도 발밑이 조금이라도 움직이면(runPhase 전달) 발·무릎 잔발(shuffle)이 보이게 스텝을 밟는다 — 다리 고정 상태 이동 0프레임.
       const sway = Math.sin(T * 2.6 + seed) * 0.03;
       const wp = opts.runPhase;
       const ws = wp != null ? Math.sin(wp) : 0;
       const wc = wp != null ? Math.cos(wp) : 0;
-      hipY = 0.90 + (wp != null ? Math.abs(ws) * 0.015 : 0); lean = 0.08; hipZ = sway * 0.5;
-      footL = [-0.17, 0.085 + (wp != null ? Math.max(0, wc) * 0.07 : 0), 0.10 + ws * 0.11];
-      footR = [0.17, 0.085 + (wp != null ? Math.max(0, -wc) * 0.07 : 0), -0.02 - ws * 0.11];
+      const wk = wp != null ? 1 : 0;
+      hipY = 0.90 + (wp != null ? Math.abs(ws) * 0.024 : 0); lean = 0.08; hipZ = sway * 0.5;
+      footL = [-0.17, 0.085 + wk * Math.max(0, wc) * 0.11, 0.10 + wk * ws * 0.17];
+      footR = [0.17, 0.085 + wk * Math.max(0, -wc) * 0.11, -0.02 - wk * ws * 0.17];
       handL = [-0.20, 1.80, 0.24]; handR = [0.27, 1.00, 0.14];
       eHintL = [-1.0, -0.1, 0.25]; eHintR = [0.9, -0.4, -0.4];
       headPitch = -0.55;
@@ -10917,6 +11149,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const dtm = Math.max(0.008, dt || 0.016);
       const moveSpd = (f._px != null) ? Math.hypot(f.x - f._px, f.z - f._pz) / dtm : 0;
       f._px = f.x; f._pz = f.z;
+      const caughtKey = !!(p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i);
+      if (!caughtKey) { f._caughtT = 0; f._catchPoseSel = null; }   // 14차: 포구 직후 자세 전환 타이머/선택 리셋
       let pose = (S.phase === "play") ? "idle" : "ready";
       let yaw = Math.atan2(-f.x, -f.z);
       let armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, holdBlend = 0, holdPose = "wait_catch", gazeOff = null, tagProg = null, runGaze = null;
@@ -10950,8 +11184,9 @@ window.addEventListener("unhandledrejection", function(ev) {
         pose = "dive";
         yaw = (p && p.kind === "hit" && p.diveCatch && p.caughtBy === i && p.diveCatchYaw != null) ? p.diveCatchYaw : (f.diveYaw != null ? f.diveYaw : yaw);
         diveT = rttsGetupDp(f, gu);
-        // 공중 포구(또는 공이 아직 높이 있는 플라이)는 글러브를 든 wait_catch 자세로, 땅볼 포구·미처리 기상은 가슴 높이 ready 자세로 마무리
-        diveReady = !(p && p.kind === "hit" && (p.stage === "caught" || p.stage === "air"));
+        // 14차: 공중 포구는 이제 글러브를 든 wait_catch 대신 가슴 높이 ready 로 일어선다 — 땅볼 포구·미처리 기상도 동일하게 ready.
+        //   (공이 아직 공중이면 stage === "air" 라 기존처럼 wait_catch 로 끝난다)
+        diveReady = !(p && p.kind === "hit" && p.stage === "air");
       }
       else if (S.mode === "rtts" && i === rttsMyIdx() && S.rttsWasDiving && !(f._diveRecover != null && f._diveRecover < 1)) {
         // 13차: 다이빙이 끝난 프레임과 기상 타이머가 시작되는 다음 프레임 사이의 1프레임 빈틈 —
@@ -10960,7 +11195,7 @@ window.addEventListener("unhandledrejection", function(ev) {
         pose = "dive";
         yaw = (p && p.kind === "hit" && p.diveCatch && p.caughtBy === i && p.diveCatchYaw != null) ? p.diveCatchYaw : (f.diveYaw != null ? f.diveYaw : yaw);
         diveT = 1.0;
-        diveReady = !(p && p.kind === "hit" && (p.stage === "caught" || p.stage === "air"));
+        diveReady = !(p && p.kind === "hit" && p.stage === "air");
       }
       else if (p && p.kind === "hit" && p.caughtBy === i && p.diveCatch && (f._diveRecover || 0) < 1 &&
                (p.stage === "caught" || (p.stage === "windup" && p.holder === i))) {
@@ -11032,8 +11267,10 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
       else if (p && p.kind === "hit" && p.stage === "hold" && p.holder === i) {
         // 11차: 공을 쥔 채 달리는 중이면 ready 대신 run 포즈 — 글러브·공(_gloveW)이 달리는 손을 따라간다
+        // 14차: 내 선수든 AI든 조금이라도 움직이면(moveSpd > 0.10) 즉시 run — 다리 멈춘 자세로 미끄러지지 않는다
         const dxH = f.tx - f.x, dzH = f.tz - f.z, dH = Math.hypot(dxH, dzH);
-        if (S.mode === "rtts" && i === rttsMyIdx() && (f._rttsMove || (dH > 0.18 && moveSpd > 0.35))) {
+        const movingH = (S.mode === "rtts" && i === rttsMyIdx()) ? (!!f._rttsMove || moveSpd > 0.10) : (moveSpd > 0.10);
+        if (movingH) {
           pose = "run";
           yaw = dH > 0.12 ? Math.atan2(dxH, dzH) : Math.atan2(-f.x, -f.z);
           stride = clamp(moveSpd / 5.5, 0.38, 1.0);
@@ -11084,13 +11321,26 @@ window.addEventListener("unhandledrejection", function(ev) {
       } else {
         if (f.seatedThrow && !isHolder) f.seatedThrow = false;
         if (p && p.kind === "hit" && p.stage === "caught" && p.caughtBy === i) {
-          // 11차: 공중 포구 뒤에도 이동 가능 — 달리는 중이면 wait_catch 대신 run 포즈(공은 글러브 속을 따라간다)
+          // 11차: 공중 포구 뒤에도 이동 가능 — 달리는 중이면 run 포즈(공은 글러브 속을 따라간다)
+          // 14차: 공을 잡은 순간부터 글러브·양손을 가슴 높이(ready)로 내린다 — 만세(wait_catch) 자세를 caught 동안 유지하지 않는다.
+          //   직전 wait_catch 스냅샷에서 0.12초 cross-fade 로 자연스럽게 내리고, 조금이라도 이동 중이면 즉시 run(다리 뛰는 자세).
+          //   외야 뜬공(ofFly)을 내가 잡은 경우엔 얼굴 정면 노출 0 — 잡을 때 보던 방향(p._ofCatchYaw)을 그대로 유지한다.
+          f._waitCatch = false;
+          f._caughtT = (f._caughtT || 0) + dtm;
           const dxC = f.tx - f.x, dzC = f.tz - f.z, dC = Math.hypot(dxC, dzC);
-          if (S.mode === "rtts" && i === rttsMyIdx() && (f._rttsMove || (dC > 0.18 && moveSpd > 0.35))) {
+          const isMineC = S.mode === "rtts" && i === rttsMyIdx();
+          if (isMineC && p._ofCatchYaw == null && p._ofChaseA != null) p._ofCatchYaw = p._ofChaseA;
+          const movingC = isMineC ? (!!f._rttsMove || moveSpd > 0.10) : (moveSpd > 0.10);
+          const poseC = movingC ? "run" : "ready";
+          if (f._catchPoseSel !== poseC) { f._wcSnap = rig._localPose; f._wcT = 0; f._wcDur = CATCH_DOWN_FADE; f._catchPoseSel = poseC; }
+          if (movingC) {
             pose = "run";
-            yaw = dC > 0.12 ? Math.atan2(dxC, dzC) : Math.atan2(-f.x, -f.z);
+            yaw = dC > 0.12 ? Math.atan2(dxC, dzC) : (isMineC && p._ofCatchYaw != null ? p._ofCatchYaw : Math.atan2(-f.x, -f.z));
             stride = clamp(moveSpd / 5.5, 0.38, 1.0);
-          } else { pose = "wait_catch"; yaw = Math.atan2(-f.x, -f.z); }
+          } else {
+            pose = "ready";
+            yaw = (isMineC && p._ofCatchYaw != null) ? p._ofCatchYaw : Math.atan2(-f.x, -f.z);
+          }
         }
         else {
           const dx = f.tx - f.x, dz = f.tz - f.z, distToTgt = Math.hypot(dx, dz);
@@ -11102,17 +11352,28 @@ window.addEventListener("unhandledrejection", function(ev) {
           //   다리가 멈춘 포구 자세로 잔디 위를 미끄러졌다. 이제 달리는 동안은 run 추격 자세(고개·글러브 살짝 위)를 유지하고,
           //   링 근처에서 실제로 속도가 꺾여(1.35m/s 미만) 멈출 때만 포구 대기 자세로 0.22초 cross-fade 한다.
           const nearRing = distToTgt <= 1.25 && S.ball.y > 0.9 && !lowWait;
-          const wcSlow = moveSpd < 1.35;   // 링 위라도 아직 달리는 중이면 켜지 않는다 (정지·감속 후에만)
+          // 14차: wait_catch(글러브 업 · 다리 멈춤)는 실제 이동 속도가 거의 0(< 0.10 m/s)일 때만 — 조금이라도 움직이면(moveSpd >= 0.10)
+          //   반드시 run(다리 뛰는 자세)으로 그린다. → "뜬공 잡는 자세로 다리 안 움직이고 이동" 0프레임.
+          const wcSlow = moveSpd < 0.10;
           const wcPrev = !!f._waitCatch;
           if (!isAirChaser || lowWait || S.ball.y <= 0.9) f._waitCatch = false;
-          else if (wcPrev) f._waitCatch = (distToTgt <= 1.9 && moveSpd < 2.4);   // 히스테리시스(깜빡임 방지)
+          else if (wcPrev) f._waitCatch = (distToTgt <= 1.9 && wcSlow);   // 히스테리시스(깜빡임 방지) — 속도 검사는 항상 유지
           else f._waitCatch = (nearRing && wcSlow);
-          if (f._waitCatch !== wcPrev) { f._wcSnap = rig._localPose; f._wcT = 0; }   // 자세 전환 cross-fade 스냅샷
+          if (f._waitCatch !== wcPrev) { f._wcSnap = rig._localPose; f._wcT = 0; f._wcDur = 0.18; }   // 자세 전환 cross-fade 스냅샷
           if (f._waitCatch) {
-            pose = "wait_catch"; yaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
-            if (moveSpd > 0.25) { f.runPh = (f.runPh || 0) + dtm * clamp(moveSpd * 1.5, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
+            // 14차: 담장 쪽 깊은 뜬공 — 공이 등 뒤(또는 머리 위)에서 떨어질 땐 몸을 홈 쪽으로 180° 돌지 않고
+            //   뛰던 방향(=_ofChaseA)을 유지한 채 오버숄더로 잡는다 → 등 뒤 3/4 카메라가 얼굴 정면을 비추지 않는다.
+            let wcYaw = Math.atan2(S.ball.x - f.x, S.ball.z - f.z);
+            if (isAirChaser && p && p._ofChaseA != null) {
+              const dY = Math.atan2(Math.sin(wcYaw - p._ofChaseA), Math.cos(wcYaw - p._ofChaseA));
+              const kY = clamp((Math.abs(dY) - 1.9) / 0.45, 0, 1);   // 공 방향이 뛰는 방향에서 ±109° 넘게 벌어지면(공이 등 뒤) 뛰던 방향 유지
+              wcYaw = p._ofChaseA + dY * (1 - kY);
+            }
+            pose = "wait_catch"; yaw = wcYaw;
+            // 14차: 혹시라도 발밑이 움직이면(moveSpd > 0.02) 잔발 스텝(runPhase)을 전달해 다리가 고정되지 않게 한다
+            if (moveSpd > 0.02) { f.runPh = (f.runPh || 0) + dtm * clamp(3.8 + moveSpd * 2.0, 4.2, 7.6); runPhase = f.runPh + i * 1.3; }
           }
-          else if (distToTgt > 0.18 || moveSpd > 0.35) {
+          else if (distToTgt > 0.18 || moveSpd > 0.10) {
             pose = "run";
             yaw = distToTgt > 0.12 ? Math.atan2(dx, dz) : Math.atan2(-f.x, -f.z);
             stride = clamp(moveSpd / 5.5, 0.38, 1.0);
@@ -11211,12 +11472,13 @@ window.addEventListener("unhandledrejection", function(ev) {
         fadeFrom = f._ftSnap; fadeW = kfT * kfT * (3 - 2 * kfT);
         if (kfT >= 1) { f._ftSnap = null; f._ftT = null; }
       }
-      // 13차: run ↔ wait_catch 전환 cross-fade (0.22초) — 달리다 멈춰 서는 순간 자세가 뚝 튀지 않게
+      // 13차: run ↔ wait_catch 전환 cross-fade — 14차: caught 직후 글러브 내림은 0.12초(CATCH_DOWN_FADE), 달리기↔포구 대기는 0.22초
       if (f._wcSnap) {
         f._wcT = (f._wcT || 0) + dtm;
-        const kW = clamp(f._wcT / 0.22, 0, 1);
+        const wcDur = f._wcDur || 0.22;
+        const kW = clamp(f._wcT / wcDur, 0, 1);
         fadeFrom = f._wcSnap; fadeW = kW * kW * (3 - 2 * kW);
-        if (kW >= 1) { f._wcSnap = null; f._wcT = null; }
+        if (kW >= 1) { f._wcSnap = null; f._wcT = null; f._wcDur = 0; }
       }
       let recvStretch = 0;
       if (pose === "receive_glove" && S.mode === "rtts" && p && p.kind === "hit" && p.rttsUserThrow) {
@@ -11254,7 +11516,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const fieldT = TEAMS[fieldingTeam()];
     const pe = pitcherOf(fieldingTeam());
     if (rig.teamKey !== fieldT.key + "~" + pe.num + ":" + pe.name) dressRig(rig, fieldT, pe.num, pe.name);
-    const moving = Math.hypot(p.tx - p.x, p.tz - p.z) > 0.5;
+    const moving = Math.hypot(p.tx - p.x, p.tz - p.z) > 0.5 || Math.hypot(p.vx || 0, p.vz || 0) > 0.10;
     const onMound = Math.hypot(p.x, p.z - MOUND_Z) < 2.6;
     const gy = onMound ? 0.265 : 0;
     let mode = "field", pose = "ready", yaw = Math.PI, anim = 0.03;
@@ -11262,7 +11524,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     else if (S.phase === "dead" && S.pitchAnim > 0.001 && !S.play) { mode = "pitch"; yaw = Math.PI; anim = clamp(S.pitchAnim, 0, PITCH_RECOVER_END); }
     else if (S.phase === "pre" || S.phase === "aim" || S.phase === "gauge") { mode = "pitch"; yaw = Math.PI; anim = S.pitchAnim > 0.001 ? clamp(S.pitchAnim, 0, PITCH_RECOVER_END) : 0.02; }
     else if (p.diveT > 0) { mode = "field"; pose = "dive"; yaw = p.diveYaw; }
-    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "caught" && S.play.caughtBy === 7) { mode = "field"; if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(p.tx - p.x, p.tz - p.z); } else { pose = "wait_catch"; yaw = Math.atan2(-p.x, -p.z); } }
+    else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "caught" && S.play.caughtBy === 7) {
+      // 14차: 포구 후 만세(wait_catch) 대신 가슴 높이 ready — 움직이면 즉시 run (다리 고정 이동 0)
+      mode = "field";
+      const mvC = Math.hypot(p.tx - p.x, p.tz - p.z) > 0.5 || Math.hypot(p.vx || 0, p.vz || 0) > 0.10;
+      if (mvC) { pose = "run"; yaw = Math.atan2(p.tx - p.x, p.tz - p.z); } else { pose = "ready"; yaw = Math.atan2(-p.x, -p.z); }
+    }
     else if (S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "hold" && S.play.holder === 7) { mode = "field"; if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(p.tx - p.x, p.tz - p.z); } else { pose = "ready"; yaw = Math.atan2(-p.x, -p.z); } }
     else if (S.phase === "play" && S.play && S.play.stage === "windup" && S.play.holder === 7) {
       mode = "field"; pose = "throw";
@@ -11282,7 +11549,18 @@ window.addEventListener("unhandledrejection", function(ev) {
         ? ((S.phase === "play" && S.play && S.play.stage === "windup" && S.play.holder === 7)
           ? S.throwAnim : 1.0 + (1 - clamp(p.throwFollowT / 0.30, 0, 1)) * 0.35)
         : 0;
-      poseFielder(rig, pose, { arm: pThrowArm, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null, infield: pose === "throw" && !!(S.play && S.play.quickThrow) });
+      // 14차: 투수 포구 직후 자세 전환(wait_catch → ready) 짧은 cross-fade (시각 전용)
+      let pFadeFrom = null, pFadeW = 1;
+      const _pCaught = !!(S.phase === "play" && S.play && S.play.kind === "hit" && S.play.stage === "caught" && S.play.caughtBy === 7);
+      if (_pCaught) { if (p._pitCatchPose !== pose) { p._pitCatchPose = pose; p._wcSnap = rig._localPose; p._wcT = 0; p._wcDur = CATCH_DOWN_FADE; } }
+      else p._pitCatchPose = null;
+      if (p._wcSnap) {
+        p._wcT = (p._wcT || 0) + (dt || 0.016);
+        const kP = clamp(p._wcT / (p._wcDur || CATCH_DOWN_FADE), 0, 1);
+        pFadeFrom = p._wcSnap; pFadeW = kP * kP * (3 - 2 * kP);
+        if (kP >= 1) { p._wcSnap = null; p._wcT = null; }
+      }
+      poseFielder(rig, pose, { arm: pThrowArm, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null, infield: pose === "throw" && !!(S.play && S.play.quickThrow), fadeFrom: pFadeFrom, fadeW: pFadeW });
       if (rig.glove) rig.glove.visible = true;
       // cache the pitcher's posed glove / throwing-hand world positions too (holdBallAtFielder glues the ball to them while he is the throw holder)
       if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); p._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -12553,7 +12831,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     window.addEventListener("keydown", (e) => {
       if (!e) return;
       if (titleActive) {
-        if (e.key === "Escape" && titlePanel) { if (e.preventDefault) e.preventDefault(); closeTitlePanel(); }
+        // 14차: 패치노트 모달이 열려 있으면 ESC는 모달부터 닫는다
+        if (e.key === "Escape") {
+          if (patchNotesOpen()) { if (e.preventDefault) e.preventDefault(); playSound("ui"); closePatchNotes(); }
+          else if (titlePanel) { if (e.preventDefault) e.preventDefault(); closeTitlePanel(); }
+        }
         return;
       }
       if (e.key === "Escape" || e.code === "KeyP" || e.key === "p" || e.key === "P") {
@@ -13038,10 +13320,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     const meHold = !!(S.mode === "rtts" && S.phase === "play" && play && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact
       && ((play.stage === "hold" && play.holder === rttsMyIdx()) || (play.stage === "caught" && play.caughtBy === rttsMyIdx())));
     if (S.phase === "play" && play && (play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !pvMove && !meHold) {
-      f.tx = f.x; f.tz = f.z; return;
+      // 14차: 이동 잠금 구간(송구·타구 처리 후 등)에서는 잔여 속도를 즉시 0으로 — 다리 위치만 바뀌는 미끄러짐 제거
+      f.tx = f.x; f.tz = f.z; f.vx = 0; f.vz = 0; return;
     }
     if (f.diveT > 0) return;
-    if ((f._rttsGetUp || 0) > 0) { f.tx = f.x; f.tz = f.z; f._rttsMove = false; return; }   // 기상 중: 제자리에서 일어선다(이동 입력 무시)
+    if ((f._rttsGetUp || 0) > 0) { f.tx = f.x; f.tz = f.z; f._rttsMove = false; f.vx = 0; f.vz = 0; return; }   // 기상 중: 제자리에서 일어선다(이동 입력 무시)
     let u = rttsInputVec();
     if (u.mag <= 0.05 && S.phase === "play") { const a = rttsPivotAssist(f) || rttsAssistTarget(f); if (a) u = a; }
     if (u.mag > 0.05) {
@@ -13052,7 +13335,10 @@ window.addEventListener("unhandledrejection", function(ev) {
         if (od > 5.5) { tx = f.hx + ox / od * 5.5; tz = f.hz + oz / od * 5.5; }
       }
       f.tx = tx; f.tz = tz; f._rttsMove = true;
-    } else { f.tx = f.x; f.tz = f.z; }
+    } else {
+      // 14차: 스틱 해제·낙구 링 도착(어시스트 종료) 시 즉시 정지 스냅 — 감속 미끄러짐(관성) 0
+      f.tx = f.x; f.tz = f.z; f.vx = 0; f.vz = 0;
+    }
   }
   function rttsAimPitcher(pt) {
     const play = S.play;
@@ -13060,11 +13346,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     // 11차: 투수도 공을 잡은 뒤(hold·caught)에는 달릴 수 있다
     const meHoldP = !!(S.mode === "rtts" && rttsMyIdx() === 7 && play.kind === "hit" && !play.ended && !play.foul && !play.foulContact
       && ((play.stage === "hold" && play.holder === 7) || (play.stage === "caught" && play.caughtBy === 7)));
-    if ((play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !meHoldP) { pt.tx = pt.x; pt.tz = pt.z; return; }
+    if ((play.stage === "windup" || play.stage === "throw" || play.stage === "after" || play.stage === "hold" || play.stage === "caught" || play.stage === "hr") && !meHoldP) { pt.tx = pt.x; pt.tz = pt.z; pt.vx = 0; pt.vz = 0; return; }
     if (pt.diveT > 0) return;
     let u = rttsInputVec();
     if (u.mag <= 0.05) { const a = rttsAssistTarget(pt); if (a) u = a; }
-    if (u.mag > 0.05) { pt.tx = pt.x + u.x * 2.0 * u.mag; pt.tz = pt.z + u.z * 2.0 * u.mag; pt._rttsMove = true; } else { pt.tx = pt.x; pt.tz = pt.z; pt._rttsMove = false; }
+    if (u.mag > 0.05) { pt.tx = pt.x + u.x * 2.0 * u.mag; pt.tz = pt.z + u.z * 2.0 * u.mag; pt._rttsMove = true; }
+    else { pt.tx = pt.x; pt.tz = pt.z; pt._rttsMove = false; pt.vx = 0; pt.vz = 0; }   // 14차: 스틱 해제·어시스트 종료 즉시 정지 스냅
   }
   function rttsIdleAim() {
     // phase !== "play" 일 때(updateFieldersIdle) — 내 선수만 수동 조작 위치로 덮어쓴다
@@ -13099,15 +13386,20 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (lock) { c.vx = 0; c.vz = 0; return; }
     let u = rttsInputVec();
     if (u.mag <= 0.05) { const a = rttsAssistTarget(c); if (a) u = a; }
+    if (u.mag <= 0.05) {
+      // 14차: 스틱 해제·어시스트 종료 즉시 정지 스냅 — 속도가 남아 미끄러지지 않는다
+      c.vx = 0; c.vz = 0; c._rttsMove = false; c.tx = c.x; c.tz = c.z;
+      return;
+    }
     const spd = 8.4 * u.mag * careerStatMul("spd");   // 5차: 커리어 주력
-    const txv = u.mag > 0.05 ? u.x * spd : 0, tzv = u.mag > 0.05 ? u.z * spd : 0;
+    const txv = u.x * spd, tzv = u.z * spd;
     const k = 1 - Math.exp(-dt * 9);
     c.vx += (txv - c.vx) * k; c.vz += (tzv - c.vz) * k;
     c.x += c.vx * dt; c.z += c.vz * dt;
     const dHome = Math.hypot(c.x, c.z - 0.26);
     if (dHome > 14) { const s = 14 / dHome; c.x *= s; c.z = 0.26 + (c.z - 0.26) * s; }
     const o = { x: c.x, z: c.z }; clampToStadium(o); c.x = o.x; c.z = Math.max(-2.2, o.z);
-    c._rttsMove = Math.hypot(c.vx, c.vz) > 0.5;
+    c._rttsMove = Math.hypot(c.vx, c.vz) > 0.10;
     if (c._rttsMove) c.runPh = (c.runPh || 0) + dt * clamp(3.6 + Math.hypot(c.vx, c.vz) * 1.15, 4.4, 10.2);
     c.tx = c.x + c.vx * 0.25; c.tz = c.z + c.vz * 0.25;
   }
@@ -13450,6 +13742,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       play.groundScoop = null;
       f.groundScoopThrow = false;
       play.pickupStart = f._gloveW ? { x: f._gloveW.x, y: f._gloveW.y, z: f._gloveW.z } : { x: b.x, y: b.y, z: b.z };
+      // 14차: RTTS는 공을 잡은 순간 글러브가 이미 가슴 높이(ready) — 포구 직후 아주 짧은 순간(0.12초 미만)에 바로 던진 경우에만
+      //   직전 wait_catch 스냅샷에서 이어 주고, 그 외에는 ready 자세에서 가슴 gather로 자연스럽게 잇는다(만세로 다시 올라가는 팝 0).
+      const _freshCatch = (play.stage === "caught" && (f._caughtT || 0) < CATCH_DOWN_FADE);
+      play.getupHoldPose = _freshCatch ? "wait_catch" : "ready";
+      play.getupDrop = _freshCatch ? CATCH_DROP_TIME : 0.10;
       windup = opts.prebuffered ? (inf ? 0.22 : 0.28) : (inf ? 0.34 : 0.46);
       factor = 0.98;
     }
@@ -13845,7 +14142,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     //   ③ 포구 직후: 아래 _ofHand 오비트(약 0.62초)가 기존 송구/hold 시점으로 자연스럽게 돌려 놓는다.
     const isOFpos = pos === "LF" || pos === "CF" || pos === "RF";
     const ofFly = isAirStage && isOFpos && !p.foul && !p.foulContact && !p.hr && p.launch >= 12;
+    // ── 14차: 외야 뜬공 포구 줌아웃 카메라 — 얼굴 정면 0% (등 뒤 3/4 어깨너머) ──
+    //   예전엔 ck→1 에서 홈 쪽(roomK)으로 카메라를 최대 180° 돌려, 깊은 타구(담장 쪽으로 뛰는 경우)에서
+    //   카메라가 선수 정면(단순한 얼굴)을 비췄다. 이제는 내 선수의 시선(달리는 방향 = 내 선수 → 낙구 링)을 기준으로
+    //   '등 뒤에서 글러브 쪽 26° 3/4 어깨너머'로만 줌아웃한다 — 등번호·모자·뻗은 글러브와 떨어지는 공이 함께 담긴다.
     if (ofFly) {
+      const OF_SIDE = 0.46;                                               // 등 뒤에서 글러브(왼손) 쪽으로 26° — 3/4 어깨너머
       const dd2 = Math.hypot(ddx, ddz);                                   // 내 선수 → 낙구 링 거리
       const rk = clamp((7.0 - dd2) / 1.5, 0, 1);                          // 링 7.0m → 5.5m 접근
       const dk = b.vy <= 0 ? clamp((12.0 - b.y) / 2.0, 0, 1) : 0;         // 공이 꼭대기를 지나 12m → 10m 하강할 때만 (상승 중 오발동 방지)
@@ -13855,16 +14157,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       const chBack = lerp(6.6 * osc, 10.0 * osc, ck);                     // 선수 뒤 거리 6.6m → 10.0m
       const chHgt = lerp(4.6, 6.5, ck);                                   // 높이 4.6m → 6.5m
       const chFov = lerp(isPortraitV ? 54 : (isShortV ? 52 : 50), isPortraitV ? 58 : 56, ck);
-      // 카메라 방위(내 선수 → 바라보는 쪽): 추격 중에는 '내 선수 → 낙구 링' 방향의 뒤에 서고,
-      // 포구 단계(ck→1)에서는 펜스 여유가 있으면(roomK) 공이 날아오는 홈 쪽을 등지고 서서 떨어지는 공을 정면으로 맞는다.
-      // (홈 쪽을 등지면 추격 방향과 최대 180° 차이가 나므로 최대 7.5rad/s(약 430°/s)로 완만하게 돌린다)
       const homeA = Math.atan2(-hx / r, -hz / r);
       if (p._ofChaseA == null) p._ofChaseA = homeA;
-      if (dd2 > 1.0) p._ofChaseA = Math.atan2(ddx / dd2, ddz / dd2);      // 내 선수 → 낙구 링 방향(링이 발밑이면 마지막 방향 유지)
-      if (p._ofToA == null) p._ofToA = homeA;                             // 시작은 준비 자세 시점(홈 쪽을 바라봄)과 연속
-      const roomK = clamp((85.5 - r) / 3.0, 0, 1);                        // 펜스(92m) 여유: 링 82.5m 이하 1, 85.5m 이상 0 (클램프돼도 6m 이상 뒤 확보)
-      const dTurn = Math.atan2(Math.sin(homeA - p._ofChaseA), Math.cos(homeA - p._ofChaseA));
-      const wantA = p._ofChaseA + dTurn * (ck * roomK);
+      if (dd2 > 1.0) p._ofChaseA = Math.atan2(ddx / dd2, ddz / dd2);      // 내 선수 → 낙구 링 방향(달리기·공 응시 방향. 링이 발밑이면 마지막 방향 유지)
+      if (p._ofToA == null) p._ofToA = p._ofChaseA;                       // 시작은 추격 방향 정후방과 연속
+      const wantA = p._ofChaseA + OF_SIDE * ck;                           // 추격 땐 정후방(ck 0) → 포구 순간 등 뒤 3/4(ck 1)
       const ofDt = clamp(S.t - (p._ofToT == null ? S.t : p._ofToT), 0, 0.1);
       p._ofToT = S.t;
       const da = Math.atan2(Math.sin(wantA - p._ofToA), Math.cos(wantA - p._ofToA));
@@ -13879,6 +14176,27 @@ window.addEventListener("unhandledrejection", function(ev) {
       camGoal.ty = lerp(0.85, 2.4 + clamp((b.y - 10.0) / 8.0, 0, 1) * 0.5, ck);   // 지면·글러브 높이 중심 — 공이 아직 높을 때만 살짝 위로(최대 2.9m) 해 하강하는 공을 HUD 아래로 조금 일찍 담는다
       camGoal.fov = chFov;
       p._ofLast = { toA: p._ofToA, back: chBack, hgt: chHgt, fov: chFov, lx: camGoal.tx, ly: camGoal.ty, lz: camGoal.tz };
+      return;
+    }
+    // 14차: 외야 뜬공을 내가 잡은 직후(caught · after) — 포구 줌아웃의 '등 뒤 3/4' 시선을 그대로 유지한다.
+    //   (예전엔 _ofHand 0.62초 오비트가 카메라를 홈 방향 기준 위치로 돌려 — 깊은 타구에서 선수 얼굴이 드러났다)
+    //   내 선수의 현재 몸 방향(달리기·정지 모두) 뒤 + 글러브 쪽 26° → 어떤 방향으로 움직여도 얼굴 정면은 보이지 않는다.
+    if (isOFpos && p.kind === "hit" && p._ofCatchYaw != null && S.phase === "play" && (p.stage === "caught" || p.stage === "after")) {
+      const OF_SIDE = 0.46;
+      const myRig = RIGS.fielders[myIdx];
+      const fyaw = (myRig && myRig.root) ? myRig.root.rotation.y : p._ofCatchYaw;
+      const az = fyaw + OF_SIDE;
+      const osc = isPortraitV ? 0.88 : (isShortV ? 0.94 : 1.0);
+      const hBack = 10.0 * osc, hHgt = 6.5, hFov = isPortraitV ? 58 : 56;
+      const toX = Math.sin(az), toZ = Math.cos(az);
+      const eye = { x: hx - toX * hBack, z: hz - toZ * hBack };
+      clampToStadium(eye);
+      if (eye.z < -11.5) eye.z = -11.5;
+      camGoal.px = eye.x; camGoal.py = hHgt; camGoal.pz = eye.z;
+      camGoal.tx = hx + toX * 4.5; camGoal.tz = hz + toZ * 4.5;
+      camGoal.ty = 2.4 + clamp((b.y - 10.0) / 8.0, 0, 1) * 0.5;
+      camGoal.fov = hFov;
+      p._ofLast = null; p._ofHand = null;   // caught 이후엔 오비트 인계 없이 이 시점을 그대로 유지 (포구 후 내려오는 글러브·공이 한 화면에)
       return;
     }
     // 기저(내야·포수·외야 라이너/파울/홈런·송구·hold 등) — 기존 그대로
@@ -13940,13 +14258,13 @@ window.addEventListener("unhandledrejection", function(ev) {
     const cat = RIGS.catcher, c = S.rttsCat, pl = S.play;
     if (!cat || !c || !pl) return;
     let pose = "ready", yaw = c.drawYaw || 0, armVal = S.throwAnim, diveT = 0, runPhase = null, stride = 1.0, infieldThrow = false, gaze = null, groundThrow = false, scoopEntry = 0, scoopBall = null;
-    const moving = Math.hypot(c.vx || 0, c.vz || 0) > 0.45;
+    const moving = Math.hypot(c.vx || 0, c.vz || 0) > 0.10;
     const isHolder = pl.stage === "windup" && pl.holder === -2;
     const ftFollow = c.throwFollowT > 0;
     if (c.diveT > 0) { pose = "dive"; yaw = c.diveYaw || 0; diveT = 1 - c.diveT / (c.diveDur || 0.66); }
     else if ((c._rttsGetUp || 0) > 0) { pose = "dive"; yaw = c.diveYaw || yaw; const cg = 1 - clamp(c._rttsGetUp / (c._rttsGetUpDur || 0.96), 0, 1); diveT = rttsGetupDp(c, cg); }
     else if (S.rttsWasDiving && c.diveT <= 0 && !(c._diveRecover != null && c._diveRecover < 1)) { pose = "dive"; yaw = c.diveYaw || yaw; diveT = 1.0; }
-    else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "wait_catch"; yaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z); } }
+    else if (pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch) { if (moving) { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "ready"; yaw = Math.atan2(-c.x, -c.z) || 0; } }
     else if (isHolder || ftFollow) {
       const tp = throwDestPos(pl);
       const destYaw = Math.atan2(tp.x - c.x, tp.z - c.z);
@@ -13961,7 +14279,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       else { pose = "throw"; infieldThrow = true; armVal = isHolder ? S.throwAnim : 1.0 + (1 - clamp(c.throwFollowT / 0.30, 0, 1)) * 0.35; }
       if (!isHolder) { pose = "throw"; yaw = c.throwYaw != null ? c.throwYaw : yaw; armVal = 1.0 + (1 - clamp(c.throwFollowT / 0.30, 0, 1)) * 0.35; }
     }
-    else if (pl.stage === "hold" && pl.holder === -2) { if (moving && S.mode === "rtts") { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "ready"; yaw = Math.atan2(-c.x, -c.z) || 0; } }
+    else if (pl.stage === "hold" && pl.holder === -2) { if (moving) { pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0); } else { pose = "ready"; yaw = Math.atan2(-c.x, -c.z) || 0; } }
     else if (moving) {
       pose = "run"; yaw = Math.atan2(c.vx, c.vz); stride = clamp(Math.hypot(c.vx, c.vz) / 5.5, 0.38, 1.0);
       const byaw = Math.atan2(S.ball.x - c.x, S.ball.z - c.z);
@@ -13985,7 +14303,18 @@ window.addEventListener("unhandledrejection", function(ev) {
     cat.root.position.set(c.x, 0, c.z);
     cat.root.rotation.set(0, c.drawYaw != null ? c.drawYaw : 0, 0);
     cat.root.scale.setScalar(1);
-    poseFielder(cat, pose, { arm: armVal, dive: diveT, now: now, seed: 5.3, dt: dtc, runPhase: runPhase, stride: stride, infield: infieldThrow, gaze: gaze, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && pl.groundScoop ? pl.groundScoop.tl : null, entry: scoopEntry, hipSep: groundThrow ? 0.85 : 0.20, windupDur: pl.windupDur || 0.36 });
+    // 14차: 포수 포구 직후 자세 전환(wait_catch → ready) 짧은 cross-fade (시각 전용)
+    let cFadeFrom = null, cFadeW = 1;
+    const _cCaught = !!(pl.stage === "caught" && pl.caughtBy === -2 && !pl.diveCatch && c.diveT <= 0 && !((c._rttsGetUp || 0) > 0));
+    if (_cCaught) { if (c._catCatchPose !== pose) { c._catCatchPose = pose; c._wcSnap = cat._localPose; c._wcT = 0; c._wcDur = CATCH_DOWN_FADE; } }
+    else c._catCatchPose = null;
+    if (c._wcSnap) {
+      c._wcT = (c._wcT || 0) + (dtc || 0.016);
+      const kC = clamp(c._wcT / (c._wcDur || CATCH_DOWN_FADE), 0, 1);
+      cFadeFrom = c._wcSnap; cFadeW = kC * kC * (3 - 2 * kC);
+      if (kC >= 1) { c._wcSnap = null; c._wcT = null; }
+    }
+    poseFielder(cat, pose, { arm: armVal, dive: diveT, now: now, seed: 5.3, dt: dtc, runPhase: runPhase, stride: stride, infield: infieldThrow, gaze: gaze, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && pl.groundScoop ? pl.groundScoop.tl : null, entry: scoopEntry, hipSep: groundThrow ? 0.85 : 0.20, windupDur: pl.windupDur || 0.36, fadeFrom: cFadeFrom, fadeW: cFadeW });
     if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); c._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; cat._gloveW = c._gloveW; }
     if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); c._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; cat._handW = c._handW; }
   }
@@ -15098,7 +15427,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       //   가슴 gather→송구로 자연스럽게 잇는 전용 전환(fromGetup). 기상 시간(0.83~1.08초)은 그대로다.
       //   (예전엔 0.12초 땅볼 scoop을 다시 재생하거나 0.28초 만에 150° 돌아 몸이 뚝 튀었다.)
       //   ⚠ 훅: 커리어 훈련 '앉아서 송구'가 해금되면(rttsKneelThrowSkill) 빨리 누른 송구를 무릎/앉은 송구(throw_seated 계열)로 잇는다 — 기본 false라 지금은 발동 X
-      const getupReady = !(play.stage === "caught" || play.stage === "air");
+      const getupReady = !(play.stage === "air");   // 14차: 공중 포구(caught)도 이제 기상이 가슴 높이 ready로 끝난다 — 하늘로 든 wait_catch는 공이 아직 공중(air)일 때만
       const kneelHook = rttsKneelThrowSkill();
       rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: false, prebuffered: true, fromGetup: true, getupReady: getupReady, kneelThrow: kneelHook, pivot: !!(play.rttsPivot && play.rttsPivot.received) });
     } else if (S.rttsPending && S.t > S.rttsPendingUntil) S.rttsPending = 0;
@@ -17078,6 +17407,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     titleActive = false;
     if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.remove("title-mode");
     closeTitlePanel();
+    closePatchNotes();
     if (ui.callout) ui.callout.classList.remove("show");
     hideBanner();
   }
@@ -17085,6 +17415,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     titleActive = true;
     titleT = 0;
     S.careerOn = false;
+    closePatchNotes();
     if (typeof document !== "undefined" && document.body && document.body.classList) {
       document.body.classList.add("title-mode");
       document.body.classList.remove("career-run");
@@ -17281,6 +17612,21 @@ window.addEventListener("unhandledrejection", function(ev) {
     titlePanel = null;
     const w = document.getElementById("title-panel"); if (w) w.classList.add("hidden");
   }
+  // ── 14차: 타이틀 패치노트 모달 (열기 / 닫기 / 열림 여부) ──────────
+  function patchNotesOpen() {
+    const m = document.getElementById("patch-notes-modal");
+    return !!(m && m.classList && m.classList.contains("show"));
+  }
+  function openPatchNotes() {
+    const m = document.getElementById("patch-notes-modal"); if (!m) return;
+    if (titlePanel) closeTitlePanel();
+    m.classList.add("show");
+    const list = document.getElementById("pn-list"); if (list) list.scrollTop = 0;
+  }
+  function closePatchNotes() {
+    const m = document.getElementById("patch-notes-modal"); if (!m) return;
+    m.classList.remove("show");
+  }
   function setQualityFromMenu(q) {
     if (!QUALITY_CFG[q]) return;
     perf.auto = false; perf.lastDrop = 0;
@@ -17306,6 +17652,11 @@ window.addEventListener("unhandledrejection", function(ev) {
     document.querySelectorAll("[data-close-panel]").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); closeTitlePanel(); }));
     const tp = document.getElementById("title-panel");
     if (tp) tp.addEventListener("click", (e) => { if (e && e.target === tp) closeTitlePanel(); });
+    // 14차: 패치노트 버튼 · 닫기 · 바깥(배경) 클릭 닫기
+    on("title-patch-btn", () => { playSound("ui"); openPatchNotes(); });
+    on("pn-close-btn", () => { playSound("ui"); closePatchNotes(); });
+    const pnModal = document.getElementById("patch-notes-modal");
+    if (pnModal) pnModal.addEventListener("click", (e) => { if (e && e.target === pnModal) { playSound("ui"); closePatchNotes(); } });
     document.querySelectorAll("#setup-pos-grid .pos-pick").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setupPos = b.dataset.pos; syncSetupPosUI(); playSound("tick"); }));
     on("setup-club", () => { const selC = document.getElementById("setup-club"); if (selC && selC.value) setupClub = selC.value; });
     const selC0 = document.getElementById("setup-club"); if (selC0) selC0.addEventListener("change", () => { if (selC0.value) setupClub = selC0.value; });
