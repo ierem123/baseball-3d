@@ -2112,6 +2112,72 @@
     .pn-foot { display: none; }
   }
 </style>
+<style id="hud15-css">
+  /* ═════════════════════════════════════════════════════════════
+     15차: 판정 콜아웃·배너·토스트를 화면 중앙 → 상단 HUD 바로 아래 슬림 밴드로 이동
+       · 아웃·헛스윙·스트라이크·볼·PERFECT/GREAT/GOOD·파울·땅볼 아웃 등이
+         스트라이크존·타자·공·수비수(중앙 시야)를 가리지 않는다
+       · 위치는 updateHUD가 실측한 상단 HUD 하단(--callout-top/--banner-top) 바로 밑
+       · pointer-events: none · 컴팩트 폰트/패딩 · 0.7~1.0초 경쾌한 페이드아웃
+       · 가로 화면(max-height: 540px)에서도 슬림 바 바로 밑에 딱 붙는다
+     ═════════════════════════════════════════════════════════════ */
+  .callout,
+  body.rtts-mode .callout,
+  body.career-run .callout,
+  body.career-run.rtts-mode .callout {
+    top: var(--callout-top, calc(env(safe-area-inset-top, 0px) + 112px)) !important;
+    left: var(--callout-left, 50%) !important;
+    transform: translate(-50%, 0) scale(0.84);
+    pointer-events: none !important;
+    max-width: 94%;
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  .callout.show,
+  body.rtts-mode .callout.show,
+  body.career-run .callout.show,
+  body.career-run.rtts-mode .callout.show { transform: translate(-50%, 0) scale(1); }
+  .callout-title {
+    font-size: clamp(17px, 4.6vw, 24px); line-height: 1.02;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.92), 0 0 12px rgba(255,209,102,0.28);
+  }
+  .callout-sub { margin-top: 1px; font-size: 10.5px; font-weight: 800; color: #e7f0f7; text-shadow: 0 1px 6px rgba(0,0,0,0.95); }
+
+  .banner,
+  body.rtts-mode .banner,
+  body.career-run .banner,
+  .banner.compact {
+    top: var(--banner-top, calc(env(safe-area-inset-top, 0px) + 112px)) !important;
+    left: var(--banner-left, 50%) !important;
+    transform: translate(-50%, 0) scale(0.9);
+    pointer-events: none !important;
+    transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  .banner.show,
+  body.rtts-mode .banner.show,
+  body.career-run .banner.show { transform: translate(-50%, 0) scale(1); }
+  .banner-title {
+    font-size: clamp(19px, 5.4vw, 30px); line-height: 1.02;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.92), 0 0 14px rgba(255,209,102,0.30);
+  }
+  .banner.compact .banner-title { font-size: clamp(18px, 5vw, 27px); }
+  .banner-sub { margin-top: 3px; padding: 2px 10px; font-size: 10.5px; font-weight: 800; }
+
+  .rtts-toast,
+  body.rtts-mode .rtts-toast {
+    top: var(--rtts-toast-top, calc(env(safe-area-inset-top, 0px) + 158px)) !important;
+    padding: 3px 10px; font-size: 11px; pointer-events: none !important;
+  }
+  .metrics, body.rtts-mode .metrics { top: var(--metrics-top, 158px) !important; }
+
+  /* 가로 폰(짧은 화면): 슬림 상단 바(40px) + 얇은 띠(20px) 바로 아래 — 중앙 시야 100% 확보 */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .callout-title, body.rtts-mode .callout-title { font-size: 16px; }
+    .callout-sub, body.rtts-mode .callout-sub { font-size: 9.5px; }
+    .banner-title, .banner.compact .banner-title, body.rtts-mode .banner-title { font-size: 19px; }
+    .banner-sub, body.rtts-mode .banner-sub { font-size: 9.5px; margin-top: 1px; padding: 1px 8px; }
+    .rtts-toast, body.rtts-mode .rtts-toast { font-size: 10px; padding: 2px 8px; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -2425,18 +2491,29 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.14</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.15</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.14</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.15</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list">
           <article class="pn-item latest">
-            <div class="pn-item-head"><span class="pn-v">v0.14</span><span class="pn-date">2026.12.27</span><span class="pn-new">최신</span></div>
+            <div class="pn-item-head"><span class="pn-v">v0.15</span><span class="pn-date">2026.12.27</span><span class="pn-new">최신</span></div>
+            <ul class="pn-ul">
+              <li>KBO 10구단 <b>실제 2026 로스터 140명</b>(야수 9 + 투수 5) — 실제 등번호·이름·스텟·<b>구종 한정</b>(양현종 너클볼·포크볼 0)</li>
+              <li><b>리그별 상대 수준 격차 강화</b> — 고교 ×0.82~0.86 / KBO ×1.00 / MLB ×1.10~1.14</li>
+              <li><b>MLB 포스팅 난이도 대폭 상향</b> — KBO 3시즌 이상 · OVR 82+ · 시즌 등급 S/A 필수</li>
+              <li><b>진짜 홈런</b>(담장 +1.5m)일 때만 빠던 발동 — 플라이 아웃·워닝트랙 빠던 0</li>
+              <li>공 잡은 뒤 송구 전 글러브→공 꺼내기(transfer) 여유 박자 추가</li>
+              <li>아웃·헛스윙·GREAT 등 콜아웃 배너를 상단 HUD 바로 아래 슬림 밴드로 이동 — 중앙 시야 가림 제거</li>
+            </ul>
+          </article>
+          <article class="pn-item">
+            <div class="pn-item-head"><span class="pn-v">v0.14</span><span class="pn-date">2026.12.27</span></div>
             <ul class="pn-ul">
               <li>타이틀 화면 <b>v0.14 · 패치노트</b> 버튼 · 전체 개발 히스토리 모달 추가</li>
               <li>외야·내야 RTTS 이동 관성 제거 — 조이스틱 해제·낙구 링 도착 시 즉시 정지</li>
@@ -3096,7 +3173,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     ui.banner.classList.add("show");
     if (ui.callout) ui.callout.classList.remove("show");
     if (bannerTimerHandle) clearTimeout(bannerTimerHandle);
-    bannerTimerHandle = setTimeout(() => { try { ui.banner.classList.remove("show"); } catch (e) {} }, ms || 1200);
+    // 15차: 인게임 판정 배너는 0.7~1.0초로 경쾌하게 — 경기 시작 안내(하이라이트·MLB 데뷔)만 길게 유지
+    const _long = /하이라이트 경기|MLB 데뷔/.test(title || "");
+    const _ms = _long ? (ms || 1800) : clamp(Number(ms) || 800, 650, 1000);
+    bannerTimerHandle = setTimeout(() => { try { ui.banner.classList.remove("show"); } catch (e) {} }, _ms);
   }
   function hideBanner() {
     if (!ui.banner) return;
@@ -3114,7 +3194,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     void ui.callout.offsetWidth;
     ui.callout.classList.add("show");
     if (calloutTimerHandle) clearTimeout(calloutTimerHandle);
-    calloutTimerHandle = setTimeout(() => { try { ui.callout.classList.remove("show"); } catch (e) {} }, ms || 800);
+    // 15차: 판정 콜아웃(아웃·헛스윙·GREAT·PERFECT 등)은 0.65~0.95초만 보이고 부드럽게 사라진다
+    calloutTimerHandle = setTimeout(() => { try { ui.callout.classList.remove("show"); } catch (e) {} }, clamp(Number(ms) || 750, 600, 950));
   }
   function gradeColor(g) {
     return g === "PERFECT" ? "#ffd166" : g === "GREAT" ? "#4ade80" : g === "GOOD" ? "#38bdf8" : (g === "MISS" || g === "헛스윙!") ? "#ff6b6b" : "#fb923c";
@@ -3440,22 +3521,26 @@ window.addEventListener("unhandledrejection", function(ev) {
     updateGuessPad();
     updateScoreboard3D();
     updateRttsHUD();
-    // pitch-mode callouts sit in the clear band between the top HUD (bottom 101px) and the batter's bat/helmet
-    // (top ~141px): 16% vertically and nudged left (42%) so the inning callout never touches the bat.
-    const _pitchUI = isPitchCtrl() && S.phase !== "play";
-    // 360×800처럼 낮은 화면에서는 16%(=128px)가 탑 HUD(하단 100.8px)에 6px까지 붙어서, 최소 중심 134px로 내려 놓는다
-    const _call = _pitchUI ? "max(16%, 134px)" : "40%";
-    const _ban = _pitchUI ? "31%" : "47%";   // 21% sat on the bat barrel (y 132–209) — 31% clears the bat at 360×800 / 390×844
-    document.documentElement.style.setProperty("--callout-top", _call);
-    document.documentElement.style.setProperty("--callout-left", _pitchUI ? "42%" : "50%");
-    document.documentElement.style.setProperty("--banner-top", _ban);
-    if (S.mode === "rtts" && !_pitchUI) {
-      // 7차: 하이라이트 경기는 배지 한 줄이 더 있어 콜아웃·배너를 그만큼 아래로 내린다
-      document.documentElement.style.setProperty("--callout-top", hlOn() ? "max(34%, 214px)" : "max(31%, 168px)");
-      document.documentElement.style.setProperty("--callout-left", "50%");
-      document.documentElement.style.setProperty("--banner-top", hlOn() ? "max(44%, 214px)" : "max(41%, 180px)");
-    }
     hlBadgeUpdate();
+    // 15차: 판정 콜아웃·배너·토스트는 화면 중앙이 아니라 '상단 HUD 바로 아래' 슬림 밴드에 띄운다.
+    //   (아웃·헛스윙·GREAT·PERFECT·스트라이크·볼·파울 등이 스트라이크존·타자·공·수비수를 가리지 않게)
+    //   실측한 상단 HUD(점수·B/S/O·커리어 바·하이라이트 배지·수비 바·가로 슬림 바)의 bottom을 기준으로 위치를 잡는다.
+    let _hudB = 0;
+    try {
+      const _hudEls = document.querySelectorAll(".top-ui, .top-extra");
+      for (let _hi = 0; _hi < _hudEls.length; _hi++) {
+        const _r = _hudEls[_hi].getBoundingClientRect && _hudEls[_hi].getBoundingClientRect();
+        if (_r && _r.bottom > _hudB) _hudB = _r.bottom;
+      }
+    } catch (e) {}
+    if (!(_hudB > 0)) _hudB = 104;
+    const _bandTop = Math.round(_hudB + 6);
+    document.documentElement.style.setProperty("--callout-top", _bandTop + "px");
+    document.documentElement.style.setProperty("--callout-left", "50%");
+    document.documentElement.style.setProperty("--banner-top", _bandTop + "px");
+    document.documentElement.style.setProperty("--banner-left", "50%");
+    document.documentElement.style.setProperty("--rtts-toast-top", Math.round(_hudB + 46) + "px");
+    document.documentElement.style.setProperty("--metrics-top", Math.round(_hudB + 46) + "px");
     lastHUDPhase = S.phase;
   }
   function updateLiveHUD() {
@@ -3570,7 +3655,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       // cover men (forcing a runner at a base) sprint the full way and brake only on the bag
       const coverRun = !!f._coverSprint;
       const chaseRun = !!f._chase && !coverRun;
-      const _spdMul = (S.mode === "rtts" && i === rttsMyIdx()) ? careerStatMul("spd") : 1;   // 5차: 커리어 주력(바로 한 판·다른 야수는 ×1.000)
+      const _spdMul = (S.mode === "rtts" && i === rttsMyIdx()) ? careerStatMul("spd") : leagueFieldMul();   // 5차: 커리어 주력 · 15차: 리그별 수비 스피드(고교 0.86 · MLB 1.10 · 바로 한 판 1.00)
       const maxSpd = (S.phase === "play") ? f.speed * (coverRun ? 1.26 : 1) * _spdMul : Math.min(f.speed, 3.2) * _spdMul;
       // smooth acceleration ramp + braking curve as fielder approaches target
       // (chasing a ground ball: sprint right to the ball — the old 2.2m easy-settle brake made him stop ~2m short
@@ -3614,7 +3699,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       return;
     }
     const dx = p.tx - p.x, dz = p.tz - p.z; const d = Math.hypot(dx, dz);
-    const maxSpd = (S.phase === "play") ? p.speed : Math.min(p.speed, 2.8);
+    const maxSpd = ((S.phase === "play") ? p.speed : Math.min(p.speed, 2.8)) * leagueFieldMul();   // 15차: 리그별 수비 스피드
     const arrive = clamp(d / 2.0, 0, 1);
     const tgtVx = d > 0.10 ? (dx / d) * maxSpd * arrive : 0;
     const tgtVz = d > 0.10 ? (dz / d) * maxSpd * arrive : 0;
@@ -3807,17 +3892,47 @@ window.addEventListener("unhandledrejection", function(ev) {
   // Pitch selection / release
   // ─────────────────────────────────────────────────────────────
   function chooseAiPitchKey(p) {
-    const fast = ["four", "two"];
-    const off = p.arsenal.filter((k) => fast.indexOf(k) < 0);
-    let key;
-    if (S.balls === 3) key = Math.random() < 0.82 ? "four" : (p.arsenal.indexOf("two") >= 0 ? "two" : p.arsenal[0]);
-    else if (S.strikes === 2) key = (off.length && Math.random() < 0.55) ? off[Math.floor(Math.random() * off.length)] : "four";
-    else if (Math.random() < 0.56) key = p.arsenal.indexOf("two") >= 0 ? "two" : "four";
-    else key = off.length ? off[Math.floor(Math.random() * off.length)] : "four";
-    if (p.arsenal.indexOf(key) < 0) key = p.arsenal[0];
+    // 15차: AI 투수는 그 투수의 실제 arsenal(실제 구사 구종) 안에서만 공을 던진다 — 양현종이 너클볼/포크볼을 던지는 일 0
+    const ar = (p && p.arsenal && p.arsenal.length) ? p.arsenal : ["four"];
+    if (!(p && p.pk)) {
+      // 바로 한 판·고교·MLB(기본 로스터) — 기존 분포 그대로(밸런스 무변경)
+      const fast0 = ["four", "two"];
+      const off0 = ar.filter((k) => fast0.indexOf(k) < 0);
+      let key0;
+      if (S.balls === 3) key0 = Math.random() < 0.82 ? "four" : (ar.indexOf("two") >= 0 ? "two" : ar[0]);
+      else if (S.strikes === 2) key0 = (off0.length && Math.random() < 0.55) ? off0[Math.floor(Math.random() * off0.length)] : "four";
+      else if (Math.random() < 0.56) key0 = ar.indexOf("two") >= 0 ? "two" : "four";
+      else key0 = off0.length ? off0[Math.floor(Math.random() * off0.length)] : "four";
+      if (ar.indexOf(key0) < 0) key0 = ar[0];
+      return key0;
+    }
+    const fast = ar.filter((k) => k === "four" || k === "two");
+    const off = ar.filter((k) => k !== "four" && k !== "two");
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const fastPick = () => {
+      if (fast.indexOf("two") >= 0 && (fast.indexOf("four") < 0 || Math.random() < 0.55)) return "two";
+      return fast.length ? pick(fast) : pick(ar);
+    };
+    let key = null;
+    if (S.balls === 3) {            // 3볼: 최대한 스트라이크 — 패스트볼 계열 우선
+      if (fast.length && Math.random() < 0.82) key = fastPick();
+      else if (off.length && Math.random() < 0.55) key = pick(off);
+    } else if (S.strikes === 2) {   // 2스트라이크: 변화구 승부
+      if (off.length && Math.random() < 0.55) key = pick(off);
+      else if (fast.length) key = fastPick();
+    } else {                        // 그 외: 패스트볼 계열 56% · 변화구 44%
+      if (fast.length && Math.random() < 0.56) key = fastPick();
+      else if (off.length) key = pick(off);
+    }
+    if (key == null || ar.indexOf(key) < 0) key = fast.length ? pick(fast) : ar[0];
     return key;
   }
 
+  // 15차: 구종별 실제 평균 구속(KBO 로스터 pk) — 있으면 그 구속, 없으면 PITCH_BOOK 기본 + velo 오프셋
+  function pitchBaseKmh(p, key, def) {
+    if (p && p.pk && p.pk[key] != null) return p.pk[key];
+    return def.kmh + ((p && p.velo) || 0);
+  }
   function computePitchVelocities(b, px, py, ax, ay, mps) {
     const startX = b.x, startY = b.y, startZ = b.z;
     const t = (startZ - PLATE_Z) / mps;
@@ -3835,11 +3950,16 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.away / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + careerStarPitchKmh(p) + (Math.random() * 4 - 2));   // 6차: KBO 스타 투수 구속 소폭
+    const _hasPk = !!(p.pk && p.pk[key] != null);
+    const kmh = Math.round(pitchBaseKmh(p, key, def) * leaguePitchMul() * stamMul + (_hasPk ? 0 : careerStarPitchKmh(p)) + (Math.random() * 4 - 2));   // 15차: KBO 구종별 실제 구속(pk) · 6차 스타 투수 보정은 pk 없을 때만
     const mps = kmh / 3.6;
-    let inZoneProb = 0.58;
-    if (S.balls === 3) inZoneProb = 0.86;
-    else if (S.strikes === 2) inZoneProb = 0.50;
+    const _lb = leagueBrkMul();                                               // 15차: 리그 변화구/제구 배율(고교 0.82 · KBO 1.00 · MLB 1.14)
+    const _ps = (typeof careerStarPitchScalars === "function") ? careerStarPitchScalars(p) : null;   // 15차: KBO 실제 투수 제구·구위 스텟
+    const _ctlK = _lb * (_ps ? _ps.ctl : 1);
+    let inZoneProb = 0.58 * _ctlK;
+    if (S.balls === 3) inZoneProb = 0.86 * _ctlK;
+    else if (S.strikes === 2) inZoneProb = 0.50 * _ctlK;
+    inZoneProb = clamp(inZoneProb, 0.18, 0.96);
     const throwStrike = Math.random() < inZoneProb;
     let tx, ty;
     const zW = ZONE.xR - ZONE.xL, zH = ZONE.yT - ZONE.yB;
@@ -3862,11 +3982,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       else { tx = ZONE.xL + 0.05 + Math.random() * (zW - 0.1); ty = ZONE.yT + 0.06 + Math.random() * 0.18; }
     }
     const scatterBoost = 1 + (1 - stam01) * 1.6;
-    tx += (Math.random() - 0.5) * 0.05 * scatterBoost; ty += (Math.random() - 0.5) * 0.045 * scatterBoost;
+    tx += (Math.random() - 0.5) * 0.05 * scatterBoost / _ctlK; ty += (Math.random() - 0.5) * 0.045 * scatterBoost / _ctlK;
     const b = S.ball;
     const rp = pitcherReleasePoint();
     b.x = rp.x; b.y = rp.y; b.z = rp.z; b.trail = []; b.visible = true; b.bounces = 0;
-    const brk = (0.85 + Math.random() * 0.3) * (0.72 + 0.28 * stam01);
+    const brk = (0.85 + Math.random() * 0.3) * (0.72 + 0.28 * stam01) * _lb * (_ps ? _ps.brk : 1);
     b.backSpin = 0; b.sideSpin = 0; b.qSpin = false;   // 새 투구는 기존 투구 스핀 회전(rotation)으로
     computePitchVelocities(b, tx, ty, def.ax * brk, def.ay * brk, mps);
     S.phase = "pitch";
@@ -3932,7 +4052,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const gradeVelo = grade === "perfect" ? 1.035 : grade === "great" ? 1.015 : grade === "good" ? 1.0 : 0.975;
     const gradeBreak = (grade === "perfect" ? 1.15 : grade === "great" ? 1.06 : grade === "good" ? 0.95 : 0.72) * (0.76 + 0.24 * stam01);
     const gradeScatter = (grade === "perfect" ? 0.022 : grade === "great" ? 0.05 : grade === "good" ? 0.11 : 0.29) + (1 - stam01) * 0.09;
-    const kmh = Math.round((def.kmh + (p.velo || 0)) * leaguePitchMul() * gradeVelo * stamMul * _velMul + (Math.random() * 2 - 1));
+    const kmh = Math.round(pitchBaseKmh(p, key, def) * leaguePitchMul() * gradeVelo * stamMul * _velMul + (Math.random() * 2 - 1));   // 15차: KBO 구종별 실제 구속(pk) 반영
     const mps = kmh / 3.6;
     const sc = (gradeScatter + (1 - stam01) * 0.05) / _ctlMul;
     let tx = S.aim.x + gauss() * sc;
@@ -4032,6 +4152,8 @@ window.addEventListener("unhandledrejection", function(ev) {
     // 6차: 커리어 KBO — 상대 스타 타자 스텟을 소폭 반영 (바로 한 판은 _sb=null → 0)
     const _sb = (S.careerOn && S.career && S.career.league === "kbo" && typeof careerStarBatScalars === "function") ? careerStarBatScalars(currentBatter()) : null;
     if (_sb) contactProb *= _sb.contact;
+    const _lc = leagueContactMul();   // 15차: 리그별 상대 타자 컨택(고교 0.85 · KBO 1.00 · MLB 1.12)
+    contactProb *= _lc;
     contactProb = clamp(contactProb, 0.12, 0.93);
     if (Math.random() > contactProb) return { swing: true, contact: false, inZ: inZ, foul: false };
 
@@ -4047,6 +4169,7 @@ window.addEventListener("unhandledrejection", function(ev) {
       if (fast) q += 0.04;
       if (app.key === "power") q += 0.05;
       if (_sb) q += _sb.pow;
+      q += (_lc - 1) * 0.45;   // 15차: 리그별 상대 타자 컨택(MLB +0.054 · 고교 −0.0675)
     }
     q = clamp(q, 0, 1);
     if (!inZ) return { swing: true, contact: true, foul: true, q: q, inZ: false };
@@ -4283,19 +4406,40 @@ window.addEventListener("unhandledrejection", function(ev) {
   // 진짜 땅볼(launch < 4)의 옆으로 벗어난 다이빙 스톱은 그대로 허용한다.
   function isLowLineDrive(play) { return !!play && play.launch >= 4 && play.launch <= 15; }
 
-  function predictHR(b) {
-    let x = b.x, y = b.y, z = b.z, vx = b.vx, vy = b.vy, vz = b.vz;
-    const dt = 0.06, drag = Math.pow(0.75, dt);
-    for (let i = 0; i < 85; i++) {
-      vx *= drag; vz *= drag; vy += GRAV * 1.65 * dt;
-      x += vx * dt; y += vy * dt; z += vz * dt;
-      const d = Math.hypot(x, z);
-      if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) {
-        return y > FENCE_H;
+  // 15차: 타구 비행 정밀 시뮬 — updatePlay의 공중 물리(공기저항 0.75^dt + 스핀 항력 SPIN_KD + 마그누스 SPIN_KM + 중력 1.65g)를
+  //   그대로 복제한다(기존 predictHR은 스핀을 무시해 워닝트랙 뜬공·플라이 아웃을 홈런으로 오판 → 엉뚱한 빠던이 나왔다).
+  function simulateBattedFlight(start, simDt) {
+    const dt = simDt || (1 / 60);
+    const sb = { x: start.x, y: start.y, z: start.z, vx: start.vx, vy: start.vy, vz: start.vz,
+      backSpin: start.backSpin || 0, sideSpin: start.sideSpin || 0, wx: 0, wy: 0, wz: 0 };
+    let crossed = false, crossH = -99, landDist = 0;
+    for (let i = 0; i < 600; i++) {
+      const airDrag = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(sb.backSpin || 0) * dt);
+      sb.vx *= airDrag; sb.vz *= airDrag; sb.vy += GRAV * 1.65 * dt; stepSpinAir(sb, dt);
+      sb.x += sb.vx * dt; sb.y += sb.vy * dt; sb.z += sb.vz * dt;
+      const d = Math.hypot(sb.x, sb.z);
+      if (!crossed && d >= FENCE_DIST - 0.55 && sb.z > 0 && Math.abs(Math.atan2(sb.x, sb.z)) <= Math.PI / 4 + 0.01) {
+        crossed = true; crossH = sb.y;
       }
-      if (y <= 0.14) return false;
+      if (sb.y <= 0.14) { landDist = d; break; }
+      if (d > landDist) landDist = d;
     }
-    return false;
+    return { hr: crossed && crossH > FENCE_H, crossH: crossH, landDist: landDist };
+  }
+  // 진짜 홈런 = 실제 물리로 담장(FENCE_H)을 넘고, 비거리(projDist)가 담장 + 1.5m 이상 — 워닝트랙·플라이 아웃 오판 0
+  function predictHR(b) {
+    const r = simulateBattedFlight(b, 1 / 60);
+    return !!(r.hr && r.landDist >= FENCE_DIST + 1.5);
+  }
+  // 15차: 빠던이 걸린 타구가 실제로는 담장 맞고/땅에 떨어지거나 잡히면 즉시 취소(플라이 아웃·워닝트랙 빠던 0 보장)
+  function cancelBatFlip(play) {
+    if (!play || !play.batFlip || play.hr) return;
+    play.batFlip = false; play.batFlipT = 0;
+    if (S.play === play && S.phase === "play") {
+      S.batterLeftBox = true;
+      const br = S.runners.find((r) => r.isBatter);
+      if (br && br.delay > 0) br.delay = 0;
+    }
   }
 
   // Early hit read off the bat: simulate the same air physics as updatePlay (drag 0.75^dt, GRAV*1.65) to the
@@ -6035,6 +6179,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 
   function onCatch(idx) {
     const play = S.play; if (!play || play.ended) return;
+    cancelBatFlip(play);   // 15차: 잡히면 빠던 취소 — 플라이 아웃 빠던 0
     const b = S.ball, f = getDefender(idx);
     const isFoul = Math.abs(b.x) > b.z + 0.05 || b.z <= 0.25;
     play.foulFlyOut = !!(play.foulContact || isFoul);
@@ -6386,6 +6531,7 @@ window.addEventListener("unhandledrejection", function(ev) {
               const dot = b.vx * nx + b.vz * nz;
               if (dot > 0) { b.vx -= 1.58 * dot * nx; b.vz -= 1.58 * dot * nz; }
               b.vx *= 0.68; b.vz *= 0.68; b.vy = Math.max(-2.5, b.vy * 0.35);
+              cancelBatFlip(play);   // 15차: 담장 직격이면 빠던 취소
               play.stage = "ground"; play.stageT = 0; play.wallHit = true;
               play.wallHitT = play.t; play.wallHitPt = { x: b.x, y: b.y, z: b.z };
               play.bouncePos = { x: b.x, z: b.z };
@@ -6423,6 +6569,7 @@ window.addEventListener("unhandledrejection", function(ev) {
             snapLeadRunners();
           } else {
             // fair landing / first bounce
+            cancelBatFlip(play);   // 15차: 인플레이 땅볼이면 빠던 취소
             play.stage = "ground"; play.stageT = 0; play.bouncePos = { x: b.x, z: b.z };
             playSound("bounce"); spawnParticles(b.x, 0.16, b.z, "#a3e635", 10);
             const gs0 = groundSurface(b.x, b.z);
@@ -13104,10 +13251,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     const def = PITCH_BOOK[key];
     const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
     const stamMul = 0.90 + 0.10 * stam01;
-    const kmh = Math.round(((def.kmh + (p.velo || 0)) * leaguePitchMul()) * stamMul + careerStarPitchKmh(p) + (Math.random() * 4 - 2));   // 6차: KBO 스타 투수 구속 소폭
+    const _hasPk = !!(p.pk && p.pk[key] != null);
+    const kmh = Math.round(pitchBaseKmh(p, key, def) * leaguePitchMul() * stamMul + (_hasPk ? 0 : careerStarPitchKmh(p)) + (Math.random() * 4 - 2));   // 15차: KBO 구종별 실제 구속(pk)
     const mps = kmh / 3.6;
-    let inZoneProb = 0.58;
-    if (S.balls === 3) inZoneProb = 0.86; else if (S.strikes === 2) inZoneProb = 0.50;
+    const _lb = leagueBrkMul();
+    const _ps = (typeof careerStarPitchScalars === "function") ? careerStarPitchScalars(p) : null;
+    const _ctlK = _lb * (_ps ? _ps.ctl : 1);
+    let inZoneProb = 0.58 * _ctlK;
+    if (S.balls === 3) inZoneProb = 0.86 * _ctlK; else if (S.strikes === 2) inZoneProb = 0.50 * _ctlK;
+    inZoneProb = clamp(inZoneProb, 0.18, 0.96);
     const throwStrike = Math.random() < inZoneProb;
     let tx, ty;
     const zW = ZONE.xR - ZONE.xL, zH = ZONE.yT - ZONE.yB;
@@ -13126,11 +13278,11 @@ window.addEventListener("unhandledrejection", function(ev) {
       else { tx = ZONE.xL + 0.05 + Math.random() * (zW - 0.1); ty = ZONE.yT + 0.06 + Math.random() * 0.18; }
     }
     const scatterBoost = 1 + (1 - stam01) * 1.6;
-    tx += (Math.random() - 0.5) * 0.05 * scatterBoost; ty += (Math.random() - 0.5) * 0.045 * scatterBoost;
+    tx += (Math.random() - 0.5) * 0.05 * scatterBoost / _ctlK; ty += (Math.random() - 0.5) * 0.045 * scatterBoost / _ctlK;
     const b = S.ball;
     const rp = pitcherReleasePoint();
     b.x = rp.x; b.y = rp.y; b.z = rp.z; b.trail = []; b.visible = true; b.bounces = 0;
-    const brk = (0.85 + Math.random() * 0.3) * (0.72 + 0.28 * stam01);
+    const brk = (0.85 + Math.random() * 0.3) * (0.72 + 0.28 * stam01) * _lb * (_ps ? _ps.brk : 1);
     b.backSpin = 0; b.sideSpin = 0; b.qSpin = false;
     computePitchVelocities(b, tx, ty, def.ax * brk, def.ay * brk, mps);
     S.phase = "pitch";
@@ -13750,6 +13902,12 @@ window.addEventListener("unhandledrejection", function(ev) {
       windup = opts.prebuffered ? (inf ? 0.22 : 0.28) : (inf ? 0.34 : 0.46);
       factor = 0.98;
     }
+    // 15차: 공을 잡은 뒤 송구 전 자연스러운 여유 박자 — 선입력(예약) 송구도 최소 0.22~0.30초의 글러브→공 꺼내기(transfer)와
+    //   스텝 잡는 시간을 둔다. 기존에는 선입력 땅볼이 0.12초 만에 휙 나가 '잡자마자 던지는' 느낌이었다. 예약 자체는 그대로 유지.
+    const RTTS_TRANSFER_MIN = 0.26;   // 최소 transfer + 스텝 박자(초)
+    const RTTS_PIVOT_MIN = 0.22;      // 병살 피벗은 조금 빠르게(그래도 최소 0.22초)
+    windup = Math.max(windup, opts.pivot ? RTTS_PIVOT_MIN : RTTS_TRANSFER_MIN);
+    play.transferMin = opts.pivot ? RTTS_PIVOT_MIN : RTTS_TRANSFER_MIN;
     play.pickupIdx = idx;
     play.throwFromInfield = inf;
     play.quickThrow = inf;
@@ -15481,16 +15639,18 @@ window.addEventListener("unhandledrejection", function(ev) {
   //   · 타이틀: 라이브 챔피언스 필드를 도는 카메라 위 DOM 글래스 메뉴 (새 3D 메시/텍스처 0)
   //   · 커리어: 포지션 고정 RTTS(투수 P는 RTTS 투수) · 고교 3경기 → KBO 5경기 심사 → MLB
   //   · 못 채우면 잔류·재도전("못하면 못가고") · localStorage 저장
-  //   · 리그 배율: 고교 구속×0.88·파워×0.90·주루×0.92 / KBO ×1.00 / MLB ×1.08·×1.06·×1.05
+  //   · 리그 배율(15차 강화): 고교 구속×0.84·변화구/제구×0.82·타자 파워/컨택×0.85·수비/주력×0.86
+  //     / KBO ×1.00 / MLB 구속×1.12·변화구/제구×1.14·타자 파워/컨택×1.12·수비/주력×1.10
   //     (바로 한 판은 항상 ×1.00 = 기존 밸런스 그대로)
   // ═════════════════════════════════════════════════════════════
   const CAREER_KEY = "baseball3d_v26_career";
   const CAREER_POS = ["SS", "2B", "3B", "1B", "LF", "CF", "RF", "P", "C"];
   const CAREER_POS_NAME = { SS: "유격수", "2B": "2루수", "3B": "3루수", "1B": "1루수", LF: "좌익수", CF: "중견수", RF: "우익수", P: "투수", C: "포수" };
   const CAREER_LEAGUES = {
-    hs:  { key: "hs",  name: "고교야구", short: "고교", next: "kbo", games: 3, pitch: 0.88, power: 0.90, run: 0.92, goal: "KBO 드래프트", promo: "KBO 드래프트 지명", fail: "KBO 드래프트 미지명", stay: "고교야구 잔류" },
-    kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 5, pitch: 1.00, power: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },
-    mlb: { key: "mlb", name: "MLB",     short: "MLB",  next: null,  games: 0, pitch: 1.08, power: 1.06, run: 1.05, goal: "", promo: "", fail: "", stay: "" }
+    // 15차: 리그별 상대 수준 격차 강화 — pitch(구속) · brk(변화구/제구) · contact(상대 타자 컨택) · power(상대 타자 파워) · field(수비) · run(주력)
+    hs:  { key: "hs",  name: "고교야구", short: "고교", next: "kbo", games: 3, pitch: 0.84, brk: 0.82, contact: 0.85, power: 0.85, field: 0.86, run: 0.86, goal: "KBO 드래프트", promo: "KBO 드래프트 지명", fail: "KBO 드래프트 미지명", stay: "고교야구 잔류" },
+    kbo: { key: "kbo", name: "KBO 리그", short: "KBO",  next: "mlb", games: 5, pitch: 1.00, brk: 1.00, contact: 1.00, power: 1.00, field: 1.00, run: 1.00, goal: "MLB 포스팅", promo: "MLB 포스팅 진출", fail: "MLB 포스팅 불발", stay: "KBO 리그 잔류" },
+    mlb: { key: "mlb", name: "MLB",     short: "MLB",  next: null,  games: 0, pitch: 1.12, brk: 1.14, contact: 1.12, power: 1.12, field: 1.10, run: 1.10, goal: "", promo: "", fail: "", stay: "" }
   };
   // ── 5차: 선수 스텟 상수 (야수 6대 스텟 · 투수 4대 스텟, 범위 30~99, 기준 60 = ×1.00) ──
   const CAREER_STAT_BASE = 60, CAREER_STAT_MIN = 30, CAREER_STAT_MAX = 99;
@@ -15512,7 +15672,9 @@ window.addEventListener("unhandledrejection", function(ev) {
   };
   const CAREER_GRADE_KEYS = ["S", "A", "B", "C", "D", "E", "F"];
   const CAREER_GRADE_GROWTH = { S: 5, A: 4, B: 3, C: 2, D: 1, E: 0, F: 0 };   // 전체 스텟 성장 (S는 핵심 2스텟 추가 +1)
-  const CAREER_OVR_REQ = { hs: 60, kbo: 72 };                                   // 승급/영입 필수 실력(OVR) 조건
+  const CAREER_OVR_REQ = { hs: 60, kbo: 82 };                                   // 15차: 승급/영입 필수 실력(OVR) — 고교 60 · KBO→MLB 포스팅 72→82 대폭 상향
+  const CAREER_MLB_SEASONS = 3;                                                 // 15차: MLB 포스팅 자격 — 최소 KBO 3시즌 이상
+  const CAREER_MLB_GRADES = ["S", "A"];                                         // 15차: MLB 포스팅 자격 — 시즌 평가 S 또는 최상위 A급
   const CAREER_HS_YEARS = 3;                                                    // 9차: 고교 3년제(1학년 → 2학년 → 3학년 졸업 KBO 드래프트) · 고교는 이적 없음
   const CAREER_MLB_SEASON = 5;                                                  // MLB는 5경기마다 1년(연차) 결산
   const CAREER_MAX_HISTORY = 12;
@@ -15608,7 +15770,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     const cid = (cb && cb.league === "hs") ? club : careerDefaultClub("hs");
     return { v: 2, active: true, name: name || "박선우", pos: p, league: "hs", club: cid, year: 1, ageBase: 16,
       stats: defaultCareerStats(p), history: [], lastGrade: null, lastScore: null, lastYear: null, pending: null,
-      games: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0,
+      games: 0, kboSeasons: 0, season: zeroCareerStats(), total: zeroCareerStats(), badges: [], goals: {}, promos: 0, fails: 0,
       salary: 0, training: null, contract: null, military: { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, agLastYear: 0, log: [] },
       kneelThrowUnlocked: false,   // 13차: 향후 커리어 훈련 '앉아서 송구' 해금 훅 (기본 false — 아직 해금 방법 없음, 기상 중 빠른 송구를 무릎 송구로 잇는 자리)
       community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null };
@@ -15641,6 +15803,9 @@ window.addEventListener("unhandledrejection", function(ev) {
       verdict: String(h.verdict || ""), ok: !!h.ok, next: h.next || null, nextName: h.nextName || null,
       era: h.era != null ? Number(h.era) : null, k: h.k != null ? Number(h.k) : null, fpct: h.fpct != null ? Number(h.fpct) : null
     }));
+    // 15차: KBO 완료 시즌 수(MLB 포스팅 자격) — 옛 세이브는 history의 kbo 시즌 수로 자동 마이그레이션
+    c.kboSeasons = Math.max(0, Math.floor(Number(c.kboSeasons) || 0));
+    if (c.history.length) c.kboSeasons = Math.max(c.kboSeasons, c.history.filter(function (h) { return h && h.league === "kbo"; }).length);
     const last = c.history.length ? c.history[c.history.length - 1] : null;
     c.lastGrade = CAREER_GRADE_KEYS.indexOf(c.lastGrade) >= 0 ? c.lastGrade : (last ? last.grade : null);
     c.lastScore = c.lastScore == null ? (last ? last.score : null) : Math.max(0, Math.min(100, Math.floor(Number(c.lastScore) || 0)));
@@ -15827,6 +15992,14 @@ window.addEventListener("unhandledrejection", function(ev) {
     const need = CAREER_OVR_REQ[league]; if (need == null) return null;
     return { label: "실력(OVR)", cur: String(ovr), target: "≥ " + need, ok: ovr >= need, pct: clamp(ovr / need, 0, 1), ovr: true };
   }
+  // 15차: KBO 완료 시즌 수 · 현재 연차(진행 중이거나 방금 끝난 시즌 포함)
+  function careerKboSeasons(c) { return c ? Math.max(0, Math.floor(Number(c.kboSeasons) || 0)) : 0; }
+  function careerKboSeasonNo(c) {
+    if (!c) return 0;
+    const done = careerKboSeasons(c);
+    const pendKbo = !!(c.pending && c.pending.seasonEnd && c.pending.from === "kbo");
+    return done + (pendKbo ? 0 : 1);
+  }
 
   // ── 5차: 클럽 오퍼 · 잔류/이적/입단 선택 ───────────────────────
   function careerMakeOffers(league, excludeId, n) {
@@ -15959,9 +16132,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     return chosen;
   }
   function leagueCfg() { return (S.careerOn && S.career && CAREER_LEAGUES[S.career.league]) ? CAREER_LEAGUES[S.career.league] : null; }
-  function leaguePitchMul() { const L = leagueCfg(); return L ? L.pitch : 1; }
-  function leaguePowerMul() { const L = leagueCfg(); return L ? L.power : 1; }
-  function leagueRunMul() { const L = leagueCfg(); return L ? L.run : 1; }
+  function leaguePitchMul() { const L = leagueCfg(); return L && L.pitch != null ? L.pitch : 1; }
+  function leagueBrkMul() { const L = leagueCfg(); return L && L.brk != null ? L.brk : 1; }        // 15차: 변화구/제구 배율
+  function leagueContactMul() { const L = leagueCfg(); return L && L.contact != null ? L.contact : 1; }   // 15차: 상대 타자 컨택
+  function leaguePowerMul() { const L = leagueCfg(); return L && L.power != null ? L.power : 1; }
+  function leagueFieldMul() { const L = leagueCfg(); return L && L.field != null ? L.field : 1; }        // 15차: 수비 스피드
+  function leagueRunMul() { const L = leagueCfg(); return L && L.run != null ? L.run : 1; }
 
   // ── 커리어 기록 계산 ─────────────────────────────────────────
   function careerPoA(s) { return ((s && s.po) || 0) + ((s && s.a) || 0); }
@@ -15975,7 +16151,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     return `<div class="req-row${r.ok ? "" : " no"}"><span class="rq-label">${r.label}</span><span class="rq-val">${r.cur}<small>${r.target}</small></span><span class="rq-ok">${r.ok ? "✓" : "✗"}</span><span class="rq-bar"><i style="width:${pct}%"></i></span></div>`;
   }
   // 리그별 승급(지명/포스팅) 조건 — 시즌 누적 기준
-  function careerReqs(league, pos, s, ovr) {
+  function careerReqs(league, pos, s, ovr, extra) {
     const isP = pos === "P"; const rows = []; const g = (v) => Math.max(0, v || 0);
     if (league === "hs") {
       if (isP) {
@@ -16004,6 +16180,17 @@ window.addEventListener("unhandledrejection", function(ev) {
       }
     }
     const orow = (ovr != null && CAREER_OVR_REQ[league] != null) ? careerOvrReqRow(league, ovr) : null;
+    // 15차: MLB 포스팅(오퍼) 조건 — KBO 연차(3시즌 이상) · 실력(OVR 82+) · 시즌 등급(S/A) · 세부 지표(AND)
+    if (league === "kbo" && (ovr != null || extra)) {
+      const cRef = (extra && extra.career) ? extra.career : (career || S.career);
+      const kboNo = (extra && extra.kboNo != null) ? extra.kboNo : (cRef ? careerKboSeasonNo(cRef) : 0);
+      const gr = (extra && extra.grade) ? extra.grade : ((cRef && cRef.lastGrade) || "—");
+      const head = [];
+      head.push({ label: "KBO 연차", cur: kboNo + "년차", target: "≥ " + CAREER_MLB_SEASONS + "시즌", ok: kboNo >= CAREER_MLB_SEASONS, pct: clamp(kboNo / CAREER_MLB_SEASONS, 0, 1) });
+      if (orow) head.push(orow);
+      head.push({ label: "시즌 등급", cur: gr, target: "S / A", ok: CAREER_MLB_GRADES.indexOf(gr) >= 0, pct: CAREER_MLB_GRADES.indexOf(gr) >= 0 ? 1 : (gr === "B" ? 0.6 : (gr === "C" ? 0.4 : 0.2)) });
+      return head.concat(rows);
+    }
     if (orow) rows.unshift(orow);   // 5차: 실력(OVR) 조건은 승급/영입의 필수(AND) 조건
     return rows;
   }
@@ -16104,22 +16291,33 @@ window.addEventListener("unhandledrejection", function(ev) {
           }
         }
       } else if (c.league === "kbo") {
+        // 15차: MLB 포스팅은 훨씬 빡세게 — KBO 3시즌 이상 + OVR 82+ + 시즌 등급 S/A + 세부 지표(성적) 모두 충족해야 오퍼
         const statReqs = careerReqs("kbo", c.pos, out.snapshot);
         const okStat = statReqs.every((r) => r.ok);
         const okOvr = out.ovrAfter >= out.ovrReq;
-        out.okStat = okStat; out.okOvr = okOvr;
-        const orow = careerOvrReqRow("kbo", out.ovrAfter);
-        out.reqs = orow ? [orow].concat(statReqs) : statReqs;
-        if (okStat && okOvr) {
+        const kboNo = careerKboSeasons(c) + 1;                     // 이번 시즌 포함 KBO 연차
+        const okYears = kboNo >= CAREER_MLB_SEASONS;
+        const okGrade = CAREER_MLB_GRADES.indexOf(out.grade) >= 0;
+        out.okStat = okStat; out.okOvr = okOvr; out.okYears = okYears; out.okGrade = okGrade; out.kboNo = kboNo;
+        out.reqs = careerReqs("kbo", c.pos, out.snapshot, out.ovrAfter, { kboNo: kboNo, grade: out.grade, career: c });
+        const reasons = [];
+        if (!okYears) reasons.push("KBO " + CAREER_MLB_SEASONS + "시즌 이상 필요 (" + kboNo + "년차)");
+        if (!okOvr) reasons.push("OVR " + out.ovrReq + "+ 미달 (OVR " + out.ovrAfter + ")");
+        if (!okGrade) reasons.push("시즌 등급 S/A 미달 (" + out.grade + "등급)");
+        if (!okStat) reasons.push("시즌 세부 지표 미달");
+        out.mlbReasons = reasons;
+        if (okStat && okOvr && okYears && okGrade) {
           out.verdict = "promoted"; out.to = L.next;
           out.offers = careerMakeOffers(L.next, null, 3);           // 상위 리그 영입 오퍼 3곳(MLB)
           out.stayOption = careerStayOption(c);                     // 승격을 거절하고 현 소속 잔류
         } else {
-          out.verdict = okStat ? "stay-ovr" : (okOvr ? "stay-stat" : "stay-both");
+          // 미충족 이유를 정확히 구분 (연차/OVR/등급/지표)
+          out.verdict = okStat ? "stay-ovr" : ((okOvr && okYears && okGrade) ? "stay-stat" : ((okStat && okOvr && okGrade) ? "stay-years" : ((okStat && okOvr && okYears) ? "stay-grade" : "stay-both")));
           c.fails = (c.fails || 0) + 1;
           out.offers = careerMakeOffers(c.league, c.club, 3);       // 같은 리그 이적 오퍼 3곳
           out.stayOption = careerStayOption(c);
         }
+        c.kboSeasons = Math.max(c.kboSeasons || 0, kboNo);          // KBO 완료 시즌 누적
       } else {
         out.offers = careerMakeOffers("mlb", c.club, 3);
         out.stayOption = careerStayOption(c);
@@ -16184,19 +16382,17 @@ window.addEventListener("unhandledrejection", function(ev) {
         vcls = " bad";
       } else if (o.verdict === "promoted") {
         if (o.from === "hs") { title = "🎉 KBO 드래프트 지명!"; tip = "고교 3학년 졸업 시즌 — 성적과 실력(OVR " + o.ovrAfter + " ≥ " + o.ovrReq + ")을 모두 인정받았습니다! 아래에서 KBO 입단 구단을 선택하세요."; }
-        else { title = "🎉 MLB 영입 오퍼 도착!"; tip = "MLB 구단이 내 실력(OVR " + o.ovrAfter + " ≥ " + o.ovrReq + ")을 눈여겨봤습니다! 아래에서 입단할 MLB 구단을 선택하세요."; }
+        else { title = "🎉 MLB 영입 오퍼 도착!"; tip = "KBO " + (o.kboNo || 0) + "시즌 · OVR " + o.ovrAfter + " ≥ " + o.ovrReq + " · " + o.grade + "등급 — MLB 구단이 모두 인정했습니다! 아래에서 입단할 MLB 구단을 선택하세요."; }
         vcls = " good";
-      } else if (o.verdict === "stay-ovr") {
+      } else if (o.verdict === "stay-ovr" || o.verdict === "stay-stat" || o.verdict === "stay-years" || o.verdict === "stay-grade" || o.verdict === "stay-both") {
         title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
-        tip = o.from === "hs" ? ("성적은 인상적이지만 스카우트 평가 실력 부족(OVR " + o.ovrAfter + " / " + o.ovrReq + ") — 고교야구 잔류") : ("호성적을 냈지만 MLB 영입 기준 실력 미달(OVR " + o.ovrAfter + " / " + o.ovrReq + ") — KBO 잔류");
-        vcls = " bad";
-      } else if (o.verdict === "stay-stat") {
-        title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
-        tip = "실력은 갖췄지만 시즌 성적 미달 — " + stayName;
-        vcls = " bad";
-      } else if (o.verdict === "stay-both") {
-        title = o.from === "hs" ? "드래프트 미지명" : "MLB 영입 오퍼 없음";
-        tip = "시즌 성적과 실력(OVR " + o.ovrAfter + " / " + o.ovrReq + ") 모두 기준 미달 — " + stayName;
+        if (o.from === "hs") {
+          tip = (!o.okOvr && !o.okStat) ? ("시즌 성적과 실력(OVR " + o.ovrAfter + " / " + o.ovrReq + ") 모두 기준 미달 — 고교야구 잔류")
+            : (!o.okOvr ? ("성적은 인상적이지만 스카우트 평가 실력 부족(OVR " + o.ovrAfter + " / " + o.ovrReq + ") — 고교야구 잔류") : "실력(OVR " + o.ovrAfter + ")은 갖췄지만 시즌 성적 미달 — 고교야구 잔류");
+        } else {
+          const _why = (o.mlbReasons && o.mlbReasons.length) ? o.mlbReasons.join(" · ") : "포스팅 조건 미달";
+          tip = "포스팅 불발 — " + _why + " · KBO 잔류";
+        }
         vcls = " bad";
       } else if (o.verdict === "goal") {
         tip = "🏆 " + (o.goalsNew || []).join(" · ") + " 달성! · " + (o.year || 1) + "년차 결산 " + o.grade + "등급"; vcls = " good";
@@ -16550,176 +16746,211 @@ window.addEventListener("unhandledrejection", function(ev) {
     "kbo-nc":      { main: "#315288", trim: "#C6A15B", cap: "#315288", pants: "#F3F4F6", sb: "#6d9be0" },
     "kbo-kiwoom":  { main: "#570514", trim: "#FFFFFF", cap: "#570514", pants: "#F3F4F6", sb: "#c0506a" }
   };
-  // 라인업: [등번호, 이름, 포지션, con, pow, spd, arm, fld, eye] · 투수: tat { vel, ctl, brk, sta }
+  // 15차: KBO 10구단 실제 2026 로스터 — 야수 9명 + 투수 5명(SP1·SP2·SP3·CL·SU) = 140명
+  //   · 등번호·이름·포지션·좌/우타투·2026 실제 성적 z-score 스텟(30~99, 60 = KBO 평균 ×1.00)
+  //   · 투수 arsenal = 2026 KBO 공식 구종분석 실제 구사 구종만(양현종 → four/slider/change/curve 뿐, 너클볼·포크 0)
+  //   · pk = 2026 KBO 공식 구종분석의 구종별 실제 평균 구속(km/h) · velo = 패스트볼 평균 기준 오프셋(pk 없을 때 대체)
+  //   · 출처: /workspace/tmp/kbo-rosters-2026.json (2026-12-27 기준 · 나무위키/KBO 공식/야구나라 구종분석)
+  // 라인업: [등번호, 이름, 포지션, con, pow, spd, arm, fld, eye] · 투수: { num, name, era, velo, role, throws, arsenal, pk, sig, tat { vel, ctl, brk, sta } }
   const KBO_ROSTERS = {
     "kbo-kia": {
       lineup: [
-        [51, "소크라테스", "중견수", 82, 84, 74, 76, 76, 72],
-        [7, "김선빈", "2루수", 88, 58, 68, 74, 84, 80],
-        [5, "김도영", "3루수", 90, 92, 88, 82, 80, 82],
-        [34, "최형우", "지명타자", 88, 88, 50, 60, 60, 90],
-        [47, "나성범", "우익수", 85, 90, 70, 82, 75, 74],
-        [8, "이우성", "1루수", 80, 76, 66, 72, 76, 72],
-        [1, "박찬호", "유격수", 78, 60, 86, 86, 88, 72],
-        [15, "이창진", "좌익수", 78, 62, 82, 74, 78, 76],
-        [42, "한준수", "포수", 76, 74, 48, 80, 78, 72]
+        [17, "홍창기", "좌익수", 52, 38, 58, 58, 58, 86],
+        [3, "김선빈", "2루수", 76, 36, 52, 64, 64, 74],
+        [5, "김도영", "3루수", 78, 96, 82, 80, 80, 82],
+        [26, "카스트로", "1루수", 78, 83, 46, 58, 52, 46],
+        [47, "나성범", "우익수", 64, 83, 38, 74, 64, 66],
+        [15, "박재현", "지명타자", 64, 66, 86, 68, 70, 44],
+        [1, "박정우", "중견수", 68, 40, 76, 62, 66, 72],
+        [25, "한준수", "포수", 64, 55, 40, 68, 56, 76],
+        [16, "하주석", "유격수", 54, 46, 52, 70, 54, 44]
       ],
       pitchers: [
-        { num: 21, name: "양현종", era: "3.50", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 82, ctl: 90, brk: 86, sta: 88 } },
-        { num: 47, name: "네일", era: "2.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 94, ctl: 84, brk: 82, sta: 84 } }
+        { num: 40, name: "네일", era: "3.49", velo: -4, role: "SP1", throws: "우", arsenal: ["slider", "two", "change"], pk: { slider: 133.9, two: 144.7, change: 136.4 }, sig: "스위퍼", tat: { vel: 58, ctl: 78, brk: 68, sta: 95 } },
+        { num: 33, name: "올러", era: "3.13", velo: -4, role: "SP2", throws: "우", arsenal: ["four", "slider", "change", "curve"], pk: { four: 147.9, slider: 132.9, change: 136.6, curve: 128.3 }, sig: "직구", tat: { vel: 74, ctl: 72, brk: 78, sta: 93 } },
+        { num: 54, name: "양현종", era: "4.19", velo: -8, role: "SP3", throws: "좌", arsenal: ["four", "slider", "change", "curve"], pk: { four: 137.3, slider: 130.2, change: 126.4, curve: 115.4 }, sig: "직구", tat: { vel: 48, ctl: 62, brk: 52, sta: 78 } },
+        { num: 65, name: "성영탁", era: "3.47", velo: -7, role: "CL", throws: "우", arsenal: ["slider", "two", "change", "curve"], pk: { slider: 133.5, two: 142.3, change: 131.5, curve: 125.3 }, sig: "커터", tat: { vel: 50, ctl: 70, brk: 54, sta: 56 } },
+        { num: 51, name: "전상현", era: "2.33", velo: -6, role: "SU", throws: "우", arsenal: ["four", "slider", "fork", "curve"], pk: { four: 140.8, slider: 132.8, fork: 131.7, curve: 124.1 }, sig: "직구", tat: { vel: 56, ctl: 88, brk: 64, sta: 50 } }
       ]
     },
     "kbo-samsung": {
       lineup: [
-        [58, "김지찬", "중견수", 84, 56, 86, 76, 84, 80],
-        [2, "류지혁", "2루수", 80, 60, 70, 76, 80, 76],
-        [5, "구자욱", "우익수", 90, 86, 76, 82, 82, 88],
-        [24, "디아즈", "지명타자", 80, 93, 58, 70, 74, 74],
-        [30, "김영웅", "3루수", 76, 88, 66, 80, 78, 70],
-        [6, "이성규", "1루수", 78, 84, 58, 66, 72, 74],
-        [25, "김헌곤", "좌익수", 80, 74, 64, 76, 78, 76],
-        [7, "이재현", "유격수", 80, 74, 80, 84, 84, 74],
-        [27, "강민호", "포수", 82, 84, 45, 84, 86, 84]
+        [58, "김지찬", "중견수", 78, 36, 90, 56, 62, 70],
+        [39, "김성윤", "우익수", 74, 46, 68, 62, 70, 68],
+        [0, "디아즈", "1루수", 70, 79, 46, 55, 58, 70],
+        [34, "최형우", "지명타자", 70, 66, 36, 36, 36, 70],
+        [47, "강민호", "포수", 62, 64, 36, 78, 66, 62],
+        [66, "박승규", "좌익수", 62, 62, 68, 64, 70, 78],
+        [7, "이재현", "유격수", 50, 72, 56, 78, 58, 62],
+        [61, "전병우", "3루수", 54, 64, 48, 66, 64, 68],
+        [16, "류지혁", "2루수", 66, 42, 76, 62, 60, 64]
       ],
       pitchers: [
-        { num: 18, name: "원태인", era: "3.20", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 90, brk: 86, sta: 86 } },
-        { num: 39, name: "김재윤", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 93, ctl: 82, brk: 86, sta: 70 } }
+        { num: 75, name: "후라도", era: "3.54", velo: -4, role: "SP1", throws: "우", arsenal: ["two", "change", "four", "slider"], pk: { two: 142.6, change: 133.3, four: 143.1, slider: 131.4 }, sig: "투심", tat: { vel: 58, ctl: 74, brk: 54, sta: 86 } },
+        { num: 18, name: "원태인", era: "4.52", velo: -4, role: "SP2", throws: "우", arsenal: ["four", "change", "slider"], pk: { four: 143.4, change: 128.9, slider: 132.9 }, sig: "직구", tat: { vel: 60, ctl: 70, brk: 66, sta: 84 } },
+        { num: 20, name: "최원태", era: "4.68", velo: -5, role: "SP3", throws: "우", arsenal: ["four", "change", "slider", "two"], pk: { four: 143.7, change: 125.0, slider: 136.3, two: 143.7 }, sig: "직구", tat: { vel: 58, ctl: 60, brk: 68, sta: 78 } },
+        { num: 62, name: "김재윤", era: "3.22", velo: -5, role: "CL", throws: "우", arsenal: ["four", "slider", "fork"], pk: { four: 141.3, slider: 125.3, fork: 128.8 }, sig: "직구", tat: { vel: 58, ctl: 76, brk: 74, sta: 68 } },
+        { num: 28, name: "이승민", era: "2.65", velo: -5, role: "SU", throws: "좌", arsenal: ["four", "slider", "change", "curve"], pk: { four: 139.7, slider: 128.9, change: 122.5, curve: 120.4 }, sig: "직구", tat: { vel: 52, ctl: 62, brk: 64, sta: 70 } }
       ]
     },
     "kbo-lg": {
       lineup: [
-        [17, "박해민", "중견수", 82, 58, 88, 78, 86, 78],
-        [2, "신민재", "2루수", 80, 54, 86, 76, 80, 76],
-        [51, "홍창기", "우익수", 92, 62, 78, 78, 84, 96],
-        [23, "오스틴", "1루수", 84, 90, 66, 66, 78, 76],
-        [4, "문보경", "3루수", 86, 88, 62, 78, 82, 82],
-        [7, "문성주", "좌익수", 84, 64, 82, 78, 82, 82],
-        [22, "김현수", "지명타자", 88, 80, 48, 60, 66, 86],
-        [10, "오지환", "유격수", 80, 82, 72, 88, 86, 80],
-        [47, "박동원", "포수", 78, 85, 45, 82, 80, 78]
+        [17, "박해민", "중견수", 70, 46, 85, 64, 78, 62],
+        [4, "신민재", "2루수", 58, 36, 72, 64, 64, 58],
+        [23, "오스틴", "1루수", 82, 93, 58, 52, 46, 80],
+        [56, "문정빈", "지명타자", 62, 80, 50, 40, 42, 62],
+        [55, "송찬의", "좌익수", 64, 74, 52, 62, 56, 64],
+        [2, "문보경", "3루수", 62, 58, 40, 66, 54, 76],
+        [10, "오지환", "유격수", 58, 62, 54, 80, 72, 56],
+        [52, "이재원", "우익수", 52, 70, 40, 64, 50, 54],
+        [63, "이주헌", "포수", 46, 40, 46, 62, 58, 36]
       ],
       pitchers: [
-        { num: 30, name: "임찬규", era: "3.40", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 86, ctl: 88, brk: 88, sta: 84 } },
-        { num: 29, name: "손주영", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 90, ctl: 82, brk: 84, sta: 82 } }
+        { num: 1, name: "임찬규", era: "4.46", velo: -6, role: "SP1", throws: "우", arsenal: ["four", "change", "curve", "slider"], pk: { four: 138.9, change: 122.9, curve: 110.6, slider: 130.3 }, sig: "직구", tat: { vel: 46, ctl: 70, brk: 48, sta: 92 } },
+        { num: 30, name: "톨허스트", era: "4.24", velo: -5, role: "SP2", throws: "우", arsenal: ["four", "slider", "curve", "fork"], pk: { four: 147.5, slider: 136.6, curve: 124.4, fork: 131.5 }, sig: "직구", tat: { vel: 62, ctl: 72, brk: 60, sta: 90 } },
+        { num: 68, name: "케네디", era: "3.80", velo: -5, role: "SU", throws: "좌", arsenal: ["four", "change"], pk: { four: 142.3, change: 131.7 }, sig: "직구", tat: { vel: 52, ctl: 72, brk: 68, sta: 46 } },
+        { num: 29, name: "손주영", era: "3.22", velo: -5, role: "CL", throws: "좌", arsenal: ["four", "slider", "curve", "fork"], pk: { four: 146.7, slider: 138.9, curve: 121.9, fork: 132.8 }, sig: "직구", tat: { vel: 64, ctl: 52, brk: 64, sta: 62 } },
+        { num: 42, name: "김진성", era: "4.94", velo: -6, role: "SU", throws: "우", arsenal: ["fork", "four", "slider"], pk: { fork: 125.7, four: 140.3, slider: 129.7 }, sig: "포크", tat: { vel: 52, ctl: 58, brk: 50, sta: 58 } }
       ]
     },
     "kbo-doosan": {
       lineup: [
-        [31, "정수빈", "중견수", 84, 56, 86, 76, 84, 82],
-        [53, "강승호", "2루수", 80, 76, 70, 76, 78, 74],
-        [32, "김재환", "지명타자", 80, 90, 48, 60, 62, 78],
-        [53, "양석환", "1루수", 78, 88, 50, 66, 74, 74],
-        [24, "김인태", "좌익수", 78, 74, 64, 70, 74, 74],
-        [47, "임종성", "3루수", 76, 78, 60, 76, 76, 70],
-        [39, "김태근", "우익수", 80, 70, 76, 78, 78, 74],
-        [13, "이유찬", "유격수", 78, 62, 82, 82, 82, 72],
-        [25, "양의지", "포수", 86, 88, 42, 84, 86, 88]
+        [31, "정수빈", "중견수", 64, 48, 78, 62, 72, 62],
+        [51, "조수행", "우익수", 74, 36, 84, 64, 76, 66],
+        [52, "박준순", "2루수", 74, 70, 52, 62, 58, 56],
+        [25, "양의지", "포수", 60, 76, 40, 78, 68, 70],
+        [27, "박동원", "지명타자", 54, 64, 40, 76, 64, 66],
+        [2, "김민석", "좌익수", 76, 46, 62, 56, 54, 70],
+        [62, "안재석", "3루수", 66, 58, 58, 68, 64, 50],
+        [7, "박찬호", "유격수", 68, 46, 80, 78, 78, 58],
+        [23, "강승호", "1루수", 64, 56, 56, 58, 50, 56]
       ],
       pitchers: [
-        { num: 61, name: "곽빈", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 94, ctl: 84, brk: 84, sta: 84 } },
-        { num: 55, name: "최승용", era: "3.80", velo: 0, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 88, ctl: 84, brk: 82, sta: 80 } }
-      ]
-    },
-    "kbo-ssg": {
-      lineup: [
-        [54, "최지훈", "중견수", 82, 70, 86, 80, 86, 76],
-        [32, "정준재", "2루수", 80, 56, 84, 76, 80, 78],
-        [29, "에레디아", "좌익수", 88, 84, 70, 78, 80, 80],
-        [14, "최정", "3루수", 82, 94, 52, 78, 76, 88],
-        [35, "한유섬", "우익수", 78, 88, 50, 76, 72, 76],
-        [26, "고명준", "1루수", 78, 86, 54, 66, 74, 72],
-        [36, "오태곤", "지명타자", 76, 74, 78, 74, 76, 72],
-        [2, "박성한", "유격수", 84, 68, 78, 84, 86, 82],
-        [59, "조형우", "포수", 74, 70, 46, 78, 76, 70]
-      ],
-      pitchers: [
-        { num: 29, name: "김광현", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 90, brk: 88, sta: 82 } },
-        { num: 15, name: "송영진", era: "3.70", velo: 0, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 91, ctl: 84, brk: 82, sta: 78 } }
+        { num: 47, name: "곽빈", era: "2.24", velo: -5, role: "SP1", throws: "우", arsenal: ["four", "slider", "change"], pk: { four: 151.4, slider: 141.8, change: 133.6 }, sig: "직구", tat: { vel: 88, ctl: 78, brk: 90, sta: 90 } },
+        { num: 68, name: "최민석", era: "3.20", velo: -5, role: "SP2", throws: "우", arsenal: ["two", "slider", "fork"], pk: { two: 142.3, slider: 134.6, fork: 136.0 }, sig: "투심", tat: { vel: 52, ctl: 64, brk: 62, sta: 86 } },
+        { num: 12, name: "타카다", era: "3.21", velo: -5, role: "SU", throws: "좌", arsenal: ["four", "slider", "two", "change"], pk: { four: 142.7, slider: 128.1, two: 139.5, change: 127.5 }, sig: "직구", tat: { vel: 58, ctl: 62, brk: 58, sta: 64 } },
+        { num: 50, name: "이영하", era: "3.18", velo: -4, role: "CL", throws: "우", arsenal: ["four", "slider", "curve", "fork"], pk: { four: 149.3, slider: 134.7, curve: 120.2, fork: 134.9 }, sig: "직구", tat: { vel: 78, ctl: 56, brk: 82, sta: 66 } },
+        { num: 63, name: "김택연", era: "2.54", velo: -4, role: "SU", throws: "우", arsenal: ["four", "slider", "fork"], pk: { four: 148.7, slider: 135.2, fork: 135.7 }, sig: "직구", tat: { vel: 84, ctl: 58, brk: 80, sta: 62 } }
       ]
     },
     "kbo-kt": {
       lineup: [
-        [17, "배정대", "중견수", 80, 70, 82, 78, 84, 78],
-        [4, "오윤석", "2루수", 78, 64, 74, 76, 78, 72],
-        [3, "로하스", "우익수", 84, 92, 70, 82, 80, 80],
-        [50, "강백호", "1루수", 86, 90, 60, 70, 74, 86],
-        [7, "문상철", "지명타자", 76, 86, 56, 64, 70, 72],
-        [53, "김민혁", "좌익수", 88, 62, 76, 74, 78, 80],
-        [13, "황재균", "3루수", 80, 80, 66, 78, 76, 76],
-        [33, "김상수", "유격수", 78, 58, 72, 82, 84, 78],
-        [22, "장성우", "포수", 78, 78, 44, 80, 80, 74]
+        [3, "최원준", "중견수", 87, 58, 82, 68, 62, 75],
+        [13, "허경민", "3루수", 82, 46, 48, 68, 58, 68],
+        [34, "힐리어드", "좌익수", 62, 94, 68, 64, 60, 66],
+        [22, "장성우", "지명타자", 46, 68, 36, 66, 48, 80],
+        [23, "안현민", "우익수", 64, 74, 56, 58, 42, 88],
+        [10, "김현수", "1루수", 74, 58, 38, 50, 60, 66],
+        [52, "권동진", "유격수", 60, 52, 72, 74, 72, 58],
+        [7, "김상수", "2루수", 68, 36, 40, 70, 86, 70],
+        [45, "한승택", "포수", 50, 40, 40, 74, 78, 50]
       ],
       pitchers: [
-        { num: 1, name: "고영표", era: "3.30", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 84, ctl: 93, brk: 88, sta: 86 } },
-        { num: 60, name: "박영현", era: "2.80", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 95, ctl: 82, brk: 86, sta: 68 } }
+        { num: 1, name: "고영표", era: "3.28", velo: -11, role: "SP1", throws: "우", arsenal: ["change", "two", "curve", "four"], pk: { change: 118.1, two: 133.0, curve: 116.4, four: 133.0 }, sig: "체인지업", tat: { vel: 38, ctl: 88, brk: 80, sta: 90 } },
+        { num: 30, name: "소형준", era: "3.15", velo: -5, role: "SP2", throws: "우", arsenal: ["two", "slider", "change", "curve"], pk: { two: 144.1, slider: 139.2, change: 130.3, curve: 123.6 }, sig: "투심", tat: { vel: 56, ctl: 76, brk: 62, sta: 82 } },
+        { num: 36, name: "데이비스 대니얼", era: "2.13", velo: -5, role: "SP3", throws: "우", arsenal: ["two", "change", "slider"], pk: { two: 144.2, change: 135.7, slider: 133.3 }, sig: "투심", tat: { vel: 58, ctl: 72, brk: 86, sta: 66 } },
+        { num: 60, name: "박영현", era: "2.48", velo: -4, role: "CL", throws: "우", arsenal: ["four", "slider", "change"], pk: { four: 146.8, slider: 133.6, change: 129.5 }, sig: "직구", tat: { vel: 70, ctl: 68, brk: 70, sta: 68 } },
+        { num: 41, name: "손동현", era: "3.57", velo: -4, role: "SU", throws: "우", arsenal: ["four", "fork", "curve", "slider"], pk: { four: 142.1, fork: 123.6, curve: 116.7, slider: 130.4 }, sig: "직구", tat: { vel: 58, ctl: 66, brk: 58, sta: 68 } }
+      ]
+    },
+    "kbo-ssg": {
+      lineup: [
+        [2, "박성한", "유격수", 80, 50, 64, 78, 78, 84],
+        [3, "정준재", "2루수", 66, 40, 74, 64, 68, 64],
+        [5, "구자욱", "좌익수", 89, 76, 76, 70, 62, 83],
+        [14, "최정", "3루수", 64, 93, 50, 72, 66, 74],
+        [32, "김재환", "지명타자", 46, 80, 44, 44, 40, 72],
+        [35, "한유섬", "우익수", 50, 52, 36, 68, 58, 62],
+        [54, "최지훈", "중견수", 58, 56, 82, 66, 66, 52],
+        [47, "전의산", "1루수", 54, 70, 44, 50, 56, 56],
+        [20, "조형우", "포수", 60, 54, 46, 78, 76, 52]
+      ],
+      pitchers: [
+        { num: 33, name: "아빌라", era: "1.44", velo: -4, role: "SP1", throws: "우", arsenal: ["two", "slider", "four", "change"], pk: { two: 151.2, slider: 144.8, four: 152.4, change: 137.1 }, sig: "투심", tat: { vel: 80, ctl: 78, brk: 78, sta: 72 } },
+        { num: 40, name: "김민준", era: "3.56", velo: -5, role: "SP2", throws: "우", arsenal: ["four", "fork", "slider", "curve"], pk: { four: 142.4, fork: 129.0, slider: 129.1, curve: 118.5 }, sig: "직구", tat: { vel: 58, ctl: 68, brk: 58, sta: 70 } },
+        { num: 39, name: "김건우", era: "6.38", velo: -4, role: "SP3", throws: "좌", arsenal: ["four", "slider", "change", "curve"], pk: { four: 143.0, slider: 133.8, change: 128.8, curve: 116.5 }, sig: "직구", tat: { vel: 58, ctl: 42, brk: 56, sta: 82 } },
+        { num: 19, name: "조병현", era: "2.33", velo: -4, role: "CL", throws: "우", arsenal: ["four", "fork", "curve"], pk: { four: 143.9, fork: 129.0, curve: 121.9 }, sig: "직구", tat: { vel: 62, ctl: 66, brk: 82, sta: 64 } },
+        { num: 1, name: "김민", era: "3.36", velo: -4, role: "SU", throws: "우", arsenal: ["two", "slider", "change"], pk: { two: 144.1, slider: 129.6, change: 134.1 }, sig: "투심", tat: { vel: 62, ctl: 66, brk: 72, sta: 68 } }
       ]
     },
     "kbo-lotte": {
       lineup: [
-        [65, "황성빈", "중견수", 80, 56, 92, 76, 80, 74],
-        [9, "고승민", "2루수", 80, 72, 74, 76, 78, 74],
-        [91, "윤동희", "우익수", 86, 82, 78, 82, 82, 82],
-        [29, "레이예스", "지명타자", 88, 84, 60, 66, 70, 76],
-        [7, "나승엽", "1루수", 82, 86, 58, 66, 76, 78],
-        [8, "전준우", "좌익수", 84, 80, 64, 74, 78, 84],
-        [33, "손호영", "3루수", 78, 78, 64, 78, 78, 72],
-        [2, "전민재", "유격수", 76, 58, 82, 80, 80, 72],
-        [27, "유강남", "포수", 76, 78, 44, 80, 80, 74]
+        [0, "황성빈", "중견수", 68, 32, 97, 56, 34, 48],
+        [2, "고승민", "2루수", 70, 66, 54, 60, 54, 58],
+        [29, "레이예스", "좌익수", 91, 66, 48, 52, 38, 58],
+        [25, "한동희", "3루수", 74, 81, 36, 68, 54, 62],
+        [51, "나승엽", "1루수", 68, 56, 48, 50, 42, 66],
+        [91, "윤동희", "우익수", 54, 56, 44, 72, 62, 60],
+        [13, "전민재", "유격수", 64, 50, 56, 78, 86, 50],
+        [28, "손성빈", "포수", 62, 54, 44, 78, 78, 54],
+        [8, "전준우", "지명타자", 46, 46, 36, 40, 40, 46]
       ],
       pitchers: [
-        { num: 34, name: "김원중", era: "3.10", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 92, ctl: 82, brk: 88, sta: 70 } },
-        { num: 21, name: "박세웅", era: "3.90", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 86, brk: 84, sta: 84 } }
+        { num: 31, name: "로드리게스", era: "4.28", velo: -4, role: "SP1", throws: "우", arsenal: ["four", "slider", "curve"], pk: { four: 149.9, slider: 136.2, curve: 129.3 }, sig: "직구", tat: { vel: 76, ctl: 62, brk: 84, sta: 86 } },
+        { num: 21, name: "박세웅", era: "4.64", velo: -3, role: "SP2", throws: "우", arsenal: ["four", "slider", "fork"], pk: { four: 145.0, slider: 131.2, fork: 132.4 }, sig: "직구", tat: { vel: 60, ctl: 60, brk: 58, sta: 84 } },
+        { num: 15, name: "김진욱", era: "4.12", velo: -3, role: "SP3", throws: "좌", arsenal: ["four", "slider", "curve", "change"], pk: { four: 145.0, slider: 133.4, curve: 124.7, change: 131.4 }, sig: "직구", tat: { vel: 60, ctl: 64, brk: 60, sta: 84 } },
+        { num: 56, name: "최준용", era: "3.71", velo: -4, role: "CL", throws: "우", arsenal: ["four", "change", "slider", "curve"], pk: { four: 148.4, change: 135.1, slider: 136.8, curve: 120.1 }, sig: "직구", tat: { vel: 76, ctl: 62, brk: 66, sta: 62 } },
+        { num: 34, name: "김원중", era: "4.91", velo: -4, role: "SU", throws: "우", arsenal: ["four", "fork", "slider", "curve"], pk: { four: 143.3, fork: 131.5, slider: 135.7, curve: 115.0 }, sig: "직구", tat: { vel: 58, ctl: 64, brk: 52, sta: 64 } }
       ]
     },
     "kbo-hanwha": {
       lineup: [
-        [17, "임종찬", "중견수", 78, 70, 84, 76, 78, 72],
-        [8, "안치홍", "2루수", 86, 76, 66, 76, 82, 82],
-        [24, "페라자", "우익수", 82, 90, 70, 82, 78, 76],
-        [20, "채은성", "지명타자", 80, 84, 48, 64, 70, 78],
-        [52, "노시환", "3루수", 82, 93, 56, 80, 76, 78],
-        [33, "김태연", "1루수", 80, 80, 56, 66, 74, 76],
-        [7, "이진영", "좌익수", 82, 72, 82, 78, 80, 78],
-        [10, "심우준", "유격수", 76, 58, 84, 80, 82, 72],
-        [13, "최재훈", "포수", 74, 70, 44, 78, 78, 72]
+        [7, "심우준", "유격수", 64, 46, 76, 74, 64, 56],
+        [51, "문현빈", "좌익수", 74, 64, 60, 52, 42, 68],
+        [8, "노시환", "3루수", 58, 82, 52, 76, 72, 60],
+        [50, "강백호", "지명타자", 62, 87, 50, 40, 40, 64],
+        [59, "허인서", "포수", 58, 77, 46, 86, 82, 56],
+        [25, "김태연", "1루수", 64, 62, 52, 55, 64, 64],
+        [41, "최인호", "중견수", 78, 56, 40, 54, 48, 64],
+        [65, "유민", "우익수", 58, 60, 48, 62, 54, 60],
+        [5, "이도윤", "2루수", 58, 42, 64, 64, 64, 44]
       ],
       pitchers: [
-        { num: 99, name: "류현진", era: "3.50", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 86, ctl: 95, brk: 90, sta: 82 } },
-        { num: 11, name: "문동주", era: "3.80", velo: 1, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 97, ctl: 80, brk: 84, sta: 80 } }
+        { num: 99, name: "류현진", era: "3.88", velo: -6, role: "SP1", throws: "좌", arsenal: ["four", "change", "slider", "curve"], pk: { four: 141.8, change: 126.9, slider: 134.1, curve: 110.4 }, sig: "직구", tat: { vel: 42, ctl: 86, brk: 68, sta: 82 } },
+        { num: 19, name: "왕옌청", era: "3.97", velo: -3, role: "SP2", throws: "좌", arsenal: ["four", "two", "slider"], pk: { four: 144.2, two: 143.7, slider: 123.8 }, sig: "직구", tat: { vel: 58, ctl: 54, brk: 52, sta: 82 } },
+        { num: 29, name: "황준서", era: "5.51", velo: -4, role: "SP3", throws: "좌", arsenal: ["four", "fork", "curve", "slider"], pk: { four: 140.6, fork: 123.1, curve: 108.1, slider: 124.4 }, sig: "직구", tat: { vel: 50, ctl: 46, brk: 56, sta: 60 } },
+        { num: 27, name: "이민우", era: "4.74", velo: -6, role: "CL", throws: "우", arsenal: ["two", "slider", "curve", "four"], pk: { two: 141.9, slider: 136.4, curve: 120.2, four: 141.9 }, sig: "투심", tat: { vel: 42, ctl: 60, brk: 40, sta: 58 } },
+        { num: 58, name: "박상원", era: "4.80", velo: -4, role: "SU", throws: "우", arsenal: ["four", "fork", "slider", "two"], pk: { four: 146.0, fork: 134.4, slider: 135.9, two: 144.9 }, sig: "직구", tat: { vel: 70, ctl: 64, brk: 60, sta: 58 } }
       ]
     },
     "kbo-nc": {
       lineup: [
-        [37, "박건우", "중견수", 88, 80, 76, 78, 82, 82],
-        [2, "박민우", "2루수", 88, 62, 86, 78, 86, 88],
-        [31, "손아섭", "우익수", 90, 70, 60, 72, 76, 86],
-        [22, "데이비슨", "1루수", 78, 94, 56, 68, 72, 72],
-        [36, "권희동", "지명타자", 78, 80, 58, 70, 72, 76],
-        [7, "서호철", "3루수", 78, 76, 66, 78, 76, 72],
-        [53, "한석현", "좌익수", 78, 64, 82, 76, 78, 72],
-        [9, "김주형", "유격수", 78, 66, 80, 82, 82, 72],
-        [25, "김형준", "포수", 76, 76, 46, 82, 80, 72]
+        [2, "박민우", "2루수", 79, 54, 86, 64, 68, 73],
+        [7, "김주원", "유격수", 66, 64, 76, 82, 87, 62],
+        [37, "박건우", "지명타자", 76, 70, 50, 58, 40, 68],
+        [44, "김휘집", "3루수", 68, 74, 52, 68, 60, 66],
+        [25, "김형준", "포수", 54, 74, 40, 82, 80, 56],
+        [23, "천재환", "중견수", 74, 60, 68, 66, 62, 58],
+        [55, "이우성", "좌익수", 72, 52, 48, 60, 60, 52],
+        [14, "최정원", "우익수", 62, 36, 80, 62, 66, 54],
+        [5, "서호철", "1루수", 46, 46, 46, 60, 56, 52]
       ],
       pitchers: [
-        { num: 19, name: "신민혁", era: "3.60", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 88, brk: 84, sta: 82 } },
-        { num: 45, name: "이용준", era: "3.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "change"], tat: { vel: 92, ctl: 80, brk: 84, sta: 76 } }
+        { num: 59, name: "구창모", era: "4.03", velo: -4, role: "SP1", throws: "좌", arsenal: ["four", "slider", "fork", "curve"], pk: { four: 141.2, slider: 129.9, fork: 130.3, curve: 115.6 }, sig: "직구", tat: { vel: 46, ctl: 68, brk: 58, sta: 88 } },
+        { num: 11, name: "토다", era: "5.03", velo: -4, role: "SP2", throws: "우", arsenal: ["four", "slider", "fork"], pk: { four: 144.9, slider: 132.8, fork: 131.0 }, sig: "직구", tat: { vel: 52, ctl: 54, brk: 48, sta: 82 } },
+        { num: 18, name: "신민혁", era: "4.79", velo: -14, role: "SP3", throws: "우", arsenal: ["slider", "change", "four", "fork"], pk: { slider: 129.6, change: 118.7, four: 135.4, fork: 122.1 }, sig: "커터", tat: { vel: 34, ctl: 60, brk: 40, sta: 44 } },
+        { num: 57, name: "전사민", era: "5.43", velo: -3, role: "CL", throws: "우", arsenal: ["two", "slider", "fork"], pk: { two: 146.4, slider: 127.1, fork: 133.6 }, sig: "투심", tat: { vel: 62, ctl: 46, brk: 48, sta: 64 } },
+        { num: 61, name: "배재환", era: "4.93", velo: -4, role: "SU", throws: "우", arsenal: ["four", "slider", "fork"], pk: { four: 144.8, slider: 133.0, fork: 139.8 }, sig: "직구", tat: { vel: 60, ctl: 62, brk: 58, sta: 60 } }
       ]
     },
     "kbo-kiwoom": {
       lineup: [
-        [51, "이주형", "중견수", 84, 76, 82, 78, 80, 78],
-        [3, "김혜성", "2루수", 86, 70, 88, 82, 86, 82],
-        [29, "박수종", "우익수", 76, 66, 80, 76, 76, 70],
-        [24, "최주환", "1루수", 82, 82, 52, 68, 74, 82],
-        [36, "김동엽", "지명타자", 74, 84, 48, 62, 66, 70],
-        [6, "송성문", "3루수", 84, 84, 60, 78, 78, 82],
-        [27, "임지열", "좌익수", 76, 74, 70, 76, 76, 70],
-        [7, "김휘집", "유격수", 76, 72, 74, 82, 80, 72],
-        [42, "김재현", "포수", 74, 70, 46, 80, 78, 70]
+        [14, "서건창", "2루수", 78, 46, 66, 60, 68, 72],
+        [27, "김호령", "중견수", 56, 60, 76, 72, 89, 46],
+        [34, "데이비슨", "1루수", 66, 86, 46, 52, 44, 58],
+        [22, "히우라", "좌익수", 64, 72, 52, 62, 58, 60],
+        [43, "박찬혁", "우익수", 54, 64, 40, 60, 44, 60],
+        [10, "김웅빈", "3루수", 58, 58, 50, 66, 52, 64],
+        [12, "김건희", "포수", 60, 50, 40, 78, 78, 52],
+        [9, "안치홍", "지명타자", 62, 50, 36, 44, 44, 64],
+        ["00", "권혁빈", "유격수", 46, 36, 44, 72, 64, 44]
       ],
       pitchers: [
-        { num: 12, name: "하영민", era: "3.70", velo: 0, arsenal: ["four", "two", "slider", "curve", "change", "fork"], tat: { vel: 88, ctl: 86, brk: 82, sta: 82 } },
-        { num: 38, name: "조상우", era: "2.90", velo: 1, arsenal: ["four", "two", "slider", "curve", "fork"], tat: { vel: 94, ctl: 82, brk: 88, sta: 68 } }
+        { num: 54, name: "알칸타라", era: "3.87", velo: -2, role: "SP1", throws: "우", arsenal: ["four", "fork", "slider"], pk: { four: 149.1, fork: 133.5, slider: 135.9 }, sig: "직구", tat: { vel: 74, ctl: 84, brk: 66, sta: 88 } },
+        { num: 41, name: "안우진", era: "3.54", velo: -4, role: "SP2", throws: "우", arsenal: ["four", "slider", "curve", "change"], pk: { four: 151.2, slider: 140.6, curve: 126.5, change: 134.3 }, sig: "직구", tat: { vel: 90, ctl: 64, brk: 84, sta: 72 } },
+        { num: 50, name: "하영민", era: "4.37", velo: -5, role: "SP3", throws: "우", arsenal: ["four", "fork", "slider"], pk: { four: 143.6, fork: 131.4, slider: 128.8 }, sig: "직구", tat: { vel: 48, ctl: 62, brk: 60, sta: 78 } },
+        { num: 46, name: "원종현", era: "6.19", velo: -3, role: "CL", throws: "우", arsenal: ["four", "slider", "fork", "two"], pk: { four: 145.0, slider: 134.7, fork: 135.1, two: 149.9 }, sig: "직구", tat: { vel: 64, ctl: 62, brk: 44, sta: 58 } },
+        { num: 94, name: "박정훈", era: "5.71", velo: -4, role: "SU", throws: "좌", arsenal: ["two", "slider", "curve", "change"], pk: { two: 143.4, slider: 129.9, curve: 118.4, change: 131.6 }, sig: "투심", tat: { vel: 56, ctl: 46, brk: 46, sta: 64 } }
       ]
     }
   };
@@ -16761,9 +16992,15 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!club) return TEAMS_BASE[isHome ? "home" : "away"];
     if (club.league === "kbo" && KBO_ROSTERS[clubId] && KBO_KITS[clubId]) {
       const k = KBO_KITS[clubId], r = KBO_ROSTERS[clubId];
+      // 15차: KBO 투수 5인(SP1·SP2·SP3·CL·SU) 로스터 — 경기마다 선발(SP1→SP2→SP3)이 로테이션된다
+      const pAll = r.pitchers.map(function (p) { return Object.assign({}, p, { arsenal: (p.arsenal || []).slice() }); });
+      const sps = pAll.filter(function (p) { return p.role === "SP1" || p.role === "SP2" || p.role === "SP3"; });
+      const gNo = (c && c.games != null) ? c.games : 0;
+      const rot = sps.length ? ((gNo + careerHash(clubId + ":" + ((c && c.year) || 1))) % sps.length) : -1;
+      const ordered = sps.length ? [sps[rot]].concat(pAll.filter(function (p) { return p !== sps[rot]; })) : pAll;
       const team = { key: clubId, name: club.short, kor: club.short, main: k.main, dark: k.main, light: k.trim, pants: k.pants, cap: k.cap, trim: k.trim, sb: k.sb,
         lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, avg: p.avg, tat: p.tat }; }),
-        pitchers: r.pitchers.map(function (p) { return Object.assign({}, p, { arsenal: (p.arsenal || []).slice() }); }) };
+        pitchers: ordered };
       return careerSubUserInTeam(c, team, isHome);
     }
     if (club.league === "mlb") {
@@ -16845,6 +17082,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     if (!(S.careerOn && S.career && S.career.league === "kbo")) return 0;
     const t = p && p.tat; if (!t || t.vel == null) return 0;
     return clamp((t.vel - 65) * 0.26, -4, 9);
+  }
+  // 15차: KBO 실제 투수 스텟(제구·구위)을 AI 투구에 소폭 반영 — 커리어 KBO에서만(바로 한 판 0)
+  function careerStarPitchScalars(p) {
+    if (!(S.careerOn && S.career && S.career.league === "kbo")) return null;
+    const t = p && p.tat; if (!t || t.ctl == null) return null;
+    return { ctl: clamp(1 + (t.ctl - 65) * 0.0022, 0.90, 1.10), brk: clamp(1 + (t.brk - 65) * 0.0025, 0.88, 1.12) };
   }
   function careerStarBatScalars(bat) {
     const t = bat && bat.tat; if (!t || t.con == null) return null;
@@ -17050,8 +17293,8 @@ window.addEventListener("unhandledrejection", function(ev) {
         careerCommAdd(c, { src: "야갤", tag: "계약", title: "✍️ [계약서 루머] " + c.name + ", " + names + stay + "… 어디에 사인할까", body: c.pending.verdict === "promoted" ? "상위 무대 영입 오퍼가 도착했다. 계약 기간과 연봉을 따져봐야 한다." : "이적 오퍼가 쏟아진다. 잔류가 유리할까, 이적이 나을까.", comments: ["연봉 보고 가자", "주전 보장되는 곳으로"] });
       }
     }
-    if (c.league === "kbo" && careerOvr(c) >= 75 && careerCommFlag(c, "mlb:" + (c.year || 1))) {
-      careerCommAdd(c, { src: "뉴스", tag: "MLB", title: "[스카우트 포착] MLB 구단 스카우트, " + c.name + " 집중 관찰", body: "메이저리그 수개 구단 스카우트가 최근 경기 직관 명단에 이름을 올렸다. 포스팅 요건(OVR 72+)을 이미 넘긴 상태.", comments: ["메이저 가서도 통할까", "포스팅 가즈아"] });
+    if (c.league === "kbo" && careerOvr(c) >= 82 && careerKboSeasonNo(c) >= CAREER_MLB_SEASONS && careerCommFlag(c, "mlb:" + (c.year || 1))) {
+      careerCommAdd(c, { src: "뉴스", tag: "MLB", title: "[스카우트 포착] MLB 구단 스카우트, " + c.name + " 집중 관찰", body: "메이저리그 수개 구단 스카우트가 최근 경기 직관 명단에 이름을 올렸다. 포스팅 요건(KBO " + CAREER_MLB_SEASONS + "시즌+ · OVR 82+ · S/A급 성적)을 넘긴 상태.", comments: ["메이저 가서도 통할까", "포스팅 가즈아"] });
     }
   }
   function careerCommEnsure(c) {
@@ -17085,7 +17328,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     }
     if (m && m.status === "none") pool.push({ src: "엠팍", tag: "병역", title: c.name + " 병역 선택은? — \"" + (m.defer ? "아시안게임 간다는데" : "아직 미정") + "\"", body: "팬들은 빠른 정리를 바라는 분위기. OVR " + careerOvr(c) + ".", comments: ["아시안게임 금메달 가자", "상무도 좋은 선택"] });
     if (m && (m.status === "sangmu" || m.status === "active")) pool.push({ src: "뉴스", tag: "병역", title: c.name + (m.status === "sangmu" ? " 상무 복무 중… 구단 \"돌아오면 바로 쓴다\"" : " 현역 복무 중… 복귀 날짜만 기다린다"), body: "복무 중 기량 유지가 관건이다.", comments: ["얼른 돌아와", "건강하게 제대해"] });
-    if (c.league === "kbo" && careerOvr(c) >= 72) pool.push({ src: "뉴스", tag: "MLB", title: "MLB 포스팅 가능성? — " + c.name + " 스카우트 관심", body: "포스팅 요건 OVR 72를 넘긴 상태. 시즌 성적이 관건.", comments: ["메이저 가자!", "포스팅 금액 궁금하다"] });
+    if (c.league === "kbo" && careerOvr(c) >= 82) pool.push({ src: "뉴스", tag: "MLB", title: "MLB 포스팅 가능성? — " + c.name + " 스카우트 관심", body: "포스팅 요건 OVR 82를 넘긴 상태. KBO " + CAREER_MLB_SEASONS + "시즌 이상과 S/A급 성적이 관건.", comments: ["메이저 가자!", "포스팅 금액 궁금하다"] });
     const recentTitles = (c.community || []).slice(0, 4).map(function (p) { return p.title; });
     const fresh = pool.filter(function (p) { return recentTitles.indexOf(p.title) < 0; });
     const cand = fresh.length ? fresh : pool;
@@ -17194,7 +17437,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     else reqHtml = careerMlbGoals(c).map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(c.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기")}</em></div></div>`).join("");
     const hist = (c.history || []).slice(-6).map((h) => `<span>${careerHistYearText(h)} · ${careerClubShort(h.club)} · <em>${h.grade}</em> ${h.score}${h.next && h.next !== h.club ? " → " + careerClubShort(h.next) : ""}</span>`).join("");
     const hsNow = c.league === "hs", hsG = hsNow ? Math.min(CAREER_HS_YEARS, c.year || 1) : 0;
-    const goalTitle = c.league === "mlb" ? "MLB 도전 목표" : (hsNow ? (hsG >= CAREER_HS_YEARS ? "KBO 드래프트 심사 (고교 3학년 졸업)" : ("KBO 드래프트 조건 — 고교 " + hsG + "학년 · 3학년 졸업 때 심사")) : (L.goal + " 승급 심사"));
+    const goalTitle = c.league === "mlb" ? "MLB 도전 목표" : (hsNow ? (hsG >= CAREER_HS_YEARS ? "KBO 드래프트 심사 (고교 3학년 졸업)" : ("KBO 드래프트 조건 — 고교 " + hsG + "학년 · 3학년 졸업 때 심사")) : (c.league === "kbo" ? ("MLB 포스팅 심사 — KBO " + CAREER_MLB_SEASONS + "시즌+ · OVR " + CAREER_OVR_REQ.kbo + "+ · S/A급") : (L.goal + " 승급 심사")));
     const lockNote = hsNow ? "고교는 이적 없음 · 1·2학년은 진급만, 3학년 졸업 결산 때 KBO 드래프트 · 시즌 중에는 클럽/학교 변경 불가"
       : "1년(시즌 결산)마다만 재계약/이적 계약서 사인 · 시즌 중에는 클럽 변경 불가";
     if (!c.pending) out += `<div class="hub-card hb-goal">` +
@@ -17563,7 +17806,8 @@ window.addEventListener("unhandledrejection", function(ev) {
       const hsNow = c.league === "hs", hsG = hsNow ? Math.min(CAREER_HS_YEARS, c.year || 1) : 0;
       const goalTxt = hsNow ? (hsG >= CAREER_HS_YEARS ? "KBO 드래프트 심사 (고교 3학년 졸업)" : ("KBO 드래프트 조건 — 고교 " + hsG + "학년 · 3학년 졸업 때 심사")) : (L.goal + " 조건");
       const reqNote = hsNow ? (hsG >= CAREER_HS_YEARS ? ("졸업 시즌 결산 — 성적 AND 실력(OVR " + CAREER_OVR_REQ.hs + "+) 충족 시 KBO 드래프트 지명 · 미달 시 현 고교에서 재도전") : "1·2학년은 진급만 (드래프트·전학/이적 없음) · 3학년 졸업 결산에서만 KBO 드래프트")
-        : ("심사까지 " + Math.max(0, L.games - c.games) + "경기 · 성적 AND 실력(OVR " + CAREER_OVR_REQ[c.league] + "+) 충족 시 승격 · 못 채우면 " + L.stay);
+        : (c.league === "kbo" ? ("심사까지 " + Math.max(0, L.games - c.games) + "경기 · KBO " + CAREER_MLB_SEASONS + "시즌+ AND OVR " + CAREER_OVR_REQ.kbo + "+ AND 시즌 등급 S/A AND 세부 지표 충족 시 MLB 포스팅 · 못 채우면 " + L.stay)
+          : ("심사까지 " + Math.max(0, L.games - c.games) + "경기 · 성적 AND 실력(OVR " + CAREER_OVR_REQ[c.league] + "+) 충족 시 승격 · 못 채우면 " + L.stay));
       right += `<div class="cs-sub">${goalTxt} <span>${c.games}/${L.games}경기</span></div>` + reqs.map(reqRowHtml).join("") +
         `<div class="cs-note">${reqNote}</div>`;
     } else {
@@ -17707,7 +17951,7 @@ window.addEventListener("unhandledrejection", function(ev) {
   window.__BB = {
     S: S, cam: cam, particles: particles,
     engine: { get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera3; }, get ok() { return engineOK; }, RIGS: RIGS, ENG: ENG, debugCam: debugCam, get fenceShake() { return fenceShake; }, get fenceDeform() { return fenceDeform; } },
-    startMode: startMode, tick: tick, render: render,
+    startMode: startMode, tick: tick, render: render, showCallout: showCallout, showBanner: showBanner,
     onFieldTap: onFieldTap, onActionBtn: onActionBtn,
     judgeUserSwing: judgeUserSwing, startGauge: startGauge, resolveGaugeTap: resolveGaugeTap,
     finishGauge: finishGauge, setAimFromScreen: setAimFromScreen,
@@ -17718,7 +17962,7 @@ window.addEventListener("unhandledrejection", function(ev) {
     perf: perf, QUALITY_CFG: QUALITY_CFG, applyQuality: applyQuality, cycleQuality: cycleQuality,
     setPaused: setPaused, togglePause: togglePause, isPaused: function () { return !!S.paused; },
     _q: { groundSurface: groundSurface, stepGroundBall: stepGroundBall, predictGroundThrough: predictGroundThrough, canSlideToBase: canSlideToBase, isLowLineDrive: isLowLineDrive },
-    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, syncFielders: syncFielders, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
+    _internals: { inZone: inZone, zoneCell: zoneCell, gradeFromPos: gradeFromPos, makeBattedBall: makeBattedBall, decideAiBatter: decideAiBatter, predictCross: predictCross, predictHR: predictHR, simulateBattedFlight: simulateBattedFlight, cancelBatFlip: cancelBatFlip, predictHitRead: predictHitRead, startBattedBall: startBattedBall, updatePlay: updatePlay, releaseAiPitch: releaseAiPitch, chooseAiPitchKey: chooseAiPitchKey, beginThrow: beginThrow, resolveThrowArrival: resolveThrowArrival, onCatch: onCatch, onHomeRun: onHomeRun, updateCamera: updateCamera, updateFieldersAI: updateFieldersAI, onBattedBallFx: onBattedBallFx, syncFielders: syncFielders, camInfo: function () { return { cat: camCat, goal: { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }, cur: { px: cam.px, py: cam.py, pz: cam.pz } }; } }
   };
   window.__BB.rtts = {
     setPos: rttsSetPos, throwTo: rttsThrowInput, dive: rttsDive, skip: rttsSkip,
@@ -17749,7 +17993,12 @@ window.addEventListener("unhandledrejection", function(ev) {
     start: startCareerGame, exit: exitToTitle, quick: startQuickGame,
     apply: careerApplyGame, showResult: showCareerResult, hideResult: hideCareerResult,
     lastResult: function () { return careerResult; },
-    muls: function () { return { pitch: leaguePitchMul(), power: leaguePowerMul(), run: leagueRunMul(), vel: careerStatMul("vel"), ctl: careerStatMul("ctl"), brk: careerStatMul("brk"), sta: careerStatMul("sta"), spd: careerStatMul("spd"), arm: careerStatMul("arm"), fld: careerStatMul("fld"), con: careerStatMul("con"), pow: careerStatMul("pow"), eye: careerStatMul("eye") }; },
+    muls: function () { return { pitch: leaguePitchMul(), brk: leagueBrkMul(), contact: leagueContactMul(), power: leaguePowerMul(), field: leagueFieldMul(), run: leagueRunMul(), vel: careerStatMul("vel"), ctl: careerStatMul("ctl"), brkStat: careerStatMul("brk"), sta: careerStatMul("sta"), spd: careerStatMul("spd"), arm: careerStatMul("arm"), fld: careerStatMul("fld"), con: careerStatMul("con"), pow: careerStatMul("pow"), eye: careerStatMul("eye") }; },
+    leagueMuls: function () { return { pitch: leaguePitchMul(), brk: leagueBrkMul(), contact: leagueContactMul(), power: leaguePowerMul(), field: leagueFieldMul(), run: leagueRunMul() }; },
+    kboSeasons: function () { return career ? careerKboSeasons(career) : 0; },
+    kboTeam: function (id, games) { const cc = career || { pos: "SS", name: "테스트", year: 1, games: 0 }; const c2 = Object.assign({}, cc, { games: games != null ? games : (cc.games || 0) }); return careerTeamObject(id, false, c2); },
+    teamsRef: function () { return TEAMS; },
+    mlbReq: function () { return { seasons: CAREER_MLB_SEASONS, ovr: CAREER_OVR_REQ.kbo, grades: CAREER_MLB_GRADES.slice() }; },
     statMuls: function () { const o = {}; ["con", "pow", "spd", "arm", "fld", "eye", "vel", "ctl", "brk", "sta"].forEach((k) => { o[k] = careerStatMul(k); }); return o; },
     statMul: careerStatMul, statVal: careerStatVal,
     stats: function () { return career ? career.stats : null; },
@@ -17796,10 +18045,10 @@ window.addEventListener("unhandledrejection", function(ev) {
     commMore: function () { const p = careerCommMore(career); renderCareerHub(); return p; },
     chooseHub: careerClubPickFromHub,
     kboKits: function () { return JSON.parse(JSON.stringify(KBO_KITS)); },
-    kboRoster: function (id) { const r = KBO_ROSTERS[id]; return r ? { lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye }; }), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta }; }) } : null; },
+    kboRoster: function (id) { const r = KBO_ROSTERS[id]; return r ? { lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye }; }), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, era: p.era, velo: p.velo, role: p.role, throws: p.throws, arsenal: (p.arsenal || []).slice(), sig: p.sig, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta }; }) } : null; },
     teams: function () { return { home: { key: TEAMS.home.key, name: TEAMS.home.name, main: TEAMS.home.main, cap: TEAMS.home.cap, trim: TEAMS.home.trim, lineup: TEAMS.home.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.home.pitchers.map(function (p) { return p.name; }) }, away: { key: TEAMS.away.key, name: TEAMS.away.name, main: TEAMS.away.main, cap: TEAMS.away.cap, trim: TEAMS.away.trim, lineup: TEAMS.away.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.away.pitchers.map(function (p) { return p.name; }) } }; },
     baseTeamKeys: function () { return { home: TEAMS_BASE.home.key, away: TEAMS_BASE.away.key }; },
-    starPitchKmh: careerStarPitchKmh, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
+    starPitchKmh: careerStarPitchKmh, starPitchScalars: careerStarPitchScalars, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
     refreshHub: renderCareerHub
   };
 
