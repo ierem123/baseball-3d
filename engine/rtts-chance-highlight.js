@@ -130,18 +130,21 @@ function rttsRollChance() {
   if (pos === "SS" || pos === "2B" || pos === "3B" || pos === "1B") {
     // 8차 후속: 느린 내야안타성 약한 땅볼은 전체 찬스의 ~6%만 남긴다 (나머지는 바닥을 강하게 때리는 하드 찹퍼·원바운드 땅볼)
     const weak = Math.random() < 0.06;
+    // 20차: "유격수 같은거 할때 뜬공이 좀 뒤에 나와도 재밌을듯" — 내야수 뒤쪽·내외야 사이로 떨어지는 텍사스(블룹) 뜬공
+    //   SS·2B·3B 찬스의 약 19% (1루수 제외 — 1루 뒤는 파울 지역에 가깝다)
+    if (pos !== "1B" && r < 0.19) return { pos: pos, kind: "texas" };
     // 3차: 병살 피벗(릴레이) 찬스 — 1루 주자 + 0/1사에서 옆 내야수가 땅볼을 잡아 2루 커버한 나에게 송구
     //   · SS ← 2B(4-6-3) · 2B ← SS(6-4-3) 또는 3B(5-4-3)
     if (S.bases[0] && S.outs < 2 && r < 0.34) {
-      if ((pos === "SS" || pos === "2B") && r < 0.16) {
+      if ((pos === "SS" || pos === "2B") && r < 0.26) {
         const feeder = pos === "SS" ? 1 : (Math.random() < 0.5 ? 2 : 3);
         return { pos: pos, kind: "pivot", feeder: feeder };
       }
       return { pos: pos, kind: "dp", weak: weak };
     }
-    if (r < 0.58) return { pos: pos, kind: "ground", weak: weak };
-    if (r < 0.74) return { pos: pos, kind: "hard", weak: weak };
-    if (r < 0.89) return { pos: pos, kind: "liner" };
+    if (r < 0.54) return { pos: pos, kind: "ground", weak: weak };
+    if (r < 0.68) return { pos: pos, kind: "hard", weak: weak };
+    if (r < 0.83) return { pos: pos, kind: "liner" };
     return { pos: pos, kind: "pop" };
   }
   if (pos === "LF" || pos === "CF" || pos === "RF") {
@@ -408,6 +411,11 @@ function hlApplyBatEvent(ev, runs) {
     else if (ev === "b3") { b.h++; b.b3++; b.rbi += r; }
     else if (ev === "hr") { b.h++; b.hr++; b.rbi += Math.max(1, r); }
     else { b.rbi += r; }
+  }
+  // 20차: 타자 실시간 스텟 XP — 안타·2루타·3루타·홈런·볼넷·삼진·범타
+  if (typeof careerXpEvent === "function") {
+    const _xpEv = ev === "bb" ? "walk" : (ev === "so" ? "strikeout" : (ev === "hr" ? "hr" : (ev === "b2" ? "double" : (ev === "b3" ? "triple" : (ev === "h1" ? "single" : (ev === "sf" ? "sac_fly" : "out_contact"))))));
+    careerXpEvent(_xpEv);
   }
   hlBadgeUpdate();
 }
@@ -791,6 +799,20 @@ function rttsChanceAccept(exit, launch, spray, pos, meIdx, kind, ch) {
     return launch >= 34 && Math.hypot(sh.x, sh.z - 0.26) <= 8.6;
   }
   if (meIdx <= 3) {
+    if (ch.kind === "texas") {
+      // 20차: 텍사스 블룹 — 내야수 뒤쪽·내외야 사이에 떨어지는 느린 뜬공(뒤로 달려가 잡는 손맛). 기존 AI/수동 감속·포구 반경과 그대로 호환
+      if (launch < 28 || launch > 52) return false;
+      const rad = Math.hypot(sh.x, sh.z);
+      if (rad > 46.0 || rad < 26) return false;                     // 내외야 사이(내야수가 뒤로 쫓을 수 있는 범위)
+      if (sh.z > 44.0) return false;                                 // 46m 경계(외야수 추격 전환)와 여유 — 챠서가 내야수로 고정되게
+      const ac = rttsAirChaserOf(sh.x, sh.z);
+      if (ac.idx !== meIdx) return false;
+      const me = S.fielders[meIdx];
+      const dz = sh.z - me.hz, dx = sh.x - me.hx;
+      if (dz < 1.0 || dz > 16.5) return false;                       // 내야수 뒤쪽
+      if (Math.abs(dx) > 10.5) return false;
+      return ac.d <= 12.5 && ac.d + 0.5 <= ac.second;
+    }
     if (launch >= 8) {
       const ac = rttsAirChaserOf(sh.x, sh.z);
       if (ac.idx !== meIdx) return false;
@@ -832,6 +854,10 @@ function rttsChanceBall(ch) {
     } else if (ch.kind === "hard") {
       // 8차 후속: 강한 하드 찹퍼 — 음의 발사각(-18°~-8°)으로 바닥을 강하게 때려 높게 튀는 원바운드(표시 115~155 km/h), 좌우로 넓게 빠지는 코스
       mk = () => ({ exit: 45 + Math.random() * 16, launch: -18 + Math.random() * 10, spray: clamp(ang + j() * 24, -42, 42) });
+    } else if (ch.kind === "texas") {
+      // 20차: 텍사스 블룹 — 똑 떨어지는 느린 뜬공(실제 타구 시작 z≈0.5 기준: SS/2B exit 32~35.5 → 낙하 z 38~45 · 3B exit 28~32 → z 24~30)
+      if (pos === "3B") mk = () => ({ exit: 28 + Math.random() * 4.0, launch: 34 + Math.random() * 12, spray: clamp(ang + j() * 8, -45, 45) });
+      else mk = () => ({ exit: 32 + Math.random() * 3.5, launch: 34 + Math.random() * 12, spray: clamp(ang + j() * 8, -45, 45) });
     } else if (ch.kind === "liner") mk = () => ({ exit: 30 + Math.random() * 12, launch: 3 + Math.random() * 12, spray: clamp(ang + j() * 20, -42, 42) });
     else if (ch.kind === "pop") mk = () => ({ exit: 26 + Math.random() * 10, launch: 47 + Math.random() * 15, spray: ang + j() * 14 });
     // ground / dp: 하드 원바운드 땅볼 — 음의 발사각(-16°~-2°) + 출구속도 33~46 m/s(표시 95~132 km/h), 3-유간·유-2간·선상까지 좌우로 넓게
@@ -848,7 +874,7 @@ function rttsChanceBall(ch) {
     else if (ch.kind === "deep") mk = () => ({ exit: 44 + Math.random() * 9, launch: 27 + Math.random() * 9, spray: ang + j() * 10 });
     else mk = () => ({ exit: 42 + Math.random() * 8, launch: 24 + Math.random() * 9, spray: ang + j() * 9 });
   }
-  const tries = (ch.kind === "assist" || ch.kind === "pivot") ? 220 : 70;
+  const tries = (ch.kind === "assist" || ch.kind === "pivot") ? 220 : (ch.kind === "texas" ? 160 : 70);
   const _pm = leaguePowerMul();   // 4차: 리그별 AI 타자 파워 — 도달 판정도 같은 출구속도로
   for (let n = 0; n < tries; n++) {
     const c = mk();

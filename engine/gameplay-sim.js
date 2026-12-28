@@ -89,6 +89,10 @@ const S = {
   pitcher: { x: 0, z: MOUND_Z, tx: 0, tz: MOUND_Z, speed: 9.4, yaw: Math.PI, diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 },
   batSwing: 0, pitchAnim: 0, throwAnim: 0, batterLeftBox: false, swingToContact: 0, swingRate: 0,
   zoneMark: null,
+  pitchMarks: [],           // 20차: ABS 투구 통과 지점 원 마커(스트라이크=노랑 · 볼=초록) — 타석이 바뀌면 초기화
+  timeScale: 1,             // 20차: 정밀 송구 슬로우 모션 게임 타임스케일(평시 1)
+  preciseThrow: true,       // 20차: 더쇼 스타일 정밀 송구 ON/OFF(localStorage baseball3d_v26_precise_throw)
+  rttsAim: null,            // 20차: 정밀 송구 조준 상태 { base, t, dur, ax, ay, ... }
   shake: 0, hitStop: 0,
   gameOver: false,
   paused: false,
@@ -369,7 +373,7 @@ function startMode(m) {
   S.gaugeT = 0; S.gaugeGrade = null; S.gaugeWf = 1;
   S.aiApproach = null;
   S.fatigueShown = false;
-  S.zoneMark = null; S.shake = 0; S.hitStop = 0; hitStop = 0;
+  S.zoneMark = null; S.pitchMarks = []; S.rttsAim = null; S.timeScale = 1; S.shake = 0; S.hitStop = 0; hitStop = 0;
   S.batSwing = 0; S.batRecover = 0; S.pitchAnim = 0; S.throwAnim = 0; S.batterLeftBox = false;
   S.swingToContact = 0; S.swingRate = 0;
   S.hitStreak = 0; S.kStreak = 0;
@@ -438,6 +442,7 @@ function beginAtBat() {
   S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
   S.ball.backSpin = 0; S.ball.sideSpin = 0; S.ball.wx = S.ball.wy = S.ball.wz = 0; S.ball.qSpin = false;
   S.zoneMark = null;
+  S.pitchMarks = [];   // 20차: ABS 통과 지점 마커 — 새 타석에서 초기화
   S.play = null;
   if (S.toss) S.toss = null;
   resetFielders(); resetPitcher();
@@ -865,6 +870,7 @@ function judgeUserSwing() {
 
   if (grade === "MISS") {
     S.whiffPending = true;
+    if (typeof careerXpEvent === "function") careerXpEvent(inZ ? "swing_miss" : "chase_ball");
     showCallout("헛스윙!", tRem > 0 ? "EARLY · 너무 빨랐어요" : "LATE · 너무 늦었어요", "#ff6b6b", 800);
     if (S.pitchInfo && S.pitchInfo.crossed) after(0.04, resolveWhiffIfPending);
     return;
@@ -876,12 +882,14 @@ function judgeUserSwing() {
     const _zoneEye = hlBatOn() ? hlStatMul("eye") : 1;   // 7차→8차: 커리어 하이라이트 타석 — 선구안 존 경계 보정(커브)
     if (outDist > 0.08 * _zoneEye) {
       S.whiffPending = true;
+      if (typeof careerXpEvent === "function") careerXpEvent("chase_ball");
       showCallout("헛스윙!", "존에서 너무 먼 볼", "#ff6b6b", 800);
       if (S.pitchInfo && S.pitchInfo.crossed) after(0.04, resolveWhiffIfPending);
       return;
     }
     // borderline pitch just outside the corner → foul
     showCallout(grade, guessHit ? "게스 적중!" : "보더라인 · 파울", gradeColor(grade), 800);
+    if (typeof careerXpEvent === "function") careerXpEvent("foul_cut");
     const params = makeBattedBall({ q: 0.25, type: type, inZone: false, guessHit: false, tErr: tRem, px: px, py: py, forceFoul: true });
     params.foulContact = true; params.cx = px; params.cy = py;
     scheduleContact(tRem, params);
@@ -892,6 +900,8 @@ function judgeUserSwing() {
   const q = clamp(quality + (guessHit ? 0.06 : 0) + _conShift, 0, 1.05);
   let forceFoul = false;
   if (q < 0.4 && Math.random() < 0.42 / (1 + _conShift * 2.2)) forceFoul = true;
+  // 20차: 실시간 스텟 XP — 파울 커트 / 정타(PERFECT·GREAT·GOOD) 이벤트
+  if (typeof careerXpEvent === "function") careerXpEvent(forceFoul ? "foul_cut" : (grade === "PERFECT" ? "perfect_contact" : (grade === "GREAT" ? "great_contact" : "good_contact")));
   showCallout(grade + (guessHit ? " · 적중!" : ""), guessHit ? "게스 적중 보너스!" : "타이밍 타격", gradeColor(grade), 800);
   if (grade === "PERFECT") buzz([20, 20, 30]);
   const params = makeBattedBall({ q: q, type: type, inZone: true, guessHit: guessHit, tErr: tRem, px: px, py: py, forceFoul: forceFoul });
@@ -1349,6 +1359,7 @@ function updatePitchFlight(dt) {
       info.crossed = true;
       const px = b.x, py = b.y, inZ = inZone(px, py);
       S.zoneMark = { x: px, y: py, strike: inZ, until: S.t + 0.95 };
+      pushPitchMark(px, py, inZ);
       // the pitch keeps flying into the catcher's mitt — the verdict drops as the leather pops
       const mt = S.mitt || mittBegin(b, info, -0.04, 0.84);
       if (plan && plan.swing && !plan.contact) {
@@ -1370,8 +1381,8 @@ function updatePitchFlight(dt) {
     if (b.z < -3.6 && !info.crossed) {
       info.crossed = true;
       if (plan && plan.swing && !plan.contact) resolveStrike("헛스윙!", null);
-      else if (inZone(b.x, b.y)) resolveStrike("스트라이크!", null);
-      else resolveBall();
+      else if (inZone(b.x, b.y)) { pushPitchMark(b.x, b.y, true); resolveStrike("스트라이크!", null); }
+      else { pushPitchMark(b.x, b.y, false); resolveBall(); }
     }
     return;
   }
@@ -1385,6 +1396,7 @@ function updatePitchFlight(dt) {
     info.crossed = true;
     const px = b.x, py = b.y, inZ = inZone(px, py);
     S.zoneMark = { x: px, y: py, strike: inZ, until: S.t + 0.95 };
+    pushPitchMark(px, py, inZ);
     const mt = S.mitt || mittBegin(b, info, -0.04, 0.84);
     if (S.userSwung) {
       // the swing missed — the pitch still runs into the leather before the call (handled at the catch)
@@ -1408,8 +1420,8 @@ function updatePitchFlight(dt) {
   if (b.z < -3.6 && !info.crossed) {
     info.crossed = true;
     if (S.userSwung) resolveWhiffIfPending();
-    else if (inZone(b.x, b.y)) resolveStrike("스트라이크!", null);
-    else resolveBall();
+    else if (inZone(b.x, b.y)) { pushPitchMark(b.x, b.y, true); resolveStrike("스트라이크!", null); }
+    else { pushPitchMark(b.x, b.y, false); resolveBall(); }
   }
 }
 
@@ -1417,6 +1429,12 @@ function updatePitchFlight(dt) {
 // Pitch results: ball / strike / walk
 // ─────────────────────────────────────────────────────────────
 function logEvent(ev) { if (!S.events) S.events = []; S.events.push(ev); if (S.events.length > 120) S.events.shift(); }
+// 20차: ABS 투구 통과 지점 기록(px, py = 홈플레이트 평면 통과 좌표) — 스트라이크=노랑 · 볼=초록 원 마커
+function pushPitchMark(px, py, inZ) {
+  if (!S.pitchMarks) S.pitchMarks = [];
+  S.pitchMarks.push({ x: px, y: py, strike: !!inZ, t: S.t });
+  if (S.pitchMarks.length > 9) S.pitchMarks.shift();
+}
 function resolveStrike(title, sub) {
   if (S.phase === "dead" || S.phase === "over" || S.phase === "break") return;
   S.phase = "dead";
@@ -1430,6 +1448,7 @@ function resolveStrike(title, sub) {
   if (S.strikes >= 3) {
     S.outs++; S.balls = 0; S.strikes = 0;
     if (hlBatOn()) hlApplyBatEvent("so", 0);   // 7차: 하이라이트 내 타석 삼진 기록
+    if (isRttsP() && typeof careerXpEvent === "function") careerXpEvent("pitch_k");   // 20차: 투수 커리어 삼진 → 제구·구위↑
     if (S.mode === "pitch") S.points += 120;
     if (S.st) { if (S.mode === "bat") S.st.kBat++; else S.st.kPitch++; if (title.indexOf("헛스윙") >= 0) { if (S.mode === "bat") S.st.kBatSwing++; else S.st.kPitchSwing++; } else { if (S.mode === "bat") S.st.kBatLook++; else S.st.kPitchLook++; } }
     const kToss = S.mode === "pitch";
@@ -1451,6 +1470,7 @@ function resolveStrike(title, sub) {
     }
   } else {
     showBanner(title, (sub ? sub + " · " : "") + `S ${S.strikes}`, 820);
+    if (isRttsP() && typeof careerXpEvent === "function") careerXpEvent("pitch_strike");   // 20차: 투수 커리어 스트라이크 → 제구↑
     {
       const _pn2 = commPitchName(), _bn2 = commBatter(), _pt2 = commPitcher();
       if (title.indexOf("헛스윙") >= 0) {
@@ -1473,6 +1493,7 @@ function resolveBall() {
   playSound("ball");
   updateHUD();
   if (S.balls >= 4) {
+    if (isRttsP() && typeof careerXpEvent === "function") careerXpEvent("pitch_walk");   // 20차: 투수 커리어 볼넷 → 제구 소폭↓
     if (S.mode === "pitch") {
       // 4볼: 포수가 미트에서 공을 꺼내 투수에게 짧게 토스한 뒤(삼진 토스 재사용) 타자가 1루로 걸어간다 —
       // 미트 속 공이 허공에서 뚝 사라지지 않게 이어지는 마무리 템포(타자 모드는 기존 0.62s 유지)
@@ -1485,6 +1506,10 @@ function resolveBall() {
     }
   } else {
     showBanner("볼!", `B ${S.balls} · S ${S.strikes}`, 720);
+    if (typeof careerXpEvent === "function") {
+      if (isRttsP()) careerXpEvent("pitch_ball");            // 투수 커리어 볼 → 제구 소폭↓
+      else if (S.mode === "bat") careerXpEvent("take_ball");   // 20차: 타자 커리어 — 볼을 침착하게 지켜봄 → 선구안↑
+    }
     {
       const _pi = S.pitchInfo;
       const _where = (_pi && _pi.py > ZONE.yT) ? "높게" : ((_pi && _pi.py < ZONE.yB) ? "낮게" : "존을 벗어나");

@@ -87,6 +87,8 @@
         <button class="pos-chip" data-pos="C">C</button>
       </div>
       <div class="rtts-stat" id="rtts-stat">SS #2 박선우 · 처리 0 · 실책 0 · 병살 0</div>
+      <!-- 20차: 정밀 송구 인게임 소형 토글 -->
+      <button class="rtts-precise-chip" id="rtts-precise-toggle" type="button">🎯 정밀 송구 ON</button>
     </div>
 
     </div>
@@ -95,6 +97,8 @@
   <button class="rtts-skip hidden" id="rtts-skip">다음 플레이 ⏭</button>
   <div class="rtts-toast" id="rtts-toast"></div>
   <div class="rtts-sim" id="rtts-sim"></div>
+  <!-- 20차: 커리어 모드 실시간 스텟 XP 성장 토스트 (MLB The Show RTTS Dynamic Progression 스타일) -->
+  <div class="xp-toasts" id="xp-toasts" aria-live="polite"></div>
 
   <!-- 8차 후속: 하이라이트 스킵 전환 오버레이 (수비 화면·조작 숨김 · 점수·이닝·스킵 요약·진행률만) -->
   <div class="hl-sim-cover" id="hl-sim-cover" aria-hidden="true">
@@ -316,6 +320,11 @@
             <span class="set-label">소리</span>
             <div class="seg-pick" id="set-sound"><button data-s="1">켜짐</button><button data-s="0">꺼짐</button></div>
           </div>
+          <!-- 20차: 더쇼 스타일 정밀 송구 ON/OFF -->
+          <div class="set-row">
+            <span class="set-label">정밀 송구</span>
+            <div class="seg-pick" id="set-precise-throw"><button data-p="1">켜짐</button><button data-p="0">꺼짐</button></div>
+          </div>
           <div class="set-row">
             <span class="set-label">커리어 초기화</span>
             <button class="reset-btn" id="set-reset-btn">초기화</button>
@@ -330,13 +339,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.18</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.19</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.18</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.19</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -407,6 +416,30 @@
       <div class="sm-title" id="sm-title"></div>
       <div class="sm-body" id="sm-body"></div>
       <button class="primary-btn" id="sm-ok-btn" type="button">확인</button>
+    </div>
+  </div>
+
+  <!-- 20차: 자동 시뮬 "다다다닥" 라이브 티커 모달 -->
+  <div class="live-sim-modal" id="live-sim-modal" role="dialog" aria-modal="true" aria-label="자동 시뮬 라이브">
+    <div class="ls-card">
+      <div class="ls-head"><span class="ls-kicker">⏩ LIVE</span><span class="ls-count" id="ls-count">1차전 / 144</span></div>
+      <div class="ls-title" id="ls-title">⏩ 자동 시뮬 라이브</div>
+      <div class="ls-score-row">
+        <div class="ls-score" id="ls-score">…</div>
+        <span class="ls-res" id="ls-res"></span>
+      </div>
+      <div class="ls-prog"><div class="ls-prog-bar"><div class="ls-prog-fill" id="ls-prog-fill"></div></div><span class="ls-prog-text" id="ls-prog-text">0 / 0</span></div>
+      <div class="ls-log" id="ls-log"></div>
+      <div class="ls-stand" id="ls-stand"></div>
+      <div class="ls-stats">
+        <div class="ls-stat-row" id="ls-bat"></div>
+        <div class="ls-stat-row pit" id="ls-pit"></div>
+      </div>
+      <div class="ls-summary hidden" id="ls-summary"></div>
+      <div class="ls-actions">
+        <button class="ls-skip-btn" id="ls-skip-btn" type="button">⚡ 즉시 끝내기</button>
+        <button class="primary-btn ls-ok-btn hidden" id="ls-ok-btn" type="button">확인</button>
+      </div>
     </div>
   </div>
 

@@ -963,7 +963,7 @@ function releaseThrow(holderIdx) {
   const tp = throwDestPos(play);
   f.throwFollowT = 0.30;
   f.throwYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
-  const spd = ((holderIdx <= 3 || holderIdx === 7) ? 31.5 : 32.5) * (play.throwFactor || 1);
+  let spd = ((holderIdx <= 3 || holderIdx === 7) ? 31.5 : 32.5) * (play.throwFactor || 1);
   const dx = tp.x - b.x, dz = tp.z - b.z;
   const dist = Math.max(1, Math.hypot(dx, dz));
   let tt = Math.max(0.12, dist / spd);
@@ -981,6 +981,21 @@ function releaseThrow(holderIdx) {
   }
   if (S.mode === "rtts") {
     const isInfR = holderIdx <= 3 || holderIdx === 7 || holderIdx === -2;
+    // 20차: 정밀 송구 등급 반영 — 완벽=레이저(빠름·직선) / 보통=약간 느림 / 벗어남=악송구(타겟 옆으로 크게 벗어나 실책)
+    const _pg = play.throwGrade;
+    if (_pg === "perfect") spd *= 1.10;
+    else if (_pg === "ok") spd *= 0.95;
+    else if (_pg === "miss") {
+      const nx = -dz / dist, nz = dx / dist; const side = Math.random() < 0.5 ? -1 : 1; const off = 1.9 + Math.random() * 1.3;
+      play.throwMiss = { x: tp.x + nx * side * off, z: tp.z + nz * side * off };
+      const mdx = play.throwMiss.x - b.x, mdz = play.throwMiss.z - b.z; const mdist = Math.max(1, Math.hypot(mdx, mdz));
+      tt = Math.max(0.12, mdist / (spd * 0.85));
+      b.vx = mdx / tt; b.vz = mdz / tt; b.vy = (0.9 - b.y - 0.5 * GRAV * tt * tt) / tt;
+      b.trail = []; play.rttsHop = false; play.rttsHopped = false;
+      play.stage = "throw"; play.stageT = 0;
+      playSound("throw");
+      return;
+    }
     if (isInfR || dist < 46) {
       // 내야·근거리: 빠르고 낮은 레이저 직선 송구
       tt = Math.max(0.10, dist / (spd * 1.06));
@@ -1070,6 +1085,23 @@ function resolveThrowArrival() {
   const tb = play.throwTarget;
   const tp = basePos(tb);
   const b = S.ball;
+  // 20차: 정밀 송구 악송구(조준 실패) — 베이스를 벗어나 주자 세이프 + 실책 처리
+  if (play.throwMiss) {
+    const mv = play.throwMiss;
+    b.x = mv.x; b.y = Math.max(0.14, b.y); b.z = mv.z;
+    b.vx *= 0.5; b.vy = 0.9; b.vz *= 0.5;
+    if (tb === 1) { const br1 = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score"); if (br1 && br1.cur >= 1 && br1.state !== "hold") br1.dest = 1; }
+    showCallout("악송구!", baseName(tb) + " 벗어남 · 주자 세이프", "#f97316", 820);
+    if (typeof rttsShowToast === "function") rttsShowToast("악송구! 조준이 벗어났습니다", "red");
+    if (S.rttsStats) S.rttsStats.errors = (S.rttsStats.errors || 0) + 1;
+    if (typeof careerXpEvent === "function") careerXpEvent("throw_error");
+    play.rttsThrowErr = true;
+    if (typeof rttsThrowOutcomeFx === "function") rttsThrowOutcomeFx(play, null, S.runners.find((r) => r.dest === tb && r.state === "run") || null);
+    if (typeof snapLeadRunners === "function") snapLeadRunners();
+    play.stage = "after"; play.stageT = 0;
+    updateHUD();
+    return;
+  }
   const fromF = play.holder != null ? getDefender(play.holder) : null;
   const recvIdx = tb === 1 ? 0 : (tb === 2 ? (play.holder !== 1 ? 1 : 2) : (tb === 3 ? 3 : -1));
   const rf = recvIdx >= 0 ? getDefender(recvIdx) : null;
@@ -1233,6 +1265,12 @@ function resolveThrowArrival() {
     const myThrower = play.rttsUserThrow && play.holder === rttsMyIdx();
     if (outRunner && myThrower) {
       rttsStat("a");
+      if (play.throwGrade === "perfect") {
+        // 20차: 완벽 조준 레이저 송구
+        showCallout("레이저 송구!", baseName(tb) + " 정확히 꿰뚫었습니다!", "#ffd166", 820);
+        rttsShowToast("완벽 조준! 레이저 송구!", "gold");
+        if (typeof careerXpEvent === "function") careerXpEvent("laser_throw");
+      } else if (typeof careerXpEvent === "function") careerXpEvent("good_throw");
       if (play.rttsAssist && (tb === 3 || tb === 4)) {
         rttsStat("ofAssist");
         showCallout("보살!", baseName(tb) + " 송구 아웃!", "#38bdf8", 1000);
@@ -1376,6 +1414,7 @@ function onHomeRun() {
   playSound("hr");
   buzz([60, 40, 90, 40, 140]);
   S.shake = 14;
+  if (S.mode === "rtts" && S.rttsPos === "P" && typeof careerXpEvent === "function") careerXpEvent("pitch_homerun");   // 20차: 투수 커리어 피홈런 → 제구 소폭↓
   spawnFireworks(b.x, Math.max(4, b.y), b.z);
   S.points += 500;
   updateHUD();

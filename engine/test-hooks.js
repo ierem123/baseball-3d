@@ -196,3 +196,41 @@ if (window.__BB) {
   };
   window.__BB.career.nextStadium = function () { return (typeof careerNextStadiumInfo === "function") ? careerNextStadiumInfo(career) : null; };
 }
+
+// ── 20차 테스트 훅: 라이브 시뮬 티커 · 정밀 송구 · ABS 원 · 실시간 XP · 텍사스 뜬공 ──
+if (window.__BB) {
+  window.__BB.hub20 = {
+    liveState: function () { return (typeof liveSimState === "function") ? liveSimState() : null; },
+    liveRun: function () { return careerLiveSimRun(); },
+    liveSkip: function () { return liveSimSkip(); },
+    liveClose: function () { return liveSimClose(); },
+    simOne: function () { return careerKboSimOne(career); }
+  };
+  window.__BB.rtts20 = {
+    aim: function () { return S.rttsAim ? { base: S.rttsAim.base, t: S.rttsAim.t, dur: S.rttsAim.dur, ax: S.rttsAim.ax, ay: S.rttsAim.ay } : null; },
+    aimSet: function (ax, ay) { if (S.rttsAim) { S.rttsAim.ax = ax; S.rttsAim.ay = ay; } },
+    aimAccOf: function (ax, ay) { return rttsAimAccuracy({ ax: ax, ay: ay }); },
+    aimCommit: function () { rttsAimCommit(); },
+    aimCancel: function () { rttsAimCancel(); },
+    timeScale: function () { return S.timeScale; },
+    precise: function () { return !!S.preciseThrow; },
+    setPrecise: function (on) { return preciseThrowSet(on); },
+    pitchMarks: function () { return (S.pitchMarks || []).map(function (m) { return { x: m.x, y: m.y, strike: m.strike }; }); },
+    rollChance: rttsRollChance,
+    chanceBall: rttsChanceBall
+  };
+  window.__BB.xp20 = {
+    event: function (ev) { return careerXpEvent(ev); },
+    log: function () { return (typeof careerXpLog !== "undefined") ? JSON.parse(JSON.stringify(careerXpLog)) : []; },
+    gauges: function () { return career && career.xp ? JSON.parse(JSON.stringify(career.xp)) : null; },
+    summary: function () { return career ? careerSeasonSummary(career) : null; },
+    events: function () { return Object.keys(CAREER_XP_EVENTS); },
+    grant: function (key, delta) { const c = career; if (!c) return null; if (!c.xp) c.xp = {}; const it = careerXpGrant(c, key, delta); saveCareer(); return it; },
+    toastCount: function () { const b = document.getElementById("xp-toasts"); return b ? b.children.length : -1; },
+    toastText: function () { const b = document.getElementById("xp-toasts"); return b ? b.innerText.replace(/\s+/g, " ").trim() : ""; }
+  };
+  window.__BB.cam20 = {
+    ofLast: function () { const p = S.play; return p && p._ofLast ? JSON.parse(JSON.stringify(p._ofLast)) : null; },
+    ofCatch: function () { const p = S.play; return p ? { stage: p.stage, ofCatchYaw: p._ofCatchYaw } : null; }
+  };
+}

@@ -671,6 +671,149 @@ function showSimSummaryModal(sum) {
 }
 function closeSimSummaryModal() { const m = document.getElementById("sim-modal"); if (m) m.classList.remove("show"); }
 
+// ═════════════════════════════════════════════════════════════
+// 20차: 자동 시뮬 "다다다닥" 라이브 티커 (커리어 허브)
+//   · 자동 시뮬 클릭 → 한 번에 결과 모달로 점프하지 않고 전용 라이브 모달에서 한 경기씩 약 110ms 간격으로 굴려 보여 준다
+//   · 날짜/라운드 · 매치업(점수) · 승/패/무 배지 · 최근 6~8경기 롤링 로그 · 팀 순위/승무패/승률 · 개인 성적(타자 AVG/OPS/HR/RBI/H-AB · 투수 ERA/W-L/SO/IP)
+//   · 진행 바 k/N · ⚡ 즉시 끝내기(스킵) · 끝나면 결과 요약 + 확인 버튼
+// ═════════════════════════════════════════════════════════════
+const LIVE_SIM_STEP_MS = 110;
+let liveSim = null;
+function liveSimState() {
+  if (!liveSim) return { active: false };
+  return { active: !!liveSim.active, finished: !!liveSim.finished, skipped: !!liveSim.skipped, k: liveSim.k, total: liveSim.total, from: liveSim.from, target: liveSim.target,
+    w: liveSim.w, d: liveSim.d, l: liveSim.l, logLen: liveSim.lines.length, last: liveSim.last ? { no: liveSim.last.no, opp: liveSim.last.oppShort, result: liveSim.last.result, score: liveSim.last.score, rank: liveSim.last.rank, avg: liveSim.last.season ? liveSim.last.season.avgText : null, ops: liveSim.last.season ? liveSim.last.season.opsText : null } : null };
+}
+function liveSimSet(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; }
+function liveSimOpen() {
+  const c = career; if (!c || c.league !== "kbo") return null;
+  const st = careerEnsureSeason(c);
+  const from = c.games || 0;
+  const target = careerKboNextKeyIndex(c, st);
+  const total = Math.max(0, target - from);
+  if (total <= 0) return null;
+  const rowsB = careerStandingsView(c);
+  const rankBefore = (rowsB.find(function (x) { return x.id === c.club; }) || {}).rank || 0;
+  const sBefore = JSON.parse(JSON.stringify(c.season || zeroCareerStats()));
+  liveSim = { active: true, c: c, from: from, target: target, total: total, k: 0, w: 0, d: 0, l: 0, lines: [], sBefore: sBefore, rankBefore: rankBefore,
+    timer: null, skipped: false, finished: false, sum: null, last: null, lastTs: 0 };
+  const m = document.getElementById("live-sim-modal"); if (m) m.classList.add("show");
+  liveSimSet("ls-title", "⏩ 자동 시뮬 라이브 · " + careerClubShort(c.club));
+  liveSimSet("ls-count", (from + 1) + "차전 / " + st.schedule.length);
+  liveSimSet("ls-prog-text", "0 / " + total);
+  const fill = document.getElementById("ls-prog-fill"); if (fill) fill.style.width = "0%";
+  liveSimSet("ls-score", "다음 경기 준비 중…");
+  const res = document.getElementById("ls-res"); if (res) { res.textContent = ""; res.className = "ls-res"; }
+  const log = document.getElementById("ls-log"); if (log) log.innerHTML = "";
+  const sm = (typeof careerSeasonSummary === "function") ? careerSeasonSummary(c) : null;
+  liveSimSet("ls-stand", rankBefore + "위 · " + (sm ? "" : "") + (c.season || {}).games + "경기");
+  liveSimSet("ls-bat", sm ? ("AVG " + sm.avgText + " · OPS " + sm.opsText + " · HR " + sm.hr + " · RBI " + sm.rbi + " · H/AB " + sm.h + "/" + sm.ab) : "");
+  liveSimSet("ls-pit", sm ? ("ERA " + sm.eraText + " · " + sm.w + "승 " + sm.l + "패 · SO " + sm.k + " · IP " + sm.ipText) : "");
+  const sb = document.getElementById("ls-skip-btn"); if (sb) { sb.classList.remove("hidden"); sb.disabled = false; }
+  const ob = document.getElementById("ls-ok-btn"); if (ob) ob.classList.add("hidden");
+  const sumEl = document.getElementById("ls-summary"); if (sumEl) { sumEl.innerHTML = ""; sumEl.classList.add("hidden"); }
+  liveSim.lastTs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+  return liveSim;
+}
+function liveSimRenderStep(step) {
+  if (!liveSim || !step) return;
+  const sm = step.season || {};
+  liveSimSet("ls-count", step.no + "차전 / " + step.total + (step.key ? " · ⭐ " + (step.keyTag || "핵심 경기") : ""));
+  liveSimSet("ls-prog-text", liveSim.k + " / " + liveSim.total);
+  const fill = document.getElementById("ls-prog-fill"); if (fill) fill.style.width = (liveSim.total ? Math.round(100 * liveSim.k / liveSim.total) : 0) + "%";
+  const sc = document.getElementById("ls-score");
+  if (sc) sc.innerHTML = `<span class="ls-team mine" style="color:${step.myColor || "#fff"}">${commEsc(step.myShort)}</span> <b class="ls-num">${commEsc(String(step.score).split(":")[0])}</b> <em>:</em> <b class="ls-num">${commEsc(String(step.score).split(":")[1] || "0")}</b> <span class="ls-team opp">${commEsc(step.oppShort)}</span>`;
+  const res = document.getElementById("ls-res");
+  if (res) { res.textContent = step.result; res.className = "ls-res " + (step.result === "승" ? "w" : (step.result === "패" ? "l" : "d")); }
+  // 최근 6~8경기 롤링 로그 (최신이 맨 앞, 다다다닥 쌓임)
+  const log = document.getElementById("ls-log");
+  if (log) {
+    log.innerHTML = liveSim.lines.slice(-8).reverse().map(function (g) {
+      const cls = g.result === "승" ? "w" : (g.result === "패" ? "l" : "d");
+      return `<span class="ls-log-item ${cls}"><i>${g.no}차전</i> <b>vs ${commEsc(g.oppShort)}</b> <em>${commEsc(g.result)}</em> <strong>${commEsc(g.score)}</strong></span>`;
+    }).join("");
+  }
+  liveSimSet("ls-stand", step.rank + "위 · " + step.w + "승 " + step.d + "무 " + step.l + "패 · 승률 " + ((step.pct || 0) > 0 ? (step.pct).toFixed(3).replace(/^0/, "") : ".000"));
+  liveSimSet("ls-bat", "AVG " + sm.avgText + " · OPS " + sm.opsText + " · HR " + sm.hr + " · RBI " + sm.rbi + " · H/AB " + sm.h + "/" + sm.ab);
+  liveSimSet("ls-pit", "ERA " + sm.eraText + " · " + sm.w + "승 " + sm.l + "패 · SO " + sm.k + " · IP " + sm.ipText);
+}
+function liveSimStepOnce() {
+  if (!liveSim || !liveSim.active) return false;
+  const step = careerKboSimOne(liveSim.c);
+  if (!step) return false;
+  liveSim.k++;
+  if (step.result === "승") liveSim.w++; else if (step.result === "패") liveSim.l++; else liveSim.d++;
+  if (liveSim.lines.length < 40) liveSim.lines.push({ no: step.no, oppId: step.oppId, oppShort: step.oppShort, result: step.result, score: step.score });
+  liveSim.last = step;
+  liveSimRenderStep(step);
+  return true;
+}
+function liveSimFinish() {
+  if (!liveSim || liveSim.finished) return liveSim ? liveSim.sum : null;
+  liveSim.finished = true; liveSim.active = false;
+  if (liveSim.timer) { clearTimeout(liveSim.timer); liveSim.timer = null; }
+  const acc = { from: liveSim.from, target: liveSim.target, k: liveSim.k, w: liveSim.w, d: liveSim.d, l: liveSim.l, lines: liveSim.lines, sBefore: liveSim.sBefore, rankBefore: liveSim.rankBefore };
+  const sum = careerKboSimFinalize(liveSim.c, acc);
+  liveSim.sum = sum;
+  // 결과 요약 표시 + 확인 버튼
+  const sb = document.getElementById("ls-skip-btn"); if (sb) sb.classList.add("hidden");
+  const ob = document.getElementById("ls-ok-btn"); if (ob) ob.classList.remove("hidden");
+  liveSimSet("ls-title", "⏩ 자동 시뮬 완료 — " + sum.simmed + "경기 " + sum.w + "승 " + sum.d + "무 " + sum.l + "패");
+  const sumEl = document.getElementById("ls-summary");
+  if (sumEl) {
+    let html = "";
+    html += `<div class="ls-sum-line"><span>진행</span><b>${sum.from + 1}차전 ~ ${sum.to}차전</b><em>${sum.simmed}경기</em></div>`;
+    html += `<div class="ls-sum-line"><span>팀 순위</span><b>${sum.rankBefore}위 → ${sum.rankAfter}위</b><em>${sum.w}승 ${sum.d}무 ${sum.l}패</em></div>`;
+    const d = sum.dSeason || {};
+    if (liveSim.c && liveSim.c.pos === "P") html += `<div class="ls-sum-line"><span>이번 구간 투구</span><b>${d.games || 0}경기 · ${d.k || 0}탈삼진 · ${d.wins || 0}승</b><em>실점 ${d.runs || 0}</em></div>`;
+    else html += `<div class="ls-sum-line"><span>이번 구간 타격</span><b>${d.ab || 0}타수 ${d.h || 0}안타 · ${d.hr || 0}홈런 · ${d.rbi || 0}타점</b><em>${(d.ab || 0) > 0 ? "타율 " + ((d.h || 0) / d.ab).toFixed(3).replace(/^0/, "") : "—"}</em></div>`;
+    if (sum.seasonEnded) {
+      if (sum.postseasonStarted) html += `<div class="ls-sum-note good">🔥 정규시즌 ${sum.regularOut && sum.regularOut.regularRank ? sum.regularOut.regularRank + "위" : ""} — 가을야구 진출! 허브에서 가을야구를 이어가세요.</div>`;
+      else if (sum.pending) html += `<div class="ls-sum-note">📋 정규시즌 종료 — 시즌 결산이 완료되었습니다. 허브 홈에서 계약서를 확인하세요.</div>`;
+    } else if (sum.nextOppId) html += `<div class="ls-sum-note">⭐ 다음 핵심 경기: vs ${commEsc(careerClubShort(sum.nextOppId))} (${sum.to + 1}차전${sum.nextKeyTag ? " · " + commEsc(sum.nextKeyTag) : ""})</div>`;
+    sumEl.innerHTML = html; sumEl.classList.remove("hidden");
+  }
+  if (typeof playSound === "function") playSound(sum.w >= sum.l ? "nice" : "tick");
+  return sum;
+}
+function liveSimPump() {
+  if (!liveSim || !liveSim.active) return;
+  const now = (typeof performance !== "undefined" ? performance.now() : Date.now());
+  const due = Math.max(1, Math.min(liveSim.total - liveSim.k, Math.floor((now - liveSim.lastTs) / LIVE_SIM_STEP_MS) || 1));
+  liveSim.lastTs = now;
+  for (let i = 0; i < due; i++) { if (!liveSimStepOnce()) break; }
+  if (liveSim.k >= liveSim.total) { liveSimFinish(); return; }
+  liveSim.timer = setTimeout(liveSimPump, LIVE_SIM_STEP_MS);
+}
+function careerLiveSimRun() {
+  if (liveSim && liveSim.active) return liveSim.sum;
+  const ls = liveSimOpen(); if (!ls) return null;
+  liveSimPump();
+  return liveSim;
+}
+// ⚡ 즉시 끝내기(스킵) — 남은 경기를 한 번에 마저 굴리고 결과 요약으로
+function liveSimSkip() {
+  if (!liveSim || liveSim.finished) return null;
+  liveSim.skipped = true;
+  if (liveSim.timer) { clearTimeout(liveSim.timer); liveSim.timer = null; }
+  let guard = 0;
+  while (liveSim.active && liveSim.k < liveSim.total && guard++ < 200) { if (!liveSimStepOnce()) break; }
+  return liveSimFinish();
+}
+function liveSimClose() {
+  const m = document.getElementById("live-sim-modal"); if (m) m.classList.remove("show");
+  if (liveSim && liveSim.timer) { clearTimeout(liveSim.timer); liveSim.timer = null; }
+  const wasFinished = liveSim && liveSim.finished;
+  if (wasFinished) {
+    // 확정: 허브·타이틀 갱신
+    if (typeof refreshTitleUI === "function") refreshTitleUI();
+    if (typeof updateCareerHUD === "function") updateCareerHUD();
+    if (typeof renderCareerHub === "function" && typeof hubOpenFlag !== "undefined" && hubOpenFlag) renderCareerHub();
+  }
+  liveSim = null;
+  return wasFinished;
+}
+
 // ── 18차: 허브 메인 버튼 동작 — 핵심 경기 시작 / 자동 시뮬 / 가을야구 ──
 function careerHubPlayMain() {
   const c = career; if (!c) return null;
@@ -684,17 +827,15 @@ function careerHubPlayMain() {
     if ((c.games || 0) < KBO_SEASON_GAMES) {
       const tk = careerKboToNextKey(c);
       if (tk.n > 0) {
-        const sum = careerKboSimToNextKey(c);
-        refreshTitleUI(); updateCareerHUD(); renderCareerHub();
-        showSimSummaryModal(sum);
-        return sum;
+        // 20차: 바로 결과 모달로 점프하지 않고 라이브 티커로 한 경기씩 굴려 보여 준다
+        return careerLiveSimRun();
       }
     }
   }
   startCareerGame();
   return null;
 }
-// 결과 카드 [다음 경기 ▶] 이후 — 다음 핵심 경기가 바로 앞이면 시작, 아니면 자동 시뮬 후 허브로
+// 결과 카드 [다음 경기 ▶] 이후 — 다음 핵심 경기가 바로 앞이면 시작, 아니면 라이브 시뮬 티커 후 허브로
 function careerAdvanceAfterResultCard() {
   const c = career; if (!c) return null;
   if (c.pending) { openCareerHub("home"); return null; }
@@ -703,10 +844,8 @@ function careerAdvanceAfterResultCard() {
     const st = careerEnsureSeason(c);
     const nxt = st.schedule[c.games || 0];
     if (nxt && nxt.key) { startCareerGame(); return null; }
-    const sum = careerKboSimToNextKey(c);
     openCareerHub("home");
-    showSimSummaryModal(sum);
-    return sum;
+    return careerLiveSimRun();
   }
   if (c.postseason && c.postseason.done && !c.postseason.active) { openCareerHub("home"); return null; }
   startCareerGame();

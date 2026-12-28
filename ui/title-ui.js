@@ -150,6 +150,7 @@ function syncSettingsUI() {
   document.querySelectorAll("#set-sound button").forEach((b) => b.classList.toggle("active", (b.dataset.s === "1") === !!soundOn));
   const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.add("hidden");
   const rb = document.getElementById("set-reset-btn"); if (rb) rb.classList.toggle("disabled", !career);
+  if (typeof preciseThrowSyncUI === "function") preciseThrowSyncUI();
   syncStadiumUI();
 }
 // ── 19차: KBO 10개 홈구장 프리셋 선택 UI (바로 한 판 패널 + 설정 모달) ──
@@ -376,6 +377,8 @@ function initTitleUI() {
   on("status-play-btn", () => { playSound("ui"); if (!career) openTitlePanel("setup"); else { closeTitlePanel(); openCareerHub("home"); } });   // 6차: 현황 → 허브
   document.querySelectorAll("#set-quality button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setQualityFromMenu(b.dataset.q); }));
   document.querySelectorAll("#set-sound button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); setSoundFromMenu(b.dataset.s === "1"); }));
+  // 20차: 정밀 송구 ON/OFF 토글 (설정 모달)
+  document.querySelectorAll("#set-precise-throw button").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); if (typeof preciseThrowSet === "function") preciseThrowSet(b.dataset.p === "1"); if (typeof playSound === "function") playSound("tick"); }));
   on("set-reset-btn", () => { if (!career) return; const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.remove("hidden"); playSound("tick"); });
   on("set-reset-no", () => { const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.add("hidden"); playSound("ui"); });
   on("set-reset-yes", () => {
@@ -416,6 +419,9 @@ function initTitleUI() {
   if (rmModal) rmModal.addEventListener("click", (e) => { if (e && e.target === rmModal) closeRosterModal(); });
   const smModal = document.getElementById("sim-modal");
   if (smModal) smModal.addEventListener("click", (e) => { if (e && e.target === smModal) closeSimSummaryModal(); });
+  // 20차: 라이브 시뮬 티커 — ⚡ 즉시 끝내기 / 확인
+  on("ls-skip-btn", () => { playSound("ui"); if (typeof liveSimSkip === "function") liveSimSkip(); });
+  on("ls-ok-btn", () => { playSound("ui"); if (typeof liveSimClose === "function") liveSimClose(); });
   on("hub-title-btn", () => { playSound("ui"); closeCareerHub(); refreshTitleUI(); });
   document.querySelectorAll("#hub-tabs .hub-tab").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); careerHubSetTab(b.dataset.tab); }));
   // 19차: 구장 선택 드롭다운 (바로 한 판 · 설정 모달)

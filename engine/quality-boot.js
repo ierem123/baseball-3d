@@ -393,6 +393,7 @@ function boot() {
   initInput();
   initPerfUI();
   career = loadCareer();
+  if (typeof preciseThrowLoad === "function") preciseThrowLoad();   // 20차: 정밀 송구 ON/OFF 설정 복원(기본 ON)
   S.career = career; S.careerOn = false;
   careerResult = (career && career.pending) ? career.pending : null;   // 5차: 클럽 선택 대기 복원
   if (career) setupClub = (career.league === "hs" && careerClub(career.club)) ? career.club : setupClub;

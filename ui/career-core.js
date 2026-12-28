@@ -86,7 +86,8 @@ function newCareer(name, pos, club) {
     // ── 18차: 특수 기술 훈련('앉아서 송구') 진행도·슬롯 · 인터뷰 인기/케미 · 우승 반지·가을야구 기록 ──
     skills: { kneelThrowUnlocked: false }, kneelThrowProg: 0, kneelTrainSessions: 1,
     popularity: 50, chemistry: 50, rings: [], postHistory: [], postStats: zeroCareerStats(), postseason: null, interviews: {},
-    community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null };
+    community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null,
+    xp: {} };   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
 }
 function careerSanitize(c) {
   if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
@@ -173,6 +174,9 @@ function careerSanitize(c) {
   c.postStats = fill(zeroCareerStats(), c.postStats || {});
   if (c.postseason && (typeof c.postseason !== "object" || !Array.isArray(c.postseason.seeds) || !c.postseason.series)) c.postseason = null;
   if (!c.interviews || typeof c.interviews !== "object") c.interviews = {};
+  // 20차: 스텟별 XP 게이지(0~100) 마이그레이션
+  if (!c.xp || typeof c.xp !== "object") c.xp = {};
+  for (const xk in c.xp) { const xv = Number(c.xp[xk]); c.xp[xk] = (isFinite(xv) && xv > 0) ? Math.min(99, Math.floor(xv)) : 0; }
   c.v = 2;
   return c;
 }
@@ -1164,4 +1168,120 @@ function renderCareerInterview(o) {
       `<div class="ci-eff"><span>🔥 인기 <b>${iv.before ? iv.before.popularity : "—"} → ${rs.popularity != null ? rs.popularity : "—"}</b> (+${rs.dPop || 0})</span><span>🤝 팀 케미 <b>${iv.before ? iv.before.chemistry : "—"} → ${rs.chemistry != null ? rs.chemistry : "—"}</b> (+${rs.dChem || 0})</span></div>` +
       `<div class="ci-react">💬 ${commEsc(ch ? (ch.rcomments || []).join(" · ") : "")}${rs.post ? " — " + commEsc(rs.post.title) : ""}</div>`;
   }
+}
+
+// ═════════════════════════════════════════════════════════════
+// 20차: 실시간 스텟 XP 성장 (MLB The Show RTTS Dynamic Progression 스타일)
+//   · 커리어 모드(S.careerOn) 전용 — '바로 한 판'은 표시·변경 0
+//   · 이벤트마다 스텟별 XP 게이지(0~100)가 누적되고, 100 도달 시 해당 스텟 +1 (상한 99 · 하한 30)
+//   · 게이지는 커리어 세이브(c.xp)에 localStorage로 유지
+// ═════════════════════════════════════════════════════════════
+const CAREER_XP_LABEL = { eye: "선구안", con: "컨택", pow: "파워", spd: "주력", fld: "수비", arm: "어깨", ctl: "제구", brk: "구위", vel: "구속", sta: "스태미나" };
+const CAREER_XP_EVENTS = {
+  // 타격
+  take_ball: [["eye", 6]],                 // 볼을 침착하게 지켜봄 → 선구안↑
+  chase_ball: [["eye", -5]],               // 볼에 헛스윙/스윙 → 선구안 소폭↓
+  swing_miss: [["eye", -2], ["con", -1]],
+  foul_cut: [["eye", 4], ["con", 6]],      // 스트라이크 파울 커트 → 선구안·컨택↑
+  perfect_contact: [["con", 9]],           // PERFECT 정타 → 컨택↑
+  great_contact: [["con", 6]],
+  good_contact: [["con", 4]],
+  out_contact: [["con", 1]],
+  sac_fly: [["con", 2], ["pow", 1]],
+  single: [["con", 5], ["pow", 2], ["spd", 3]],      // 안타(내야 안타 포함) → 컨택·파워·주력↑
+  double: [["con", 5], ["pow", 5], ["spd", 5]],      // 추가 진루 → 주력↑
+  triple: [["con", 5], ["pow", 4], ["spd", 9]],
+  hr: [["pow", 14], ["con", 3]],           // 홈런 → 파워↑↑
+  walk: [["eye", 10]],                     // 볼넷 → 선구안↑↑
+  strikeout: [["eye", -4], ["con", -4]],   // 삼진 → 선구안·컨택 소폭↓
+  // 수비
+  catch_out: [["fld", 6]],                 // 일반 아웃/포구 → 수비↑
+  dp_play: [["fld", 8], ["arm", 6]],       // 병살/피벗 → 수비·어깨↑
+  dive_great: [["fld", 13]],               // 다이빙 호수비 → 수비↑↑
+  laser_throw: [["arm", 12]],              // 완벽 조준 레이저 송구 → 어깨↑↑
+  good_throw: [["arm", 4]],
+  of_assist: [["arm", 10], ["fld", 2]],
+  steal_caught: [["arm", 7], ["fld", 2]],
+  throw_error: [["fld", -5], ["arm", -6]], // 악송구/실책 → 수비·어깨 소폭↓
+  error_drop: [["fld", -7]],
+  // 투구(투수 커리어)
+  pitch_strike: [["ctl", 3]],              // 스트라이크 → 제구↑
+  pitch_ball: [["ctl", -1]],
+  pitch_k: [["ctl", 6], ["brk", 8]],       // 삼진 → 제구·구위↑
+  pitch_walk: [["ctl", -7]],               // 볼넷 → 제구 소폭↓
+  pitch_homerun: [["ctl", -8]]             // 피홈런 → 제구 소폭↓
+};
+let careerXpLog = [];
+function careerXpGauge(c, key) { return clamp(Math.floor(Number(c && c.xp && c.xp[key]) || 0), 0, 99); }
+function careerXpGrant(c, key, delta) {
+  if (!c || !c.stats || c.stats[key] == null) return null;
+  if (!c.xp || typeof c.xp !== "object") c.xp = {};
+  const before = clamp(Math.floor(Number(c.xp[key]) || 0), 0, 99);
+  const statBefore = clamp(Math.floor(Number(c.stats[key]) || 60), CAREER_STAT_MIN, CAREER_STAT_MAX);
+  let g = before + delta, stat = statBefore, lv = 0;
+  if (delta > 0) {
+    while (g >= 100) { if (stat < CAREER_STAT_MAX) { stat++; lv++; g -= 100; } else { g = 0; break; } }
+  } else if (delta < 0) {
+    while (g < 0) { if (stat > CAREER_STAT_MIN) { stat--; lv--; g += 100; } else { g = 0; break; } }
+  }
+  g = clamp(g, 0, 99);
+  c.xp[key] = g; c.stats[key] = clamp(stat, CAREER_STAT_MIN, CAREER_STAT_MAX);
+  return { key: key, label: CAREER_XP_LABEL[key] || key, delta: delta, gauge: g, gaugeBefore: before, stat: stat, statBefore: statBefore, leveled: lv !== 0, lv: lv };
+}
+function careerXpToastHtml(items) {
+  return items.map(function (it) {
+    const pos = it.delta >= 0, arrow = pos ? (Math.abs(it.delta) >= 8 ? "▲▲" : "▲") : (Math.abs(it.delta) >= 8 ? "▼▼" : "▼");
+    const lv = it.leveled ? `<em class="xp-lv">${it.lv > 0 ? "스텟 +1!" : "스텟 -1"}</em>` : "";
+    return `<span class="xp-it ${pos ? "pos" : "neg"}"><b class="xp-sign">${pos ? "+" : "−"}</b> ${commEsc(it.label)} ${arrow}${lv}</span>`;
+  }).join("");
+}
+function careerXpShowToast(items) {
+  if (typeof document === "undefined" || !document || !items || !items.length) return;
+  const box = document.getElementById("xp-toasts"); if (!box) return;
+  const el = document.createElement("div");
+  el.className = "xp-toast";
+  el.dataset.ev = items.map(function (it) { return it.key; }).join(",");
+  el.innerHTML = careerXpToastHtml(items);
+  box.appendChild(el);
+  while (box.children.length > 4) box.removeChild(box.firstChild);
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(function () { el.classList.add("show"); });
+  else el.classList.add("show");
+  setTimeout(function () { el.classList.remove("show"); }, 1250);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1700);
+}
+function careerXpEvent(ev, note) {
+  if (!(typeof S !== "undefined" && S.careerOn && S.career && S.career.stats)) return null;   // 커리어 모드 전용
+  const defs = CAREER_XP_EVENTS[ev]; if (!defs) return null;
+  const c = S.career; if (!c.xp || typeof c.xp !== "object") c.xp = {};
+  const items = [];
+  for (let i = 0; i < defs.length; i++) {
+    const key = defs[i][0]; if (c.stats[key] == null) continue;
+    const it = careerXpGrant(c, key, defs[i][1]); if (it) items.push(it);
+  }
+  if (!items.length) return null;
+  if (typeof saveCareer === "function") saveCareer();
+  careerXpLog.push({ ev: ev, items: items, t: (typeof S.t === "number" ? Math.round(S.t * 100) / 100 : 0) });
+  if (careerXpLog.length > 40) careerXpLog.shift();
+  careerXpShowToast(items);
+  return items;
+}
+// 시즌 성적 요약 — 라이브 시뮬 티커·테스트용 (야수: AVG·OPS·HR·RBI·H/AB · 투수: ERA·W-L·SO·IP)
+function careerSeasonSummary(c) {
+  const s = (c && c.season) || zeroCareerStats();
+  const ab = s.ab || 0, h = s.h || 0, bb = s.bb || 0;
+  const tb = h + (s.b2 || 0) + 2 * (s.b3 || 0) + 3 * (s.hr || 0);
+  const avg = ab > 0 ? h / ab : 0;
+  const obp = (ab + bb) > 0 ? (h + bb) / (ab + bb) : 0;
+  const slg = ab > 0 ? tb / ab : 0;
+  const outs = s.outs || 0;
+  const era = outs > 0 ? (s.runs || 0) * 27 / outs : 0;
+  const ip = outs / 3;
+  const fmt3 = function (v) { const t = v.toFixed(3); return t.replace(/^0/, ""); };
+  const fmt2 = function (v) { return v.toFixed(2); };
+  return {
+    ab: ab, h: h, hr: s.hr || 0, rbi: s.rbi || 0, bb: bb, so: s.so || 0,
+    avg: avg, ops: obp + slg, avgText: ab > 0 ? fmt3(avg) : ".000", opsText: ab > 0 ? fmt3(obp + slg) : ".000",
+    g: s.games || 0, outs: outs, ip: ip, ipText: (Math.floor(ip) + "." + (outs % 3)) + "이닝", era: era, eraText: outs > 0 ? fmt2(era) : "—",
+    w: s.wins || 0, l: s.losses || 0, k: s.k || 0, runs: s.runs || 0, hits: s.hits || 0
+  };
 }

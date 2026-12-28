@@ -718,29 +718,31 @@ function careerKboToNextKey(c) {
   return { n: n, idx: idx, isKey: n === 0 && idx < st.schedule.length };
 }
 
-// 자동 시뮬: 다음 핵심 경기 전까지(또는 정규시즌 끝까지) 우리 경기 + 리그 전체 경기를 시뮬
-function careerKboSimToNextKey(c) {
+// 20차: 라이브 시뮬 티커용 1경기 시뮬 — 우리 경기 1경기 + 같은 라운드 다른 4경기를 시뮬하고
+//   그 경기의 점수·승패·실시간 순위·개인 시즌 성적 스냅샷을 반환한다
+function careerKboSimOne(c) {
   const st = careerEnsureSeason(c);
-  const from = c.games || 0;
-  const target = careerKboNextKeyIndex(c, st);
-  const sum = { ok: true, from: from, to: from, simmed: 0, w: 0, l: 0, d: 0, lines: [], nextKeyIndex: target,
-    nextKeyTag: target < st.schedule.length ? (st.schedule[target].keyTag || "") : "", nextOppId: target < st.schedule.length ? st.schedule[target].oppId : null,
-    seasonEnded: false, postseasonStarted: false, pending: false, regularOut: null, rankBefore: 0, rankAfter: 0 };
-  const rowsB = careerStandingsView(c); sum.rankBefore = (rowsB.find(function (x) { return x.id === c.club; }) || {}).rank || 0;
-  const sBefore = JSON.parse(JSON.stringify(c.season || zeroCareerStats()));
-  while ((c.games || 0) < target) {
-    const r = c.games || 0;
-    const res = careerKboSimOurRound(c, st, r, true);
-    c.games = r + 1;
-    sum.simmed++;
-    if (res === "승") sum.w++; else if (res === "패") sum.l++; else sum.d++;
-    const g = st.schedule[r];
-    if (sum.lines.length < 40) sum.lines.push({ no: r + 1, oppId: g.oppId, result: g.result, score: g.score });
-  }
-  sum.to = c.games || 0;
+  const r = c.games || 0;
+  if (r >= st.schedule.length) return null;
+  const res = careerKboSimOurRound(c, st, r, true);
+  c.games = r + 1;
+  const g = st.schedule[r];
+  const rows = careerStandingsView(c);
+  const me = rows.find(function (x) { return x.id === c.club; }) || { rank: 0, w: 0, d: 0, l: 0, pct: 0 };
+  const sm = (typeof careerSeasonSummary === "function") ? careerSeasonSummary(c) : null;
+  return { no: r + 1, oppId: g.oppId, oppShort: careerClubShort(g.oppId), oppName: careerClubName(g.oppId), oppColor: careerClubColor(g.oppId),
+    myShort: careerClubShort(c.club), myColor: careerClubColor(c.club), result: res, score: g.score || "0:0", key: !!g.key, keyTag: g.keyTag || "",
+    rank: me.rank, w: me.w, d: me.d, l: me.l, pct: me.pct, games: c.games, total: st.schedule.length, season: sm };
+}
+// 20차: 자동 시뮬 종료 처리(정규시즌 종료·가을야구 진출·결산) — 티커와 일괄 시뮬이 공유
+function careerKboSimFinalize(c, acc) {
+  const st = careerEnsureSeason(c);
+  const sum = { ok: true, from: acc.from, to: c.games || 0, simmed: acc.k, w: acc.w, l: acc.l, d: acc.d, lines: acc.lines || [], nextKeyIndex: acc.target,
+    nextKeyTag: acc.target < st.schedule.length ? (st.schedule[acc.target].keyTag || "") : "", nextOppId: acc.target < st.schedule.length ? st.schedule[acc.target].oppId : null,
+    seasonEnded: false, postseasonStarted: false, pending: false, regularOut: null, rankBefore: acc.rankBefore || 0, rankAfter: 0 };
   const sAfter = c.season || zeroCareerStats();
   sum.dSeason = {};
-  Object.keys(sAfter).forEach(function (k) { if (typeof sAfter[k] === "number" && typeof sBefore[k] === "number") sum.dSeason[k] = sAfter[k] - sBefore[k]; });
+  Object.keys(sAfter).forEach(function (k) { if (typeof sAfter[k] === "number" && typeof (acc.sBefore || {})[k] === "number") sum.dSeason[k] = sAfter[k] - acc.sBefore[k]; });
   const rowsA = careerStandingsView(c); const meRow = rowsA.find(function (x) { return x.id === c.club; }); sum.rankAfter = meRow ? meRow.rank : 0;
   sum.club = c.club;
   if ((c.games || 0) >= KBO_SEASON_GAMES) {
@@ -752,6 +754,23 @@ function careerKboSimToNextKey(c) {
   }
   saveCareer();
   return sum;
+}
+
+// 자동 시뮬: 다음 핵심 경기 전까지(또는 정규시즌 끝까지) 우리 경기 + 리그 전체 경기를 시뮬
+function careerKboSimToNextKey(c) {
+  const st = careerEnsureSeason(c);
+  const from = c.games || 0;
+  const target = careerKboNextKeyIndex(c, st);
+  const rowsB = careerStandingsView(c); const rankBefore = (rowsB.find(function (x) { return x.id === c.club; }) || {}).rank || 0;
+  const sBefore = JSON.parse(JSON.stringify(c.season || zeroCareerStats()));
+  const acc = { from: from, target: target, k: 0, w: 0, l: 0, d: 0, lines: [], sBefore: sBefore, rankBefore: rankBefore };
+  while ((c.games || 0) < target) {
+    const step = careerKboSimOne(c); if (!step) break;
+    acc.k++;
+    if (step.result === "승") acc.w++; else if (step.result === "패") acc.l++; else acc.d++;
+    if (acc.lines.length < 40) acc.lines.push({ no: step.no, oppId: step.oppId, result: step.result, score: step.score });
+  }
+  return careerKboSimFinalize(c, acc);
 }
 
 // ── 가을야구(포스트시즌): WC → 준PO → PO → KS ──────────────────

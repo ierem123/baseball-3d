@@ -279,3 +279,51 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `python3 /workspace/tmp/task19/verify19.py` → **72 OK / 0 FAIL** (리소스 27 · 데이터 10프리셋 · KIA 픽셀 동일·드로우콜 188/237/210 · 10곳 전환 드로우콜 타자 167~194 / 수비 189~216 · 누수 0 · 펜스 높이 물리 & 1,309타구×10구장 홈런 밸런스 32.7~37.7% · 커리어 자동 적용·허브 배지 3뷰포트 · 패치노트 v0.18 · 스크린샷 `tmp/task19/shots/`).
 - 회귀: `tmp/task19/verify18_adapted.py`(패치노트 개수 17→18·v0.17→v0.18 3줄만 19차 적응) → **156 OK / 0 FAIL** · `tmp/task17/verify17_fly.py` → 0 FAIL · `tmp/task17/verify17.py` → 0 FAIL.
 - 백업: `/workspace/backups/baseball-3d_before_19th/` · git tag `v0.17-before-19th` (82cd9e3).
+
+---
+
+## 10. 20차 — RTTS 손맛 풀패치 + 자동 시뮬 라이브 티커 (v0.19)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+
+### 1) 자동 시뮬 "다다다닥" 라이브 티커
+- **`engine/career-sim.js`**
+  - `careerKboSimOne(c)` — 우리 경기 1경기 + 같은 라운드 다른 4경기 시뮬 후 `{no, oppId/oppShort/oppColor, myShort/myColor, result, score, key, keyTag, rank, w, d, l, pct, games, total, season: careerSeasonSummary(c)}` 반환.
+  - `careerKboSimFinalize(c, acc)` — 종료 처리(순위·dSeason·정규시즌 종료 `careerKboRegularEnd`·가을야구 진출·결산) 공용 함수. `careerKboSimToNextKey(c)` 는 `careerKboSimOne` 루프 + `careerKboSimFinalize` 로 리팩터(동작 동일).
+- **`ui/career-hub.js`** — `LIVE_SIM_STEP_MS=110` · `liveSim` 상태 · `liveSimOpen/liveSimRenderStep/liveSimStepOnce/liveSimPump/liveSimFinish/liveSimSkip/liveSimClose/careerLiveSimRun/liveSimState`.
+  - `careerHubPlayMain()`·`careerAdvanceAfterResultCard()` 의 자동 시뮬 분기가 `careerKboSimToNextKey` 즉시 호출 대신 `careerLiveSimRun()`(라이브 티커)으로 진입. `showSimSummaryModal`(기존 모달)은 그대로 유지.
+  - 티커 DOM `#live-sim-modal` (`#ls-count`, `#ls-title`, `#ls-score`, `#ls-res`, `#ls-prog-fill`, `#ls-prog-text`, `#ls-log`, `#ls-stand`, `#ls-bat`, `#ls-pit`, `#ls-summary`, `#ls-skip-btn`, `#ls-ok-btn`). `⚡ 즉시 끝내기`=`liveSimSkip()`, `확인`=`liveSimClose()`(허브 갱신).
+- **`ui/career-core.js`** — `careerSeasonSummary(c)` (AVG/OPS/HR/RBI/H·AB · ERA/W-L/SO/IP 텍스트 포함).
+- **`ui/title-ui.js`** — `#ls-skip-btn`/`#ls-ok-btn` 바인딩. **`engine/test-hooks.js`** — `__BB.hub20` (`liveState/liveRun/liveSkip/liveClose/simOne`).
+
+### 2) 더쇼 스타일 정밀 송구 (슬로우 모션 + 조준 + ON/OFF)
+- **`engine/gameplay-sim.js` S** — `timeScale`(평시 1) · `preciseThrow`(기본 true) · `rttsAim`.
+- **`engine/game-loop.js` `tick(dt)`** — 맨 앞에서 `rttsAimTick(rawDt)`(실시간) → `S.timeScale` 을 dt 에 곱해 슬로우 모션.
+- **`engine/rtts-defense.js`** — `PRECISE_THROW_LS_KEY="baseball3d_v26_precise_throw"` · `preciseThrowLoad/Set/SyncUI` · `rttsAimBegin/rttsAimTick/rttsAimCommit/rttsAimCancel/rttsAimVec/rttsAimAccuracy/rttsAimPointer/rttsAimCenter/rttsAimRmax`.
+  - ON: `rttsThrowInput` 가 `hold/caught` 에서 바로 던지지 않고 `rttsAimBegin`(0.27× · 1.05초 실시간) → 조이스틱/방향키/마우스로 조준 → 재탭·타임아웃 시 `rttsAimCommit` → `rttsStartThrow({aimAcc, aimGrade})`. 등급 `perfect(≤0.20)=×1.10 레이저 / good(≤0.55) / ok(≤0.85)=×0.95 / miss(>0.85)=악송구`.
+  - `rttsStartThrow` — `play.throwAcc/throwGrade/throwMiss`. 병살 피벗(`pvThrow`)·앉아서 송구(`rttsBeginKneelThrow`)·도루 저지는 기존 즉시 송구 유지.
+  - `rttsBindInput` — `#rtts-precise-toggle`(인게임 소형 토글) · 캔버스 `pointermove` 조준.
+- **`engine/fielding-play.js` `releaseThrow`** — RTTS 분기에서 `throwGrade` 반영(perfect ×1.10 · ok ×0.95 · miss 는 목표 옆 1.9~3.2m 벗어난 `throwMiss` 로 비행). `resolveThrowArrival` — `play.throwMiss` 면 악송구(주자 세이프 + `S.rttsStats.errors++` + `careerXpEvent("throw_error")`), perfect 아웃이면 "레이저 송구!" + `laser_throw`.
+- **`engine/scene-sync.js` `drawFxOverlay`** — 조준 레티클(골드 존·안쪽 링·바깥 링·카운트다운 호·조준점) + 안내 텍스트. 베이스가 화면 밖이면 `rttsAimCenter` 로 클램프.
+- **`index.html`** — `#panel-settings` 에 `#set-precise-throw` 행, `.rtts-bar` 에 `#rtts-precise-toggle`. **`ui/title-ui.js`** — 설정 토글 바인딩 + `syncSettingsUI` 에서 `preciseThrowSyncUI()`.
+
+### 3) ABS 이전 투구 지점 원 마커
+- **`engine/gameplay-sim.js`** — `S.pitchMarks` · `pushPitchMark(px,py,inZ)` (최대 9개). `updatePitchFlight` 의 통과 지점 4곳(투수/타자 모드 각각 plate 통과·폴백)에서 기록. `beginAtBat`/`startMode` 에서 초기화.
+- **`engine/scene-sync.js` `drawFxOverlay`** — 스트라이크존 위 투구 통과 지점에 원 마커: 스트라이크 `#ffd43b` · 볼 `#40c057`, 최근 공은 밝은 링 + 번호. `phase` pre/windup/pitch/aim/gauge/dead 에서 표시.
+
+### 4) 실시간 스텟 XP 성장 (커리어 전용)
+- **`ui/career-core.js`** — `CAREER_XP_LABEL` · `CAREER_XP_EVENTS`(29종: 타격·수비·주루·투수) · `careerXpGrant/Event/ShowToast/ToastHtml` · `careerXpLog` · `x` 세이브 `c.xp{}`(0~99 게이지, 100 도달 시 스텟 ±1 · 상한 99/하한 30 · `careerSanitize` 마이그레이션).
+- 이벤트 훅(커리어 `S.careerOn && S.career` 일 때만 동작 — '바로 한 판' 0):
+  - `gameplay-sim.js` `judgeUserSwing`(chase_ball·swing_miss·foul_cut·perfect/great/good_contact) · `resolveBall`(take_ball / pitch_ball / pitch_walk) · `resolveStrike`(pitch_strike·pitch_k)
+  - `rtts-chance-highlight.js` `hlApplyBatEvent`(walk·strikeout·hr·double·triple·single·sac_fly·out_contact)
+  - `rtts-defense.js` `rttsStat`(po→catch_out · dp→dp_play · great→dive_great · ofAssist→of_assist · stealsCaught→steal_caught) · `rttsRegisterError`(error_drop)
+  - `fielding-play.js` `resolveThrowArrival`(laser_throw·good_throw·throw_error) · `onHomeRun`(pitch_homerun)
+- **`index.html`** `#xp-toasts` · **`assets/styles.css`** `.xp-toasts/.xp-toast/.xp-it`. **`test-hooks.js`** `__BB.xp20`.
+
+### 5) 외야 뜬공 숄더뷰 카메라 · SS/2B/3B 뒤 텍사스(블룹) 뜬공
+- **`engine/rtts-defense.js` `rttsComputeCameraGoal` `ofFly` 분기** — 추격: 선수 뒤 4.4m·높이 2.9m·어깨 0.30rad(17°)·시선 지면 1.05m → 도달/포구: 뒤 8.2m·높이 5.2m·어깨 0.50rad(29°)·FOV 56° (기존 6.6→10m/4.6→6.5m/0.46). 포구 후(caught·after)도 뒤 8.2m·5.2m·어깨 0.50 유지.
+- **`engine/rtts-chance-highlight.js`** — `rttsRollChance`: SS/2B/3B 찬스의 19% `kind:"texas"`(1B 제외). `rttsChanceAccept` texas 블록(낙하 z≤44 · 내야수 뒤 1.0~16.5m · 옆 10.5m 이내 · chaser=me). `rttsChanceBall` texas 타구(SS/2B exit 32~35.5 · 3B 28~32, launch 34~46, spray ang±8, tries 160).
+
+### 6) 패치노트 · CSS · 검증
+- `data/patch-notes.js` v0.19 추가(v0.18 latest false) · `index.html` 버튼/부제 v0.19 · `assets/styles.css` 끝 20차 섹션(`.live-sim-modal/.ls-*` · `.xp-*` · `.rtts-precise-chip` · `@media (max-height:500px)`).
+- 검증: `python3 /workspace/tmp/task20/verify20.py` **75 OK / 0 FAIL** (티커 연속 ticking·스킵·3뷰포트 겹침 0 · 정밀 송구 perfect/miss/timeout/off · ABS 마커 픽셀 색 · XP 29종/상승/상한/하한/저장/바로 한 판 0 · 텍사스 비율 17.8~19.9%·포구 · 숄더뷰 카메라 · 얼굴 정면 0). 회귀: `tmp/task20/verify19_adapted.py` 72 OK(패치노트 v0.19 적응·첫 구장 재빌드 여유) · `tmp/task20/verify18_adapted20.py` 159 OK(패치노트·티커 흐름 적응) · `tmp/task17/verify17_fly.py` 0 FAIL.

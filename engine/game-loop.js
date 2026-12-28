@@ -143,6 +143,10 @@ function tick(dt) {
   if (S.paused) return;
   if (!(dt > 0)) return;
   if (dt > 0.05) dt = 0.05;
+  // 20차: 정밀 송구 조준(실시간 dt)을 먼저 진행 — 슬로우 모션 타임스케일 적용 전에 조준 타이머가 실시간으로 흘러야 한다
+  if (S.rttsAim && typeof rttsAimTick === "function") rttsAimTick(dt);
+  const _ts = (S.timeScale != null) ? S.timeScale : 1;
+  if (_ts !== 1) dt = dt * _ts;
   S.t += dt;
   runTimers();
   for (let i = 0; i < S.fielders.length; i++) {

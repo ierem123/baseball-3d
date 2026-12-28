@@ -1344,12 +1344,41 @@ function drawFxOverlay(now) {
   const timingOn = S.mode === "bat" && pitchLive && !S.userSwung && !S.pendingContact && S.batSwing <= 0.001 && S.pitchInfo && !S.pitchInfo.crossed && tRem <= 0.52 && tRem >= -0.06;
   const absOn = !!(S.zoneMark && S.t < S.zoneMark.until);
   const reticleOn = isPitchCtrl() && (S.phase === "aim" || S.phase === "gauge" || S.phase === "windup");
-  if (!timingOn && !absOn && !reticleOn) {
+  // 20차: ABS 투구 통과 지점 원 마커(스트라이크=노랑 · 볼=초록) — 스트라이크존 오버레이 위에 직전 투구 흐적을 남긴다
+  const marks = (S.pitchMarks && S.pitchMarks.length) ? S.pitchMarks : null;
+  const marksOn = !!(marks && !titleActive && (S.mode === "bat" || S.mode === "pitch") && (S.phase === "pre" || S.phase === "windup" || S.phase === "pitch" || S.phase === "aim" || S.phase === "gauge" || S.phase === "dead"));
+  // 20차: 더쇼 스타일 정밀 송구 조준 UI
+  const aimOn = !!(S.rttsAim && S.mode === "rtts" && !titleActive);
+  if (!timingOn && !absOn && !reticleOn && !marksOn && !aimOn) {
     if (fxDirty) { fxDirty = false; resetFxCanvas(); }
     return;
   }
   if (!fxDirty) { fxDirty = true; resetFxCanvas(); }
   else fxCtx.clearRect(0, 0, W, H);
+  // ── 20차: ABS 통과 지점 마커(노랑=스트라이크 · 초록=볼) — 가장 최근 공은 밝은 링 + 번호 ──
+  if (marksOn) {
+    for (let mi = 0; mi < marks.length; mi++) {
+      const mk = marks[mi], last = mi === marks.length - 1;
+      const sp = projectToScreen(mk.x, mk.y, PLATE_Z, _scr1);
+      if (!sp) continue;
+      const col = mk.strike ? "#ffd43b" : "#40c057";
+      fxCtx.save();
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, last ? 6.0 : 5.2, 0, Math.PI * 2);
+      fxCtx.fillStyle = col; fxCtx.globalAlpha = last ? 0.34 : 0.20; fxCtx.fill();
+      fxCtx.globalAlpha = last ? 0.98 : 0.72;
+      fxCtx.strokeStyle = col; fxCtx.lineWidth = last ? 2.4 : 1.5;
+      fxCtx.stroke();
+      if (last) {
+        fxCtx.globalAlpha = 0.55;
+        fxCtx.lineWidth = 1.2;
+        fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, 9.2, 0, Math.PI * 2); fxCtx.stroke();
+        fxCtx.globalAlpha = 0.95; fxCtx.fillStyle = col;
+        fxCtx.font = "800 9px Pretendard, sans-serif"; fxCtx.textAlign = "center"; fxCtx.textBaseline = "middle";
+        fxCtx.fillText(String(mi + 1), sp.x, sp.y + 0.5);
+      }
+      fxCtx.restore();
+    }
+  }
   // ── timing ring ──
   if (timingOn) {
     const sp = projectToScreen(b.x, b.y, b.z, _scr1);
@@ -1399,6 +1428,45 @@ function drawFxOverlay(now) {
       fxCtx.fillStyle = m.strike ? "#4ade80" : "#38bdf8";
       fxCtx.font = "800 12px Pretendard, sans-serif"; fxCtx.textAlign = "center";
       fxCtx.fillText(m.strike ? "STRIKE" : "BALL", sp.x, sp.y - 16);
+      fxCtx.restore();
+    }
+  }
+  // ── 20차: 정밀 송구 조준 레티클(골드 존=완벽 레이저 / 안쪽 링=보통 / 바깥=악송구) ──
+  if (aimOn) {
+    const am = S.rttsAim;
+    const ctr = (typeof rttsAimCenter === "function") ? rttsAimCenter({ x: 0, y: 0 }) : null;
+    const sp = ctr ? { x: ctr.x, y: ctr.y } : projectToScreen(basePos(am.base).x, 1.0, basePos(am.base).z, _scr1);
+    if (sp) {
+      const Rmax = ctr ? ctr.R : 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35);
+      const k = clamp(1 - am.t / am.dur, 0, 1);
+      const ax = am.ax, ay = am.ay, rr = Math.hypot(ax, ay);
+      const dotCol = rr <= 0.20 ? "#ffd166" : (rr <= 0.55 ? "#4ade80" : (rr <= 0.85 ? "#7dd3fc" : "#f87171"));
+      fxCtx.save();
+      // 남은 시간 카운트다운 호
+      fxCtx.strokeStyle = "rgba(255,255,255,0.30)"; fxCtx.lineWidth = 3.2;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); fxCtx.stroke();
+      // 바깥 링(벗어남) · 안쪽 링(보통) · 골드 존(완벽)
+      fxCtx.strokeStyle = "rgba(255,255,255,0.62)"; fxCtx.lineWidth = 2.0;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax, 0, Math.PI * 2); fxCtx.stroke();
+      fxCtx.strokeStyle = "rgba(125,211,252,0.78)"; fxCtx.lineWidth = 1.8;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.55, 0, Math.PI * 2); fxCtx.stroke();
+      fxCtx.fillStyle = "rgba(255,209,102,0.30)"; fxCtx.strokeStyle = "#ffd166"; fxCtx.lineWidth = 2.4;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.20, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+      // 조준점
+      const dx = sp.x + ax * Rmax, dy = sp.y + ay * Rmax;
+      fxCtx.shadowColor = dotCol; fxCtx.shadowBlur = 12;
+      fxCtx.fillStyle = dotCol; fxCtx.beginPath(); fxCtx.arc(dx, dy, 5.6, 0, Math.PI * 2); fxCtx.fill();
+      fxCtx.shadowBlur = 0; fxCtx.strokeStyle = dotCol; fxCtx.lineWidth = 1.8;
+      fxCtx.beginPath(); fxCtx.moveTo(dx - 11, dy); fxCtx.lineTo(dx - 7, dy); fxCtx.moveTo(dx + 7, dy); fxCtx.lineTo(dx + 11, dy);
+      fxCtx.moveTo(dx, dy - 11); fxCtx.lineTo(dx, dy - 7); fxCtx.moveTo(dx, dy + 7); fxCtx.lineTo(dx, dy + 11); fxCtx.stroke();
+      // 안내 텍스트(존 위·아래) — 레티클이 화면 가장자리에 붙어도 글자가 잘리지 않게 x 를 안쪽으로 클램프
+      const padX = Math.min(150, W * 0.40);
+      const tX = clamp(sp.x, padX, Math.max(padX, W - padX));
+      fxCtx.font = "800 12px Pretendard, sans-serif"; fxCtx.textAlign = "center"; fxCtx.textBaseline = "alphabetic";
+      fxCtx.fillStyle = dotCol;
+      fxCtx.fillText(rr <= 0.20 ? "완벽 조준! 다시 누르면 레이저 송구" : (rr <= 0.55 ? "좋은 조준 · 골드 존으로!" : "정밀 송구 — 조준점을 골드 존에"), tX, Math.max(44, sp.y - Rmax - 18));
+      fxCtx.font = "700 10px Pretendard, sans-serif"; fxCtx.fillStyle = "rgba(255,255,255,0.72)";
+      fxCtx.fillText("→ " + baseName(am.base) + " · 조이스틱/방향키 조준 · 버튼 다시 누르면 송구", tX, Math.min(H - 12, sp.y + Rmax + 24));
       fxCtx.restore();
     }
   }

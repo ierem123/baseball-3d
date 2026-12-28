@@ -84,6 +84,10 @@ function rttsKeydown(e) {
   return false;
 }
 function rttsBindInput() {
+  // 20차: 정밀 송구 인게임 소형 토글
+  const ptTog = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("rtts-precise-toggle") : null;
+  if (ptTog && ptTog.addEventListener) ptTog.addEventListener("click", (e) => { if (e && e.stopPropagation) e.stopPropagation(); preciseThrowSet(!S.preciseThrow); rttsShowToast(S.preciseThrow ? "정밀 송구 ON" : "정밀 송구 OFF", "gold"); });
+  if (typeof canvas !== "undefined" && canvas && canvas.addEventListener) canvas.addEventListener("pointermove", (e) => { if (S.rttsAim) rttsAimPointer(e); });
   // 포지션 칩
   if (typeof document !== "undefined" && document.querySelectorAll) {
     document.querySelectorAll(".pos-chip").forEach((b) => {
@@ -274,7 +278,18 @@ function syncRttsPosUI() {
 }
 
 // ── 피드백 / HUD ──
-function rttsStat(name) { if (S.rttsStats) S.rttsStats[name] = (S.rttsStats[name] || 0) + 1; if (rttsCardOpen) rttsUpdateCard(); markHUD(); }
+function rttsStat(name) {
+  if (S.rttsStats) S.rttsStats[name] = (S.rttsStats[name] || 0) + 1;
+  // 20차: 수비 실시간 스텟 XP — 처리/포수/병삼/호수비/보삼/도루저지
+  if (typeof careerXpEvent === "function") {
+    if (name === "po") careerXpEvent("catch_out");
+    else if (name === "dp") careerXpEvent("dp_play");
+    else if (name === "great") careerXpEvent("dive_great");
+    else if (name === "ofAssist") careerXpEvent("of_assist");
+    else if (name === "stealsCaught") careerXpEvent("steal_caught");
+  }
+  if (rttsCardOpen) rttsUpdateCard(); markHUD();
+}
 // ── RTTS 오늘의 수비 성적 카드 (처리 PO/A · E · DP · 호수비 · 도루 저지 · 보살 · FPCT) ──
 function rttsFpct(st) { const po = (st && st.po) || 0, a = (st && st.a) || 0, e = (st && st.errors) || 0; const d = po + a + e; return d > 0 ? (po + a) / d : 1; }
 function rttsSummaryText() {
@@ -806,6 +821,10 @@ function rttsStartThrow(idx, base, opts) {
   if (!opts.kneelThrow) f.seatedThrow = false;
   play.rttsUserThrow = true;
   play.rttsThrowBase = base;
+  // 20차: 정밀 송구 조준 정확도(0~1) · 등급(perfect/good/ok/miss) — 악송구 판정·구속에 반영
+  play.throwAcc = (opts.aimAcc != null) ? opts.aimAcc : null;
+  play.throwGrade = opts.aimGrade || null;
+  play.throwMiss = null;
   play.stageT = 0; if (!opts.pivot) play.isRelay = false; play.delayedTag = null;
   play.caught = play.caught || false;
   const inf = idx <= 3 || idx === 7 || idx === -2;
@@ -891,6 +910,7 @@ function rttsStartThrow(idx, base, opts) {
   play.quickThrow = inf;
   const _armMul = careerStatMul("arm");   // 5차: 커리어 어깨(송구 속도 · 커리어만)
   factor *= _armMul;
+  if (opts.aimAcc != null) factor *= (0.84 + 0.26 * clamp(opts.aimAcc, 0, 1));   // 20차: 정밀 송구 — 완벽 조준 ×1.10 · 벗어남 ×0.85
   if (_armMul !== 1) windup *= clamp(1 - (_armMul - 1) * 0.30, 0.92, 1.05);
   play.throwFactor = factor;
   play.throwTarget = assistThrow ? base : assignOutfieldCutoff(play, idx, base);
@@ -903,6 +923,8 @@ function rttsStartThrow(idx, base, opts) {
 function rttsThrowInput(base) {
   if (S.mode !== "rtts" || S.paused) return;
   if (!(base >= 1 && base <= 4)) return;
+  // 20차: 정밀 송구 조준 중에 송구 버튼을 다시 누르면 — 지금 조준점으로 즉시 송구(조기 확정)
+  if (S.rttsAim) { rttsAimCommit(); return; }
   if (S.rttsSteal) { rttsStealThrowInput(base); return; }
   const play = S.play; const my = rttsMyIdx();
   // 다이빙 중·기상 중에는 바로 던지지 않는다 — 송구 버튼은 기상이 끝나면 실행되도록 버퍼에 쌓아 둔다 (일어나기 전에 서서 던지는 자세로 튀지 않게)
@@ -918,6 +940,9 @@ function rttsThrowInput(base) {
   }
   if (S.phase === "play" && play && !play.ended && play.kind === "hit" && play.holder === my && (play.stage === "hold" || play.stage === "caught")) {
     const pvThrow = !!(play.rttsPivot && play.rttsPivot.received);
+    // 20차: 정밀 송구 ON — 공을 잡은 뒤 송구 버튼을 누르면 바로 던지지 않고 슬로우 모션 조준 단계로 진입
+    //   (병살 피벗은 빠르고 복잡한 연속 동작이라 기존 즉시 송구 유지 — 앉아서 송구·피벗과 충돌 없음)
+    if (S.preciseThrow && !pvThrow) { rttsAimBegin(base, play.stage === "caught", play.stage === "hold" && play.rttsHoldFrom === "ground"); return; }
     rttsStartThrow(my, base, { fromAir: play.stage === "caught", ground: play.stage === "hold" && play.rttsHoldFrom === "ground", prebuffered: false, pivot: pvThrow });
     return;
   }  // 3차: 병살 피벗 — 피더가 2루로 던지는 동안 1루(등)를 미리 눌러 두면 포구 즉시 피벗 송구(선입력)
@@ -935,6 +960,111 @@ function rttsThrowInput(base) {
     return;
   }
 }
+// ═════════════════════════════════════════════════════════════
+// 20차: 더쇼(MLB The Show) 스타일 정밀 송구 — 슬로우 모션 + 조준 레티클 + ON/OFF
+//   · ON: 공을 잡고 1/2/3/홈 송구 버튼을 누르면 약 1.05초(실시간) 동안 게임 타임스케일 ×0.27 슬로우 모션
+//     → 베이스 위 레티클(골드 존=완벽 / 안쪽 링=보통 / 바깥=벗어남) 위에서 조이스틱·방향키·마우스로 조준점을 움직이고
+//     송구 버튼을 다시 누르거나 시간이 끝나면 조준 정확도에 따라 송구 구속·정확도 반영(완벽=레이저 · 벗어남=악송구)
+//   · OFF: 기존 원터치 즉시 송구 그대로
+// ═════════════════════════════════════════════════════════════
+const PRECISE_THROW_LS_KEY = "baseball3d_v26_precise_throw";
+const PRECISE_THROW_DUR = 1.05;          // 실시간 조준 시간(초)
+const PRECISE_THROW_TS = 0.27;           // 슬로우 모션 타임스케일(×0.25~0.30)
+const PRECISE_THROW_SPEED = 1.28;        // 조준점 이동 속도(정규화 반지름/초)
+function preciseThrowLoad() {
+  try { const v = localStorage.getItem(PRECISE_THROW_LS_KEY); S.preciseThrow = (v !== "0"); } catch (e) { S.preciseThrow = true; }
+  preciseThrowSyncUI();
+  return S.preciseThrow;
+}
+function preciseThrowSyncUI() {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  const on = !!S.preciseThrow;
+  document.querySelectorAll("#set-precise-throw button").forEach((b) => b.classList.toggle("active", (b.dataset.p === "1") === on));
+  const tog = document.getElementById("rtts-precise-toggle");
+  if (tog) { tog.textContent = "🎯 정밀 송구 " + (on ? "ON" : "OFF"); tog.classList.toggle("off", !on); }
+}
+function preciseThrowSet(on) {
+  S.preciseThrow = !!on;
+  try { localStorage.setItem(PRECISE_THROW_LS_KEY, S.preciseThrow ? "1" : "0"); } catch (e) {}
+  if (!S.preciseThrow && S.rttsAim) rttsAimCancel();
+  preciseThrowSyncUI();
+  return S.preciseThrow;
+}
+function rttsAimBegin(base, fromAir, ground) {
+  const play = S.play; if (!play || play.ended) return false;
+  const r0 = 0.80 + Math.random() * 0.14;                       // 시작 조준점은 골드 존 바깥(무작위 방향)
+  const a0 = Math.random() * Math.PI * 2;
+  S.rttsAim = { base: base, t: 0, dur: PRECISE_THROW_DUR, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground };
+  S.timeScale = PRECISE_THROW_TS;
+  if (typeof rttsShowToast === "function") rttsShowToast("🎯 정밀 송구 → " + baseName(base) + " — 조준!", "gold");
+  if (typeof playSound === "function") playSound("tick");
+  return true;
+}
+function rttsAimCancel() {
+  if (S.rttsAim) { S.rttsAim = null; }
+  S.timeScale = 1;
+}
+function rttsAimVec() {
+  // 조이스틱(화면 x 오른쪽 · y 아래쪽) + 방향키/WASD(화면 기준 2D) — 역입력(뒤로 뛰는 중)도 그대로가 화면 기준
+  const k = S.rttsKeys || {}, j = S.rttsJoy || { x: 0, y: 0 };
+  let ix = ((k.KeyD || k.ArrowRight) ? 1 : 0) - ((k.KeyA || k.ArrowLeft) ? 1 : 0) + (j.x || 0);
+  let iy = ((k.KeyS || k.ArrowDown) ? 1 : 0) - ((k.KeyW || k.ArrowUp) ? 1 : 0) + (j.y || 0);
+  const m = Math.hypot(ix, iy);
+  if (m > 1) { ix /= m; iy /= m; }
+  return { x: ix, y: iy };
+}
+function rttsAimAccuracy(am) {
+  const r = Math.hypot(am.ax, am.ay);
+  const grade = r <= 0.20 ? "perfect" : (r <= 0.55 ? "good" : (r <= 0.85 ? "ok" : "miss"));
+  const acc = clamp(1 - (r - 0.12) / 0.88, 0.05, 1);
+  return { r: r, grade: grade, acc: acc };
+}
+function rttsAimTick(rawDt) {
+  const am = S.rttsAim; if (!am) return;
+  am.t += rawDt;
+  const v = rttsAimVec();
+  if (v.x || v.y) {
+    am.ax += v.x * PRECISE_THROW_SPEED * rawDt;
+    am.ay += v.y * PRECISE_THROW_SPEED * rawDt;
+    const r = Math.hypot(am.ax, am.ay);
+    if (r > 1.15) { am.ax *= 1.15 / r; am.ay *= 1.15 / r; }
+  }
+  if (S.timeScale !== PRECISE_THROW_TS) S.timeScale = PRECISE_THROW_TS;
+  if (am.t >= am.dur) rttsAimCommit();
+}
+function rttsAimCommit() {
+  const am = S.rttsAim; if (!am) return;
+  S.rttsAim = null; S.timeScale = 1;
+  const ac = rttsAimAccuracy(am);
+  const play = S.play;
+  if (!play || play.ended || play.holder !== rttsMyIdx()) return;
+  if (typeof rttsShowToast === "function") rttsShowToast(ac.grade === "perfect" ? "완벽 조준! 레이저 송구!" : (ac.grade === "good" ? "좋은 조준! 송구!" : (ac.grade === "ok" ? "조준 흔들림… 송구!" : "악송구 위험!")), ac.grade === "perfect" ? "gold" : (ac.grade === "miss" ? "red" : "cyan"));
+  rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, aimAcc: ac.acc, aimGrade: ac.grade });
+}
+function rttsAimRmax() { return 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35); }
+// 정밀 송구 레티클 중심(화면 좌표) — 타깃 베이스를 향하되, 베이스가 화면 밖이면 가장자리 안으로 클램프해 조준 UI가 항상 보이게
+function rttsAimCenter(out) {
+  const am = S.rttsAim; if (!am) return null;
+  const tb = basePos(am.base);
+  const sp = projectToScreen(tb.x, 1.0, tb.z, out || { x: 0, y: 0 });
+  const R = rttsAimRmax();
+  const C = { x: 0, y: 0, R: R };
+  if (sp) { C.x = sp.x; C.y = sp.y; } else { C.x = W * 0.5; C.y = H * 0.48; }
+  const mL = R + 16, mT = R + 36, mB = R + 36;
+  C.rawX = C.x; C.rawY = C.y;
+  C.x = clamp(C.x, mL, Math.max(mL, W - mL)); C.y = clamp(C.y, mT, Math.max(mT, H - mB));
+  C.clamped = !sp || Math.abs(C.x - C.rawX) > 0.5 || Math.abs(C.y - C.rawY) > 0.5;
+  return C;
+}
+function rttsAimPointer(e) {
+  const am = S.rttsAim; if (!am || !e) return;
+  try {
+    const ctr = rttsAimCenter({ x: 0, y: 0 }); if (!ctr) return;
+    am.ax = clamp((e.clientX - ctr.x) / ctr.R, -1.2, 1.2);
+    am.ay = clamp((e.clientY - ctr.y) / ctr.R, -1.2, 1.2);
+  } catch (err) {}
+}
+
 // ── 11차: RTTS — 공을 쥔 내 선수가 직접 베이스를 밟으면 그 자리에서 포스 아웃 ──
 //   · 전에는 hold 상태에서 조이스틱이 잠겨 송구 버튼만 눌러야 했다 → 이제 달려서 1·2·3루/홈을 직접 밟는다.
 //   · 판정 대상은 '아직 베이스에 닿지 않은 강제 진루 주자'뿐(비포스 주자는 태그 플레이 — 기존 송구 판정 그대로).
@@ -979,6 +1109,7 @@ function rttsRegisterError(play) {
   if (!play || play.rttsErr) return;
   play.rttsErr = true;
   if (S.rttsStats) S.rttsStats.errors++;
+  if (typeof careerXpEvent === "function") careerXpEvent("error_drop");   // 20차: 포구 실책 → 수비·어개 소폭↓
   showCallout("에러 (놓침)", "타구를 놓쳤습니다", "#ff6b6b", 950);
   rttsShowToast("에러 (놓침)", "red");
   if (typeof playSound === "function") playSound("boo");
@@ -1285,21 +1416,26 @@ function rttsComputeCameraGoal() {
   //   카메라가 선수 정면(단순한 얼굴)을 비췄다. 이제는 내 선수의 시선(달리는 방향 = 내 선수 → 낙구 링)을 기준으로
   //   '등 뒤에서 글러브 쪽 26° 3/4 어깨너머'로만 줌아웃한다 — 등번호·모자·뻗은 글러브와 떨어지는 공이 함께 담긴다.
   if (ofFly) {
-    const OF_SIDE = 0.46;                                               // 등 뒤에서 글러브(왼손) 쪽으로 26° — 3/4 어깨너머
+    // 20차: 더쇼 RTTS 숄더뷰 재구성 — 선수 등 뒤 어까너머에 바짝 붙어(4.4m→8.2m) 낙구 링과 진행 방향이 화면 앞쪽 중앙에 또렷하게 보이게 한다.
+    //   전에는 카메라가 너무 멀고 높아(6.6→10m · 4.6→6.5m) 선수가 작아 보이고 하늘로 뚬아 보였다.
+    //   · 추경: 선수 등 뒤에서 글러버 쪽으로 17° 어까너머(OF_SIDE 0.30) · 눈높이 2.9m · 시선은 링 방향 지면 1.05m → 하늘로 끌어올리지 않는다
+    //   · 도달/포구 직전: 뒤 3/4(29°)로 부드럽게 줌아웃(뒤 8.2m · 높이 5.2m · FOV 56°) — 떨어지는 공이 글러버로 쏨 들어오는 장면
+    const OF_SIDE = 0.30, OF_SIDE_C = 0.50;                             // 추경 어까너머 17° → 포구 순간 등 뒤 3/4 29°
     const dd2 = Math.hypot(ddx, ddz);                                   // 내 선수 → 낙구 링 거리
     const rk = clamp((7.0 - dd2) / 1.5, 0, 1);                          // 링 7.0m → 5.5m 접근
     const dk = b.vy <= 0 ? clamp((12.0 - b.y) / 2.0, 0, 1) : 0;         // 공이 꼭대기를 지나 12m → 10m 하강할 때만 (상승 중 오발동 방지)
     const ckR = Math.max(rk, dk);
     const ck = ckR * ckR * (3 - 2 * ckR);                               // 부드러운 스무스스텝 줌아웃
     const osc = isPortraitV ? 0.88 : (isShortV ? 0.94 : 1.0);           // 화면 비율 보정
-    const chBack = lerp(6.6 * osc, 10.0 * osc, ck);                     // 선수 뒤 거리 6.6m → 10.0m
-    const chHgt = lerp(4.6, 6.5, ck);                                   // 높이 4.6m → 6.5m
-    const chFov = lerp(isPortraitV ? 54 : (isShortV ? 52 : 50), isPortraitV ? 58 : 56, ck);
+    const chBack = lerp(4.4 * osc, 8.2 * osc, ck);                      // 선수 뒤 거리 4.4m → 8.2m (숄더뷰)
+    const chHgt = lerp(2.9, 5.2, ck);                                   // 높이 2.9m → 5.2m (하늘로 뚬지 않음)
+    const chFov = lerp(isPortraitV ? 56 : (isShortV ? 54 : 52), isPortraitV ? 60 : 56, ck);
     const homeA = Math.atan2(-hx / r, -hz / r);
     if (p._ofChaseA == null) p._ofChaseA = homeA;
     if (dd2 > 1.0) p._ofChaseA = Math.atan2(ddx / dd2, ddz / dd2);      // 내 선수 → 낙구 링 방향(달리기·공 응시 방향. 링이 발밑이면 마지막 방향 유지)
-    if (p._ofToA == null) p._ofToA = p._ofChaseA;                       // 시작은 추격 방향 정후방과 연속
-    const wantA = p._ofChaseA + OF_SIDE * ck;                           // 추격 땐 정후방(ck 0) → 포구 순간 등 뒤 3/4(ck 1)
+    if (p._ofToA == null) p._ofToA = p._ofChaseA;                       // 시작은 추경 방향 정후방과 연속
+    const sideNow = lerp(OF_SIDE, OF_SIDE_C, ck);
+    const wantA = p._ofChaseA + sideNow;                                // 추경 어까너머(17°) → 포구 3/4(29°)
     const ofDt = clamp(S.t - (p._ofToT == null ? S.t : p._ofToT), 0, 0.1);
     p._ofToT = S.t;
     const da = Math.atan2(Math.sin(wantA - p._ofToA), Math.cos(wantA - p._ofToA));
@@ -1309,23 +1445,23 @@ function rttsComputeCameraGoal() {
     clampToStadium(eye);
     if (eye.z < -11.5) eye.z = -11.5;
     camGoal.px = eye.x; camGoal.py = chHgt; camGoal.pz = eye.z;
-    const ofLookD = lerp(5.0, 4.5, ck);
+    const ofLookD = lerp(7.2, 4.5, ck);
     camGoal.tx = hx + toX * ofLookD; camGoal.tz = hz + toZ * ofLookD;
-    camGoal.ty = lerp(0.85, 2.4 + clamp((b.y - 10.0) / 8.0, 0, 1) * 0.5, ck);   // 지면·글러브 높이 중심 — 공이 아직 높을 때만 살짝 위로(최대 2.9m) 해 하강하는 공을 HUD 아래로 조금 일찍 담는다
+    camGoal.ty = lerp(1.05, 2.4 + clamp((b.y - 10.0) / 8.0, 0, 1) * 0.5, ck);   // 지면·글러버 높이 중심 — 포구 직전에만 살짝 위로
     camGoal.fov = chFov;
-    p._ofLast = { toA: p._ofToA, back: chBack, hgt: chHgt, fov: chFov, lx: camGoal.tx, ly: camGoal.ty, lz: camGoal.tz };
+    p._ofLast = { toA: p._ofToA, back: chBack, hgt: chHgt, fov: chFov, lx: camGoal.tx, ly: camGoal.ty, lz: camGoal.tz, side: sideNow };
     return;
   }
   // 14차: 외야 뜬공을 내가 잡은 직후(caught · after) — 포구 줌아웃의 '등 뒤 3/4' 시선을 그대로 유지한다.
   //   (예전엔 _ofHand 0.62초 오비트가 카메라를 홈 방향 기준 위치로 돌려 — 깊은 타구에서 선수 얼굴이 드러났다)
   //   내 선수의 현재 몸 방향(달리기·정지 모두) 뒤 + 글러브 쪽 26° → 어떤 방향으로 움직여도 얼굴 정면은 보이지 않는다.
   if (isOFpos && p.kind === "hit" && p._ofCatchYaw != null && S.phase === "play" && (p.stage === "caught" || p.stage === "after")) {
-    const OF_SIDE = 0.46;
+    const OF_SIDE = 0.50;
     const myRig = RIGS.fielders[myIdx];
     const fyaw = (myRig && myRig.root) ? myRig.root.rotation.y : p._ofCatchYaw;
     const az = fyaw + OF_SIDE;
     const osc = isPortraitV ? 0.88 : (isShortV ? 0.94 : 1.0);
-    const hBack = 10.0 * osc, hHgt = 6.5, hFov = isPortraitV ? 58 : 56;
+    const hBack = 8.2 * osc, hHgt = 5.2, hFov = isPortraitV ? 60 : 56;
     const toX = Math.sin(az), toZ = Math.cos(az);
     const eye = { x: hx - toX * hBack, z: hz - toZ * hBack };
     clampToStadium(eye);
