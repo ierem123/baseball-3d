@@ -217,6 +217,26 @@ let titleActive = false;   // 4차: 메인(타이틀) 화면 — 타이틀 카�
 const GRAV = -9.8;
 const FENCE_DIST = 92;
 const FENCE_H = 3.2;
+// 19차: 구장별 펜스 높이 — 기본은 FENCE_H(광주-기아 챔피언스 필드 3.2m). 다른 구장은 core-scene 의 setStadiumPhysics 가 설정.
+//   대전 한화생명 볼파크의 우익수 8m 몬스터월처럼 각도에 따라 높이가 다른 구간은 stadiumFenceHeightFn 이 처리한다.
+let stadiumFenceH = FENCE_H;
+let stadiumFenceHeightFn = null;
+function fenceHeightAt(x, z) {
+  if (stadiumFenceHeightFn) { const h = stadiumFenceHeightFn(x, z); if (h != null) return h; }
+  return stadiumFenceH;
+}
+function setStadiumPhysics(preset) {
+  if (!preset || preset.id === "gwangju-kia") { stadiumFenceH = FENCE_H; stadiumFenceHeightFn = null; return; }
+  stadiumFenceH = preset.fenceH;
+  const mw = preset.render && preset.render.monster;
+  if (mw) {
+    const a1 = mw.a1 * Math.PI / 180, a2 = mw.a2 * Math.PI / 180;
+    stadiumFenceHeightFn = function (x, z) {
+      if (x > 0 && z > 0) { const a = Math.atan2(x, z); if (a >= a1 && a <= a2) return mw.h; }
+      return preset.fenceH;
+    };
+  } else stadiumFenceHeightFn = null;
+}
 const MOUND_Z = 18.44;
 const PLATE_Z = 0.25;
 const ZONE = { xL: -0.25, xR: 0.25, yB: 0.50, yT: 1.30 };

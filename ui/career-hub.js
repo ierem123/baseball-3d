@@ -327,13 +327,17 @@ function careerNextCardHtml(c) {
   else if (ng.key) keyBadge = `<span class="hbn-key on">⭐ 핵심 경기 · ${commEsc(ng.keyTag || "빅매치")}</span>`;
   else if (c.league === "kbo") keyBadge = `<span class="hbn-key off">⏩ 일반 경기 — 자동 시뮬 ${ng.toNextKey}경기</span>`;
   else keyBadge = `<span class="hbn-key on">⭐ 리그 경기 · 직접 플레이</span>`;
+  const sti = (typeof careerNextStadiumInfo === "function") ? careerNextStadiumInfo(c) : null;
+  // 19차: 다음 경기 홈구장 배지 — 넓은 화면은 정식 구장명, 좁은(폰 세로) 화면은 짧은 구장명(잠실·사직 등)
+  const stadBadge = sti ? `<span class="hbn-stad" title="홈팀 구장 · ${commEsc(sti.name)} · ${commEsc(sti.team || "")} · 펜스 ${sti.fenceH}m">🏟️ <span class="st-full">${commEsc(sti.name)}</span><span class="st-short">${commEsc(sti.shortName)}</span></span>` : "";
+  const stadBadgeSmall = sti ? `<span class="hbn-stad" title="홈팀 구장 · ${commEsc(sti.name)} · ${commEsc(sti.team || "")} · 펜스 ${sti.fenceH}m">🏟️ <span class="st-full">${commEsc(sti.name)}</span><span class="st-short">${commEsc(sti.shortName)}</span></span>` : "";
   const latestPost = (c.community && c.community[0]) ? c.community[0] : null;
   const ticker = latestPost ? `<button class="hbn-ticker" id="hbn-ticker" type="button" data-tab="comm"><span class="hb-src s-${latestPost.srcCls || "mp"}">${commEsc(latestPost.src)}</span><span class="tick-t">${commEsc(latestPost.title)}</span><span class="tick-go">›</span></button>` : "";
   const rosterCount = (typeof careerKboRosterCounts === "function" && c.league === "kbo") ? careerKboRosterCounts(c.club).total : 0;
   const ringTxt = (c.rings && c.rings.length) ? `<span class="hbn-ring">🏆 우승 ×${c.rings.length}</span>` : "";
   return `<div class="hub-card wide hb-next${isPost ? " post" : ""}" id="hub-next-card" style="--club:${color};--opp:${opp}">` +
     `<div class="hbn-top">` +
-      `<div class="hbn-l"><span class="hbn-tag">${isPost ? "🔥 가을야구" : "다음 경기"} · ${isPost ? (commEsc(ng.short) + " " + ng.gameNo + "차전") : (ng.no + "차전 / " + ng.total)}</span>${keyBadge}${ringTxt}</div>` +
+      `<div class="hbn-l"><span class="hbn-tag">${isPost ? "🔥 가을야구" : "다음 경기"} · ${isPost ? (commEsc(ng.short) + " " + ng.gameNo + "차전") : (ng.no + "차전 / " + ng.total)}</span>${keyBadge}${stadBadge}${ringTxt}</div>` +
       `<div class="hbn-r"><span class="hbn-form">최근 5경기 ${pills}<b class="f5t ${form.cls}">${form.trend}</b></span></div>` +
     `</div>` +
     `<div class="hbn-mid">` +
@@ -347,6 +351,7 @@ function careerNextCardHtml(c) {
         `<span class="mm">🔥 인기 <b>${pop}</b><span class="mbar"><i style="width:${pop}%"></i></span></span>` +
         `<span class="mm">🤝 팀 케미 <b>${chem}</b><span class="mbar"><i style="width:${chem}%"></i></span></span>` +
         `${rosterCount ? `<button class="hbn-roster" id="hub-roster-link" type="button">👥 선수단 ${rosterCount}명 ›</button>` : ""}` +
+        `${stadBadgeSmall}` +
       `</div>` +
     `</div>` + ticker +
   `</div>`;

@@ -150,6 +150,43 @@ function syncSettingsUI() {
   document.querySelectorAll("#set-sound button").forEach((b) => b.classList.toggle("active", (b.dataset.s === "1") === !!soundOn));
   const cf = document.getElementById("set-reset-confirm"); if (cf) cf.classList.add("hidden");
   const rb = document.getElementById("set-reset-btn"); if (rb) rb.classList.toggle("disabled", !career);
+  syncStadiumUI();
+}
+// ── 19차: KBO 10개 홈구장 프리셋 선택 UI (바로 한 판 패널 + 설정 모달) ──
+function stadiumOptionsHtml() {
+  if (typeof KBO_STADIUMS === "undefined") return "";
+  return KBO_STADIUMS.map(function (s) {
+    const tag = s.skinKey ? (" · " + s.skinKey.toUpperCase() + " 스킨") : "";
+    return `<option value="${commEsc(s.id)}">${commEsc(s.name)}${tag} — ${commEsc(s.team)}</option>`;
+  }).join("");
+}
+function fillStadiumSelects() {
+  ["quick-stadium", "set-stadium"].forEach(function (id) {
+    const el = document.getElementById(id); if (!el) return;
+    if (!el._filled) { el.innerHTML = stadiumOptionsHtml(); el._filled = true; }
+  });
+  syncStadiumUI();
+}
+function syncStadiumUI() {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  const qid = (typeof quickStadiumId !== "undefined") ? quickStadiumId : "gwangju-kia";
+  const cs = (typeof KBO_STADIUM_BY_ID !== "undefined") ? (KBO_STADIUM_BY_ID[qid] || KBO_STADIUM_BY_ID[KBO_STADIUM_DEFAULT]) : null;
+  ["quick-stadium", "set-stadium"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el && el.value !== qid) el.value = qid;
+  });
+  const meta = document.getElementById("quick-stadium-meta");
+  if (meta && cs) meta.textContent = cs.name + " · " + (cs.capacity ? Number(cs.capacity).toLocaleString("ko-KR") + "석" : "") + " · 펜스 " + cs.fenceH + "m";
+  const cur = (typeof currentStadiumInfo === "function") ? currentStadiumInfo() : null;
+  const kick = document.getElementById("ts-kicker-stad");
+  if (kick && cur) kick.textContent = cur.name;
+}
+function onStadiumSelectChange(e) {
+  const el = e && e.target ? e.target : null;
+  if (!el || !el.value) return;
+  playSound("ui");
+  if (typeof setQuickStadium === "function") setQuickStadium(el.value);
+  else syncStadiumUI();
 }
 function careerTotalsCells(t, isP) {
   const cells = isP
@@ -268,6 +305,7 @@ function openTitlePanel(kind) {
     syncSetupPosUI();
   } else if (kind === "status") renderCareerStatus();
   else if (kind === "settings") syncSettingsUI();
+  if (kind === "quick" || kind === "settings") fillStadiumSelects();   // 19차: 구장 드롭다운 채우기
 }
 function closeTitlePanel() {
   titlePanel = null;
@@ -380,4 +418,10 @@ function initTitleUI() {
   if (smModal) smModal.addEventListener("click", (e) => { if (e && e.target === smModal) closeSimSummaryModal(); });
   on("hub-title-btn", () => { playSound("ui"); closeCareerHub(); refreshTitleUI(); });
   document.querySelectorAll("#hub-tabs .hub-tab").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); playSound("ui"); careerHubSetTab(b.dataset.tab); }));
+  // 19차: 구장 선택 드롭다운 (바로 한 판 · 설정 모달)
+  fillStadiumSelects();
+  ["quick-stadium", "set-stadium"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", onStadiumSelectChange);
+  });
 }

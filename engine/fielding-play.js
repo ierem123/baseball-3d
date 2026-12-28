@@ -1598,7 +1598,7 @@ function updatePlay(dt) {
       if (!play.foulContact) {
         const fairAng = Math.abs(Math.atan2(b.x, b.z)) <= Math.PI / 4 + 0.01;
         if (dNow >= FENCE_DIST - 0.55 && fairAng && b.z > 0) {
-          if (b.y > FENCE_H) { onHomeRun(); return; }
+          if (b.y > fenceHeightAt(b.x, b.z)) { onHomeRun(); return; }
           if (b.y > 0.14) {
             const nx = b.x / dNow, nz = b.z / dNow;
             b.x = nx * (FENCE_DIST - 0.6); b.z = nz * (FENCE_DIST - 0.6);
@@ -1673,7 +1673,7 @@ function updatePlay(dt) {
       if (dNow > play.maxDist) play.maxDist = dNow;
       if (bounced) { playSound("bounce"); spawnParticles(b.x, 0.15, b.z, "#a3e635", 5); }
       // outfield wall rebound (ground / one-hop into the wall = automatic double!)
-      if (b.y < FENCE_H && dNow > FENCE_DIST - 0.6 && Math.abs(b.x) < b.z) {
+      if (b.y < fenceHeightAt(b.x, b.z) && dNow > FENCE_DIST - 0.6 && Math.abs(b.x) < b.z) {
         const nx = b.x / dNow, nz = b.z / dNow;
         const dot = b.vx * nx + b.vz * nz;
         if (dot > 0) { b.vx -= 1.6 * dot * nx; b.vz -= 1.6 * dot * nz; b.vx *= 0.8; b.vz *= 0.8; }

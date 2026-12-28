@@ -568,7 +568,7 @@ function rttsShotAir(exit, launch, spray) {
     b.vx *= airDrag; b.vz *= airDrag; b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; t += dt;
     const d = Math.hypot(b.x, b.z);
-    if (d >= FENCE_DIST - 0.55 && b.z > 0) return { fence: true, hr: b.y > FENCE_H, x: b.x, z: b.z, t: t };
+    if (d >= FENCE_DIST - 0.55 && b.z > 0) return { fence: true, hr: b.y > fenceHeightAt(b.x, b.z), x: b.x, z: b.z, t: t };
     if (b.y <= 0.14) return { fence: false, hr: false, x: b.x, z: b.z, t: t, b: b };
   }
   return null;
@@ -669,7 +669,7 @@ function rttsShotNoSpinHr(exit, launch, spray) {
     vx *= drag; vz *= drag; vy += GRAV * 1.65 * dt;
     x += vx * dt; y += vy * dt; z += vz * dt;
     const d = Math.hypot(x, z);
-    if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) return y > FENCE_H;
+    if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) return y > fenceHeightAt(x, z);
     if (y <= 0.14) return false;
   }
   return false;

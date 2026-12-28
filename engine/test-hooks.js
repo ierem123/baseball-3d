@@ -169,4 +169,30 @@ if (window.__BB) {
     simModal: showSimSummaryModal, closeSim: closeSimSummaryModal, playMain: careerHubPlayMain, advance: careerAdvanceAfterResultCard, psSettle: careerPostseasonSettle
   };
   window.__BB._int18 = { careerNextCardHtml: careerNextCardHtml, careerPostseasonCardHtml: careerPostseasonCardHtml, careerCompleteSeasonBlock: careerCompleteSeasonBlock, careerMakeInterview: careerMakeInterview, careerSpecialTrainHtml: careerSpecialTrainHtml };
+  // 19차: KBO 10개 홈구장 프리셋 훅
+  window.__BB.stadium = {
+    list: function () {
+      return (typeof KBO_STADIUMS !== "undefined") ? KBO_STADIUMS.map(function (s) {
+        return { id: s.id, clubId: s.clubId, team: s.team, name: s.name, shortName: s.shortName, city: s.city, fenceH: s.fenceH, shape: s.shape, turf: s.turf, skinKey: s.skinKey || null, skinOf: s.skinOf || null };
+      }) : [];
+    },
+    current: function () { return (typeof currentStadiumInfo === "function") ? currentStadiumInfo() : null; },
+    set: function (id, opts) { return (typeof setStadium === "function") ? setStadium(id, opts) : null; },
+    setQuick: function (id) { return (typeof setQuickStadium === "function") ? setQuickStadium(id) : null; },
+    applyMatch: function () { return (typeof applyMatchStadium === "function") ? applyMatchStadium() : null; },
+    fenceHeightAt: function (x, z) { return (typeof fenceHeightAt === "function") ? fenceHeightAt(x, z) : null; },
+    preset: function (id) { return (typeof kboStadiumById === "function") ? JSON.parse(JSON.stringify(kboStadiumById(id))) : null; },
+    info: function () {
+      const r = (typeof renderer !== "undefined") ? renderer : null;
+      const inf = r ? r.info : null;
+      let drawables = 0, nodes = 0;
+      if (typeof stadiumRoot !== "undefined" && stadiumRoot) {
+        stadiumRoot.traverse(function (o) { nodes++; if (o.isMesh || o.isSprite || o.isPoints) drawables++; });
+      }
+      return { id: currentStadiumId, quickId: quickStadiumId, root: !!(typeof stadiumRoot !== "undefined" && stadiumRoot), nodes: nodes, drawables: drawables,
+        calls: inf ? inf.render.calls : 0, tris: inf ? inf.render.triangles : 0, geo: inf ? inf.memory.geometries : 0, tex: inf ? inf.memory.textures : 0,
+        progs: inf && inf.programs ? inf.programs.length : 0, fenceH: (typeof stadiumFenceH !== "undefined") ? stadiumFenceH : 0 };
+    }
+  };
+  window.__BB.career.nextStadium = function () { return (typeof careerNextStadiumInfo === "function") ? careerNextStadiumInfo(career) : null; };
 }

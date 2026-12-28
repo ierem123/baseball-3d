@@ -232,7 +232,7 @@
   <!-- 4차: 메인(타이틀) 화면 — 라이브 3D 챔피언스 필드 위 글래스 메뉴 -->
   <div class="title-screen" id="title-screen" aria-label="메인 화면">
     <div class="ts-brand">
-      <div class="ts-kicker"><span class="ts-live"></span>KBO BASEBALL 3D · 광주-기아 챔피언스 필드</div>
+      <div class="ts-kicker"><span class="ts-live"></span>KBO BASEBALL 3D · <span id="ts-kicker-stad">광주-기아 챔피언스 필드</span></div>
       <h1 class="ts-logo">KBO 야구 <em>3D</em></h1>
       <div class="ts-tags"><span>고교야구</span><i>→</i><span>KBO</span><i>→</i><span>MLB</span></div>
     </div>
@@ -283,6 +283,9 @@
         <div class="tp-pane hidden" id="panel-quick">
           <div class="tp-head"><div class="tp-title">바로 한 판</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
           <p class="tp-desc">KBO 기준 밸런스(×1.00)로 바로 플레이합니다. 커리어 기록에는 들어가지 않습니다.</p>
+          <!-- 19차: KBO 10개 홈구장 프리셋 선택 (기본값: 광주-기아 챔피언스 필드) -->
+          <label class="tp-label" for="quick-stadium">구장 선택 <span id="quick-stadium-meta">광주-기아 챔피언스 필드 · 20,500석</span></label>
+          <select class="tp-input stadium-select" id="quick-stadium" aria-label="구장 선택"></select>
           <div class="quick-list">
             <button class="quick-btn" data-quick="bat"><span class="qb-ico">⚾</span><span><b>타격</b><small>투수를 상대로 타격</small></span></button>
             <button class="quick-btn" data-quick="pitch"><span class="qb-ico">🧤</span><span><b>투구</b><small>마운드에서 직접 투구</small></span></button>
@@ -300,6 +303,11 @@
 
         <div class="tp-pane hidden" id="panel-settings">
           <div class="tp-head"><div class="tp-title">설정</div><button class="tp-x" data-close-panel aria-label="닫기">✕</button></div>
+          <!-- 19차: 구장 선택 (타이틀 배경·바로 한 판에 즉시 적용 · 커리어 경기 중에는 홈팀 구장이 우선) -->
+          <div class="set-row">
+            <span class="set-label">구장</span>
+            <select class="tp-input stadium-select set-stadium" id="set-stadium" aria-label="구장 선택"></select>
+          </div>
           <div class="set-row">
             <span class="set-label">그래픽 품질</span>
             <div class="seg-pick" id="set-quality"><button data-q="high">높음</button><button data-q="medium">보통</button><button data-q="low">낮음</button></div>
@@ -322,13 +330,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.17</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.18</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.17</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.18</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -476,6 +484,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 <script src="data/teams-world.js"></script> <!-- 팀·리그·클럽·유니폼 팔레트 데이터 -->
 <script src="data/kbo-rosters.js"></script> <!-- KBO 10구단 실제 2026 로스터 140명 + 구단 키트 -->
 <script src="data/kbo-full-roster.js"></script> <!-- 18차: KBO 10구단 전체 선수단 1,037명 경량 데이터 (이름·등번호·포지션·그룹·투타) -->
+<script src="data/kbo-stadiums.js"></script> <!-- 19차: KBO 10개 구단 홈구장 프리셋 (실제 규격·색상·랜드마크·전광판 배치) -->
 <script src="engine/app-shell.js"></script> <!-- 앱 셸 — DOM 참조·사운드·뷰포트/카메라 공유 상태·기본 상수/수식 -->
 <script src="ui/hud-comm.js"></script> <!-- 인게임 HUD — 배너/콜아웃·KBO 문자 중계·추측 패드·구종 버튼·점수판 갱신 -->
 <script src="engine/gameplay-sim.js"></script> <!-- 야구 시뮬레이션 핵심 — 투구·타격·물리·판정 -->

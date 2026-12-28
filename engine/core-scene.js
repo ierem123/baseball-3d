@@ -1,9 +1,9 @@
 /**
  * engine/core-scene.js — Three.js 씬 기반: 파티클, 렌더러/씬/카메라 상태(T3·renderer·scene·camera3),
- *   캔버스 절차 텍스처(잔디·담장·관중석·스코어보드 등), 구장(광주-기아 챔피언스 필드) 지오메트리·펜스·조명
- *   · 주요 진입점: setupScene/initEngine(→ quality-boot.js) · buildSkyAndLights/buildField/buildStadium ·
+ *   캔버스 절차 텍스처(잔디·담장·관중석·스코어보드 등), 구장(광주-기아 챔피언스 필드 + 19차 KBO 10개 홈구장 프리셋) 지오메트리·펜스·조명
+ *   · 주요 진입점: setupScene/initEngine(→ quality-boot.js) · buildSkyAndLights/buildFieldAndStadium/setStadium/setQuickStadium ·
  *     updateScoreboard3D · spawnParticles/spawnHitSparks/spawnSlideDust/spawnWallDust
- * · 의존성: vendor/three.min.js(window.THREE → T3), engine/app-shell.js.
+ * · 의존성: vendor/three.min.js(window.THREE → T3), engine/app-shell.js, data/kbo-stadiums.js(KBO_STADIUMS).
  */
 "use strict";
 
@@ -121,6 +121,40 @@ const _bSpinQ = T3 ? new T3.Quaternion() : null, _bSpinAxis = T3 ? new T3.Vector
 const UPV = T3 ? new T3.Vector3(0, 1, 0) : null;
 let worldGroup = null; // mirrored X group: real right-handed ballpark (1B on the right from home view)
 
+// ── 19차: KBO 10개 홈구장 프리셋 전환 상태 ─────────────────────────
+//   stadiumRoot = 현재 구장(필드+스탠드+전광판+조명) 전용 하위 그룹. 교체 시 통째로 remove + GPU 리소스 dispose 후 재건한다.
+//   currentStadiumId = 지금 화면에 적용된 구장 / quickStadiumId = '바로 한 판'·설정에서 고른 구장(기본 광주-기아 챔피언스 필드)
+const STADIUM_LS_KEY = "baseball3d_v26_stadium";
+let stadiumRoot = null;
+let currentStadiumId = "gwangju-kia";
+let quickStadiumId = "gwangju-kia";
+let stadiumTexPool = null;        // 구장 빌드 중 toTexture 로 만든 텍스처 목록(원본 dirtTile 처럼 재질에 직접 안 붙은 것까지 dispose)
+let scoreboardGeneralPreset = null;   // null = KIA 원본 전광판 페인터 / preset = 19차 범용 전광판 페인터
+(function () {
+  try {
+    const s0 = localStorage.getItem(STADIUM_LS_KEY);
+    if (s0 && typeof KBO_STADIUM_BY_ID !== "undefined" && KBO_STADIUM_BY_ID[s0]) { quickStadiumId = s0; currentStadiumId = s0; }
+  } catch (e) {}
+})();
+function hexColorOf(hex, fallback) {
+  // "#rrggbb" → [r,g,b] 0..255 (형식이 어긋나면 fallback)
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ""));
+  if (!m) return fallback || [128, 128, 128];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function hexToCss(rgb) {
+  function h(v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? "0" : "") + v.toString(16); }
+  return "#" + h(rgb[0]) + h(rgb[1]) + h(rgb[2]);
+}
+function hexMix(a, b, t) {
+  const A = hexColorOf(a), B = hexColorOf(b);
+  return hexToCss([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
+}
+function hexShade(hex, k) {   // k<0 어둡게, k>0 밝게
+  return k < 0 ? hexMix(hex, "#000000", -k) : hexMix(hex, "#ffffff", k);
+}
+
 // ── small deterministic RNG so procedural textures are stable ──
 function mulberry32(a) {
   return function () {
@@ -168,6 +202,7 @@ function toTexture(canvas, opts) {
     t.repeat.set(opts.repeat[0], opts.repeat[1]);
   }
   t.needsUpdate = true;
+  if (stadiumTexPool) stadiumTexPool.push(t);   // 19차: 구장 교체 시 텍스처 누수 0 — 빌드 중 생성분 전부 추적
   return t;
 }
 
@@ -176,14 +211,21 @@ function toTexture(canvas, opts) {
 // ─────────────────────────────────────────────────────────────
 const FT = { x0: -80, x1: 80, z0: -30, z1: 130, S: 2048 }; // field texture world rect
 
-function paintFieldTexture() {
+function paintFieldTexture(preset) {
+  const _kia = !preset || preset.id === "gwangju-kia";
+  const _pc = preset ? preset.colors : null;
+  // 19차: 구장별 잔디·흙·워닝트랙 팔레트 (KIA 는 기존 값 그대로 100% 보존)
+  const TURF_A = _kia ? "#0f4522" : hexShade(_pc.grass, -0.30);
+  const TURF_B = _kia ? "#1e6b37" : hexShade(_pc.grass, 0.06);
+  const TRACK = _kia ? "#7a5532" : hexMix(_pc.dirt, "#23150a", 0.48);
+  const LOGO_TXT = _kia ? "LIONS" : (preset.wordmark || "KBO");
   const S = FT.S, c = mkCanvas(S, S), g = c.getContext("2d");
   const wx = (x) => (x - FT.x0) / (FT.x1 - FT.x0) * S;
   const wz = (z) => (z - FT.z0) / (FT.z1 - FT.z0) * S;
   const k = S / (FT.x1 - FT.x0); // px per metre (12.8)
   const rnd = mulberry32(7731);
   // base turf
-  g.fillStyle = "#0f4522"; g.fillRect(0, 0, S, S);
+  g.fillStyle = TURF_A; g.fillRect(0, 0, S, S);
   // mowed checkerboard (7m squares rotated 45°, classic manicured KBO outfield)
   g.save();
   g.translate(wx(0), wz(0));
@@ -192,7 +234,7 @@ function paintFieldTexture() {
   for (let i = -24; i < 24; i++) {
     for (let j = -24; j < 24; j++) {
       if (((i + j) & 1) === 0) continue;
-      g.fillStyle = "#1e6b37";
+      g.fillStyle = TURF_B;
       g.fillRect(i * cw, j * cw, cw + 0.5, cw + 0.5);
     }
   }
@@ -209,12 +251,12 @@ function paintFieldTexture() {
   g.font = "900 " + Math.round(15 * k) + "px Jua, Pretendard, sans-serif";
   g.textAlign = "center"; g.textBaseline = "middle";
   g.fillStyle = "rgba(255,255,255,0.10)";
-  g.fillText("LIONS", 0, 0);
+  g.fillText(LOGO_TXT, 0, 0);
   g.restore();
   // warning track (brown ring just inside the fence, -45°..+45°) + dirt warning strip in foul ground
   const cx = wx(0), cy = wz(0);
   g.save();
-  g.strokeStyle = "#7a5532";
+  g.strokeStyle = TRACK;
   g.lineWidth = 5.4 * k;
   g.beginPath(); g.arc(cx, cy, 89.4 * k, Math.PI * 0.25, Math.PI * 0.75); g.stroke();
   g.strokeStyle = "rgba(255,255,255,0.12)";
@@ -236,7 +278,7 @@ function paintFieldTexture() {
     const d = { x: 0.69704, z: 0.71704 }, nn = { x: 0.71704, z: -0.69704 };
     const A = { x: 15.669, z: -4.493 };   // addWing()의 사이드 스탠드 벽 시작점(홈 보울 앞 끝 r16.3·θ106°) → 파울 라인 쪽으로 당겨 파울 구역을 좌석으로 채운다
     const aCross = 84.99, aStart = 0;
-    const trk = "#7a5532", trkHi = "rgba(255,255,255,0.10)";
+    const trk = TRACK, trkHi = "rgba(255,255,255,0.10)";
     g.save();
     g.strokeStyle = trk; g.lineCap = "butt";
     // 1) 백스톱 홈 보울 앞 링 (r 12.6~16.3, 보울과 같은 106°~254° 구간)
@@ -300,9 +342,10 @@ function paintFieldTexture() {
   return c;
 }
 
-function paintDirtTile() {
+function paintDirtTile(preset) {
   const S = 256, c = mkCanvas(S, S), g = c.getContext("2d"), rnd = mulberry32(4421);
-  g.fillStyle = "#8d5f39"; g.fillRect(0, 0, S, S);
+  const base = (!preset || preset.id === "gwangju-kia") ? "#8d5f39" : preset.colors.dirt;
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 2600; i++) {
     const x = rnd() * S, y = rnd() * S, r = 0.6 + rnd() * 1.8;
     const v = rnd();
@@ -318,13 +361,13 @@ function paintDirtTile() {
   return c;
 }
 
-function paintHomeDirt() {
+function paintHomeDirt(preset) {
   const S = 512, c = mkCanvas(S, S), g = c.getContext("2d"), rnd = mulberry32(90210);
   const cx = S / 2, cy = S / 2, R = S / 2; // circle covers radius 4.6m
   g.clearRect(0, 0, S, S);
   g.save();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-  g.fillStyle = "#94663e"; g.fillRect(0, 0, S, S);
+  g.fillStyle = (!preset || preset.id === "gwangju-kia") ? "#94663e" : hexMix(preset.colors.dirt, "#ffffff", 0.10); g.fillRect(0, 0, S, S);
   for (let i = 0; i < 3600; i++) {
     const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * R;
     const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
@@ -482,6 +525,335 @@ function paintCrowdDense() {
   const lg = g.createLinearGradient(0, 0, 0, S);
   lg.addColorStop(0, "rgba(4,8,14,0.30)"); lg.addColorStop(0.30, "rgba(255,236,220,0.05)"); lg.addColorStop(0.58, "rgba(255,236,220,0.02)"); lg.addColorStop(0.82, "rgba(4,8,14,0.10)"); lg.addColorStop(1, "rgba(4,8,14,0.30)");
   g.fillStyle = lg; g.fillRect(0, 0, S, S);
+  return c;
+}
+
+// ═════════════════════════════════════════════════════════════════
+// 19차: KBO 10개 홈구장 프리셋 공용 페인터 (KIA 원본 페인터는 위에 그대로 보존 — 기본·커리어 광주 경기 100% 동일)
+// ═════════════════════════════════════════════════════════════════
+function paintCrowdSeats(preset, zone) {
+  // 구장별 좌석 팔레트(seats.infield / seats.outfield, [[hex, weight]...])로 빈 관중석 타일을 그린다.
+  const S = 512, c = mkCanvas(S, S), g = c.getContext("2d"), rnd = mulberry32(zone === "outfield" ? 7751 : 7743);
+  const ROWS = 8, P = S / ROWS, AISLE = 30, COLS = 13, PX = (S - AISLE) / COLS;
+  const pal = (preset.seats && (preset.seats[zone] || preset.seats.infield)) || [[preset.colors.seat || "#888888", 100]];
+  const cols = pal.map(function (p) { return p[0]; });
+  const wts = pal.map(function (p) { return p[1]; });
+  let wsum = 0; for (let i = 0; i < wts.length; i++) wsum += wts[i];
+  function pickSeat() {
+    let r = rnd() * wsum;
+    for (let i = 0; i < cols.length; i++) { r -= wts[i]; if (r <= 0) return cols[i]; }
+    return cols[0];
+  }
+  // 1) 콘크리트 계단 바탕
+  g.fillStyle = "#20262d"; g.fillRect(0, 0, S, S);
+  for (let r = 0; r < ROWS; r++) {
+    const y0 = r * P;
+    const tg = g.createLinearGradient(0, y0 + P * 0.56, 0, y0 + P);
+    tg.addColorStop(0, "rgba(4,7,12,0.80)"); tg.addColorStop(0.68, "rgba(10,14,20,0.52)"); tg.addColorStop(0.93, "rgba(16,21,28,0.40)"); tg.addColorStop(1, "rgba(176,190,208,0.26)");
+    g.fillStyle = tg; g.fillRect(0, y0 + P * 0.56, S, P * 0.44);
+    g.fillStyle = "rgba(150,166,186,0.12)"; g.fillRect(0, y0, S, 2.6);
+  }
+  // 2) 좌석 줄 (뒤→앞)
+  for (let r = 0; r < ROWS; r++) {
+    const y0 = r * P, top = y0 + P * 0.05, h = P * 0.62;
+    for (let i = 0; i < COLS; i++) {
+      const cx = AISLE * 0.5 + (i + 0.5) * PX;
+      const sw = PX * 0.86, x0 = cx - sw / 2, rr = sw * 0.5;
+      const base = pickSeat();
+      function seatPath() {
+        g.beginPath();
+        g.moveTo(x0, top + h);
+        g.lineTo(x0, top + rr);
+        g.quadraticCurveTo(x0, top, x0 + rr, top);
+        g.lineTo(x0 + sw - rr, top);
+        g.quadraticCurveTo(x0 + sw, top, x0 + sw, top + rr);
+        g.lineTo(x0 + sw, top + h);
+        g.closePath();
+      }
+      g.fillStyle = base; seatPath(); g.fill();
+      const sg = g.createLinearGradient(0, top, 0, top + h);
+      sg.addColorStop(0, "rgba(255,255,255,0.16)"); sg.addColorStop(0.30, "rgba(255,255,255,0.03)"); sg.addColorStop(0.62, "rgba(0,0,0,0.20)"); sg.addColorStop(1, "rgba(0,0,0,0.50)");
+      g.fillStyle = sg; seatPath(); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.20)"; g.fillRect(x0 + rr * 0.7, top + 1.2, sw - rr * 1.4, 1.8);
+      g.fillStyle = "rgba(255,255,255,0.28)"; g.fillRect(x0 + 2.5, top + h - 3.2, sw - 5, 2.4);
+      g.fillStyle = "rgba(2,4,8,0.55)"; g.fillRect(x0 - 2.2, top + 2, 2.2, h - 2);
+    }
+  }
+  // 3) 통로
+  for (const ax of [0, S]) {
+    const ag = g.createLinearGradient(ax - AISLE / 2, 0, ax + AISLE / 2, 0);
+    ag.addColorStop(0, "rgba(52,58,68,0.95)"); ag.addColorStop(0.5, "rgba(74,82,94,0.97)"); ag.addColorStop(1, "rgba(52,58,68,0.95)");
+    g.fillStyle = ag; g.fillRect(ax - AISLE / 2, 0, AISLE, S);
+    g.fillStyle = "rgba(190,200,214,0.26)";
+    g.fillRect(ax - AISLE / 2, 0, 1.6, S); g.fillRect(ax + AISLE / 2 - 1.6, 0, 1.6, S);
+    for (let r = 0; r <= ROWS; r++) {
+      const y = r * P;
+      g.fillStyle = "rgba(4,7,12,0.55)"; g.fillRect(ax - AISLE / 2 + 2, y - 2.2, AISLE - 4, 3.2);
+      g.fillStyle = "rgba(190,200,214,0.28)"; g.fillRect(ax - AISLE / 2 + 2, y + 1.0, AISLE - 4, 1.8);
+    }
+  }
+  // 4) 은은한 조명 그라데이션(타일 이음매 없음)
+  const lg = g.createLinearGradient(0, 0, 0, S);
+  lg.addColorStop(0, "rgba(4,8,14,0.30)"); lg.addColorStop(0.30, "rgba(255,255,255,0.05)"); lg.addColorStop(0.58, "rgba(255,255,255,0.02)"); lg.addColorStop(0.82, "rgba(4,8,14,0.10)"); lg.addColorStop(1, "rgba(4,8,14,0.30)");
+  g.fillStyle = lg; g.fillRect(0, 0, S, S);
+  return c;
+}
+
+function paintWallTexturePreset(preset) {
+  // 외야 펜스: 4096×128, 144.5m 아크. 구장 펜스 색 + 팀 컬러 워드마크 패널 + 좌우 95~101M 거리 표시.
+  const Wd = 4096, Hd = 128, c = mkCanvas(Wd, Hd), g = c.getContext("2d");
+  const N = 24, pw = Wd / N;
+  const FH = preset.fenceH || 3.2;
+  const COND = (Wd / 144.5) / (Hd / FH);
+  const C = preset.colors, accent = C.bannerAccent || "#c9a23c";
+  const base = C.fence, pad = C.fencePad, word = preset.wallWord || preset.team || "KBO";
+  const city = preset.cityEn || "KBO", wm = preset.wordmark || "KBO";
+  const dL = String(preset.dim.lf).replace(/\.0$/, "") + "M", dR = String(preset.dim.rf).replace(/\.0$/, "") + "M";
+  g.fillStyle = base; g.fillRect(0, 0, Wd, Hd);
+  const P = [];
+  for (let i = 0; i < N; i++) {
+    const r = i % 8;
+    if (i === 0) P.push([dL, pad, "#e8eef4"]);
+    else if (i === N - 1) P.push([dR, pad, "#e8eef4"]);
+    else if (r === 2 || r === 6) P.push([word, accent, "#ffffff"]);
+    else if (r === 4) P.push([city, base, "#d7e0ea"]);
+    else if (r === 0 || r === 7) P.push(["", pad, ""]);
+    else if (r === 5) P.push(["KBO", hexShade(base, -0.25), accent]);
+    else P.push(["", base, ""]);
+  }
+  for (let i = 0; i < N; i++) {
+    const a = P[i], x = i * pw;
+    g.fillStyle = a[1]; g.fillRect(x, 0, pw + 0.5, Hd);
+    const gr = g.createLinearGradient(x, 0, x + pw, 0);
+    gr.addColorStop(0, "rgba(0,0,0,0.30)"); gr.addColorStop(0.14, "rgba(255,255,255,0.07)");
+    gr.addColorStop(0.84, "rgba(255,255,255,0.035)"); gr.addColorStop(1, "rgba(0,0,0,0.32)");
+    g.fillStyle = gr; g.fillRect(x, 0, pw + 0.5, Hd);
+    const vg = g.createLinearGradient(0, 0, 0, Hd);
+    vg.addColorStop(0, "rgba(255,255,255,0.09)"); vg.addColorStop(0.45, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.30)");
+    g.fillStyle = vg; g.fillRect(x, 0, pw + 0.5, Hd);
+    if (a[0] !== "") {
+      const fsz = a[0].length > 8 ? 30 : (a[0].length > 5 ? 36 : 46);
+      drawFit(g, a[0], x + pw / 2, Hd * 0.50, pw * 0.80, fsz, { weight: 800, fill: a[2], condense: COND, shadow: "rgba(0,0,0,0.40)", shadowBlur: 3, shadowY: 1 });
+    }
+    g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x - 1, 14, 2, Hd - 28);
+  }
+  // 중앙(패널 12~13) — 클린 팀 워드마크
+  const cx0 = 12 * pw, cx1 = 14 * pw;
+  g.fillStyle = hexShade(pad, -0.2); g.fillRect(cx0, 0, cx1 - cx0, Hd);
+  const cg = g.createLinearGradient(cx0, 0, cx1, 0);
+  cg.addColorStop(0, "rgba(0,0,0,0.34)"); cg.addColorStop(0.2, "rgba(255,255,255,0.05)");
+  cg.addColorStop(0.8, "rgba(255,255,255,0.035)"); cg.addColorStop(1, "rgba(0,0,0,0.34)");
+  g.fillStyle = cg; g.fillRect(cx0, 0, cx1 - cx0, Hd);
+  drawFit(g, wm, (cx0 + cx1) / 2, Hd * 0.42, (cx1 - cx0) * 0.86, 42, { weight: 800, fill: "#eef3f9", condense: COND });
+  drawFit(g, preset.shortName + "  ·  " + city, (cx0 + cx1) / 2, Hd * 0.74, (cx1 - cx0) * 0.66, 22, { weight: 700, fill: "#b9c8d8", condense: COND });
+  // 퀼팅 리브
+  for (let y = 24; y < Hd - 16; y += 16) {
+    g.fillStyle = "rgba(0,0,0,0.08)"; g.fillRect(0, y, Wd, 1.4);
+    g.fillStyle = "rgba(255,255,255,0.04)"; g.fillRect(0, y + 1.4, Wd, 1);
+  }
+  // 홈런 라인(맨 위) + 베이스보드(맨 아래)
+  g.fillStyle = accent; g.globalAlpha = 0.85; g.fillRect(0, 0, Wd, 6); g.globalAlpha = 1;
+  g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(0, 6, Wd, 3);
+  g.fillStyle = hexShade(base, -0.4); g.fillRect(0, Hd - 14, Wd, 14);
+  g.fillStyle = "rgba(255,255,255,0.10)"; g.fillRect(0, Hd - 14, Wd, 1.6);
+  return c;
+}
+
+function paintRibbonBoardPreset(preset) {
+  // 띠 전광판(리본보드) — 22m × 1.29m 타일. 구장 팀 컬러 포인트.
+  const W = 1024, H = 64, c = mkCanvas(W, H), g = c.getContext("2d");
+  const C = preset.colors, accent = C.bannerAccent || "#b8922f", dark = C.scoreboardBg || "#0c1827";
+  g.fillStyle = dark; g.fillRect(0, 0, W, H);
+  function seg(x0, x1, bg, txt, fg, fs) {
+    g.fillStyle = bg; g.fillRect(x0, 0, x1 - x0, H);
+    if (txt) drawFit(g, txt, (x0 + x1) / 2, H / 2 + 1, (x1 - x0) * 0.84, fs, { weight: 800, fill: fg, condense: 0.86 });
+  }
+  seg(0, 300, accent, preset.wallWord || preset.team, "#f3f6fa", 32);
+  seg(300, 352, "#0e1622", "KBO", "#ffd166", 22);
+  seg(352, 692, hexShade(dark, 0.06), preset.name, "#e9eff6", 24);
+  seg(692, 744, accent, "KBO", "#ffffff", 22);
+  seg(744, 1024, accent, preset.wallWord || preset.team, "#f3f6fa", 32);
+  g.fillStyle = "rgba(0,0,0,0.45)";
+  [0, 300, 352, 692, 744].forEach(function (x) { g.fillRect(x - 1.5, 0, 3, H); });
+  g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(0, 0, W, 3); g.fillRect(0, H - 3, W, 3);
+  g.fillStyle = "rgba(2,6,12,0.30)";
+  for (let y = 0; y < H; y += 4) for (let x = (y / 4 % 2) * 2; x < W; x += 4) g.fillRect(x, y, 1.5, 1.5);
+  return c;
+}
+
+function paintBackstopWallPreset(preset) {
+  // 홈 플레이트 뒤 패딩 벽 — 구장 펜스 색 + 팀 컬러 상단 띠 + 팀 워드마크
+  const Wd = 1024, Hd = 160, c = mkCanvas(Wd, Hd), g = c.getContext("2d");
+  const C = preset.colors, accent = C.bannerAccent || "#8f1b28";
+  g.fillStyle = C.fence; g.fillRect(0, 0, Wd, Hd);
+  for (let x = 0; x < Wd; x += 64) {
+    const gr = g.createLinearGradient(x, 0, x + 64, 0);
+    gr.addColorStop(0, "rgba(0,0,0,0.30)"); gr.addColorStop(0.16, "rgba(255,255,255,0.05)");
+    gr.addColorStop(0.85, "rgba(255,255,255,0.02)"); gr.addColorStop(1, "rgba(0,0,0,0.34)");
+    g.fillStyle = gr; g.fillRect(x, 0, 64, Hd);
+    g.fillStyle = "rgba(0,0,0,0.38)"; g.fillRect(x, 0, 2.5, Hd);
+    for (let y = 22; y < Hd; y += 20) { g.fillStyle = "rgba(0,0,0,0.10)"; g.fillRect(x, y, 64, 1.6); }
+    g.fillStyle = "rgba(255,255,255,0.035)"; g.fillRect(x + 2.5, 0, 1.2, Hd);
+  }
+  const vg = g.createLinearGradient(0, 0, 0, Hd);
+  vg.addColorStop(0, "rgba(255,255,255,0.09)"); vg.addColorStop(0.5, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.38)");
+  g.fillStyle = vg; g.fillRect(0, 0, Wd, Hd);
+  g.fillStyle = accent; g.fillRect(0, 0, Wd, 12);
+  g.fillStyle = "rgba(255,255,255,0.16)"; g.fillRect(0, 12, Wd, 2.5);
+  drawFit(g, preset.wallWord || preset.team, Wd / 2, Hd * 0.46, 300, 34, { weight: 800, fill: "rgba(238,244,250,0.86)", condense: 0.9 });
+  drawFit(g, preset.shortName + " · " + (preset.cityEn || ""), Wd / 2, Hd * 0.74, 280, 17, { weight: 700, fill: "rgba(190,206,222,0.70)", condense: 0.9 });
+  return c;
+}
+
+function paintFoulWallPreset(preset) {
+  // 8m × 1.5m 반복 패딩 벽 타일: 구장 펜스 색 퀼팅 + 8m마다 팀 컬러 밴드(세로 핀스트라이프)
+  const W = 512, H = 96, c = mkCanvas(W, H), g = c.getContext("2d");
+  const C = preset.colors, accent = C.bannerAccent || "#8a1826";
+  g.fillStyle = C.fence; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 16; i++) {
+    const x = i * 32;
+    const gr = g.createLinearGradient(x, 0, x + 32, 0);
+    gr.addColorStop(0, "rgba(0,0,0,0.30)"); gr.addColorStop(0.12, "rgba(255,255,255,0.09)");
+    gr.addColorStop(0.55, "rgba(255,255,255,0.02)"); gr.addColorStop(0.88, "rgba(0,0,0,0.08)"); gr.addColorStop(1, "rgba(0,0,0,0.34)");
+    g.fillStyle = gr; g.fillRect(x, 0, 32, H);
+    g.fillStyle = "rgba(0,0,0,0.42)"; g.fillRect(x, 0, 2, H);
+    g.fillStyle = "rgba(255,255,255,0.09)"; g.fillRect(x + 2, 0, 1, H);
+  }
+  g.fillStyle = "rgba(0,0,0,0.34)"; g.fillRect(0, H / 2 - 1, W, 2.4);
+  g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(0, H / 2 + 1.4, W, 1.2);
+  const bw = Math.round(1.1 / 8 * W);
+  g.fillStyle = accent; g.fillRect(0, 0, bw, H);
+  const bg = g.createLinearGradient(0, 0, bw, 0);
+  bg.addColorStop(0, "rgba(0,0,0,0.28)"); bg.addColorStop(0.5, "rgba(255,255,255,0.08)"); bg.addColorStop(1, "rgba(0,0,0,0.32)");
+  g.fillStyle = bg; g.fillRect(0, 0, bw, H);
+  g.fillStyle = "rgba(240,244,248,0.86)"; g.fillRect(bw * 0.30, 0, 4, H); g.fillRect(bw * 0.62, 0, 4, H);
+  g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(bw - 4, 0, 4, H);
+  g.fillStyle = "rgba(0,0,0,0.28)"; g.fillRect(bw - 6, 0, 2, H);
+  return c;
+}
+
+function paintSkyline(kind) {
+  // 19차: 개방형 구장 외야 뒤 도시 스카이라인 + 산 실루엣 (2048×128, 위쪽 알파). city / hill / cityhill
+  const W = 2048, H = 128, c = mkCanvas(W, H), g = c.getContext("2d");
+  const rnd = mulberry32(kind === "city" ? 5208 : (kind === "hill" ? 5209 : 5210));
+  g.clearRect(0, 0, W, H);
+  const hasHill = kind !== "city", hasCity = kind !== "hill";
+  if (hasHill) {
+    for (let i = 0; i < 9; i++) {
+      const x = (i + 0.5) / 9 * W + (rnd() - 0.5) * 140, rw = 200 + rnd() * 200, rh = 34 + rnd() * 44;
+      const gr = g.createLinearGradient(0, H - rh, 0, H);
+      gr.addColorStop(0, "#13261f"); gr.addColorStop(1, "#0a1713");
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x, H - 6, rw, rh, 0, Math.PI, Math.PI * 2); g.fill();
+    }
+    // 능선 위 수림 텍스처
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * W, rw2 = 14 + rnd() * 24, rh2 = 12 + rnd() * 16;
+      g.fillStyle = rnd() < 0.5 ? "rgba(10,26,20,0.75)" : "rgba(16,36,28,0.72)";
+      g.beginPath(); g.ellipse(x, H - 22 - rnd() * 40, rw2, rh2, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.fillStyle = "#08120f"; g.fillRect(0, H - 16, W, 16);
+  if (hasCity) {
+    let x = 8;
+    while (x < W - 24) {
+      const bw = 22 + rnd() * 30, isTall = rnd() < 0.18;
+      const bh = isTall ? 66 + rnd() * 28 : 24 + rnd() * 44;
+      const sh = 11 + Math.floor(rnd() * 10);
+      g.fillStyle = "rgb(" + sh + "," + (sh + 9) + "," + (sh + 20) + ")";
+      g.fillRect(x, H - 10 - bh, bw, bh + 10);
+      g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(x, H - 10 - bh, 3, bh);
+      if (isTall) { g.fillStyle = "#0a111c"; g.fillRect(x + bw / 2 - 1, H - 18 - bh, 2, 8); }
+      for (let wy = H - 6 - bh; wy < H - 15; wy += 7) {
+        for (let wx = x + 4; wx < x + bw - 4; wx += 6) {
+          if (rnd() < 0.30) { g.fillStyle = rnd() < 0.55 ? "rgba(255,214,130,0.68)" : "rgba(186,220,255,0.58)"; g.fillRect(wx, wy, 3, 3.2); }
+        }
+      }
+      g.fillStyle = "rgba(0,0,0,0.32)"; g.fillRect(x + bw - 2, H - 10 - bh, 2, bh + 10);
+      x += bw + 3 + rnd() * 16;
+    }
+  }
+  return c;
+}
+
+function paintDomeInterior(preset) {
+  // 19차: 고척 스카이돔 내부 지붕(철골 트러스트 + 테프론막 + 내장 조명) — 구면 내부 텍스처(위=천장 중앙, 아래=지붕 하단 림)
+  const W = 1024, H = 512, c = mkCanvas(W, H), g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "#d6d9df"); gr.addColorStop(0.35, "#c4c8d1"); gr.addColorStop(0.72, "#a7adb9"); gr.addColorStop(1, "#87909e");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 32) {
+    g.fillStyle = "rgba(70,78,92,0.30)"; g.fillRect(x, 0, 2.6, H);
+    g.fillStyle = "rgba(255,255,255,0.20)"; g.fillRect(x + 2.6, 0, 1.6, H);
+  }
+  for (let y = 24; y < H; y += 46) {
+    g.fillStyle = "rgba(60,68,82,0.34)"; g.fillRect(0, y, W, 4);
+    g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(0, y + 4, W, 2);
+  }
+  for (let y = 24; y < H - 46; y += 46) {
+    for (let x = 0; x < W; x += 32) {
+      g.strokeStyle = "rgba(70,78,92,0.16)"; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 32, y + 46); g.stroke();
+      g.beginPath(); g.moveTo(x + 32, y); g.lineTo(x, y + 46); g.stroke();
+    }
+  }
+  function lightsAt(rowY, count, off) {
+    for (let k = 0; k < count; k++) {
+      const x = off + k * (W / count);
+      const rg = g.createRadialGradient(x, rowY, 0, x, rowY, 46);
+      rg.addColorStop(0, "rgba(255,252,240,0.98)"); rg.addColorStop(0.28, "rgba(255,248,225,0.70)"); rg.addColorStop(1, "rgba(255,248,225,0)");
+      g.fillStyle = rg; g.fillRect(x - 46, rowY - 46, 92, 92);
+      g.fillStyle = "rgba(255,255,250,0.95)"; g.fillRect(x - 12, rowY - 5, 24, 10);
+    }
+  }
+  lightsAt(H * 0.38, 8, 64);
+  lightsAt(H * 0.54, 12, 42);
+  g.fillStyle = "#2b323c"; g.fillRect(0, H * 0.86, W, H * 0.14);
+  g.fillStyle = "#1b2028"; g.fillRect(0, H * 0.86, W, 6);
+  g.fillStyle = (preset && preset.colors && preset.colors.bannerAccent) || "#570514"; g.fillRect(0, H * 0.90, W, 10);
+  for (let x = 16; x < W; x += 48) { g.fillStyle = "rgba(210,225,240,0.5)"; g.fillRect(x, H * 0.945, 26, 8); }
+  return c;
+}
+
+function paintMonsterWall() {
+  // 19차: 대전 한화생명 볼파크 우익수 8m 몬스터월(미디어 글라스) — 33.7m × 5.6m (비율 6:1)
+  const W = 1024, H = 176, c = mkCanvas(W, H), g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "#16222f"); gr.addColorStop(0.45, "#0c141e"); gr.addColorStop(1, "#070b11");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 64) {
+    g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x, 0, 3, H);
+    g.fillStyle = "rgba(160,200,235,0.10)"; g.fillRect(x + 3, 0, 2, H);
+  }
+  g.fillStyle = "rgba(0,0,0,0.5)"; g.fillRect(0, H * 0.5, W, 3);
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = "rgba(170,210,245,0.045)";
+    g.beginPath(); g.moveTo(80 + i * 150, 0); g.lineTo(150 + i * 150, 0); g.lineTo(60 + i * 150, H); g.lineTo(-10 + i * 150, H); g.closePath(); g.fill();
+  }
+  g.fillStyle = "#fc4e00"; g.fillRect(0, 0, W, 7);
+  g.fillStyle = "rgba(255,255,255,0.20)"; g.fillRect(0, 7, W, 2);
+  drawFit(g, "MONSTER WALL", W * 0.42, H * 0.38, W * 0.56, 60, { weight: 900, fill: "rgba(232,240,248,0.90)", condense: 0.86, shadow: "rgba(0,0,0,0.6)", shadowBlur: 4 });
+  drawFit(g, "HOME RUN ZONE", W * 0.84, H * 0.60, W * 0.24, 24, { weight: 800, fill: "#fc4e00", condense: 0.9 });
+  drawFit(g, "DAEJEON HANWHA LIFE BALLPARK", W * 0.42, H * 0.66, W * 0.52, 20, { weight: 700, fill: "rgba(180,205,230,0.72)", condense: 0.9 });
+  return c;
+}
+
+function paintSideBoard(b) {
+  // 19차: 보조·배너 정적 전광판 (팀 컬러 · 텍스트)
+  const W = 512, H = Math.max(128, Math.round(512 * ((b.h || 4) / (b.w || 12))));
+  const c = mkCanvas(W, H), g = c.getContext("2d");
+  g.fillStyle = b.bg || "#0c1420"; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, W, H);
+  gr.addColorStop(0, "rgba(255,255,255,0.12)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,0.30)");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(255,255,255,0.22)"; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, H - 10);
+  g.fillStyle = b.fg || "#ffffff"; g.globalAlpha = 0.14;
+  g.beginPath(); g.moveTo(0, H * 0.78); g.lineTo(W, H * 0.42); g.lineTo(W, H * 0.55); g.lineTo(0, H * 0.94); g.closePath(); g.fill(); g.globalAlpha = 1;
+  const fs1 = Math.round(Math.min(H * 0.30, W * 0.16));
+  drawFit(g, b.text || "", W / 2, H * 0.42, W * 0.86, fs1, { weight: 900, fill: b.fg || "#ffffff", condense: 0.86, shadow: "rgba(0,0,0,0.45)", shadowBlur: 4 });
+  if (b.sub) drawFit(g, b.sub, W / 2, H * 0.68, W * 0.76, Math.round(fs1 * 0.46), { weight: 800, fill: b.fg || "#ffffff", condense: 0.9 });
+  g.fillStyle = "rgba(2,6,12,0.26)";
+  for (let y = 0; y < H; y += 5) for (let x = (y / 5 % 2) * 2.5; x < W; x += 5) g.fillRect(x, y, 1.8, 1.8);
   return c;
 }
 
@@ -731,6 +1103,7 @@ function paintNumber(num, trim) {
 let scoreboardCanvas = null, scoreboardTex = null, lastScoreKey = "";
 function paintScoreboard() {
   if (!scoreboardCanvas) return;
+  if (scoreboardGeneralPreset) { paintScoreboardGeneral(); return; }   // 19차: KBO 다른 9곳 구장 — 범용 전광판 페인터
   // 광주-기아 챔피언스 필드 중앙 전광판 — 35m × 15m 비율(캔버스 1024×440 = 2.33:1). 깔끔한 점수판 유지.
   const Wd = 1024, Hd = 440, g = scoreboardCanvas.getContext("2d");
   g.fillStyle = "#04101c"; g.fillRect(0, 0, Wd, Hd);
@@ -769,6 +1142,50 @@ function paintScoreboard() {
 
   // ── LED dot matrix / scanline overlay so it reads as a stadium video board ──
   g.fillStyle = "rgba(2,6,12,0.34)";
+  for (let y = 0; y < Hd; y += 6) for (let x = (y / 6 % 2) * 3; x < Wd; x += 6) g.fillRect(x, y, 2.2, 2.2);
+  const sc = g.createLinearGradient(0, 0, 0, Hd);
+  sc.addColorStop(0, "rgba(255,255,255,0.05)"); sc.addColorStop(0.5, "rgba(0,0,0,0)"); sc.addColorStop(1, "rgba(0,0,0,0.18)");
+  g.fillStyle = sc; g.fillRect(0, 0, Wd, Hd);
+  if (scoreboardTex) scoreboardTex.needsUpdate = true;
+}
+// 19차: KBO 9곳 구장 범용 전광판 페인터 — scoreboardCanvas 비율(비보드 63.4×18 → 3.52:1 등)에 맞춰 비례 배치
+function paintScoreboardGeneral() {
+  const preset = scoreboardGeneralPreset; if (!preset || !scoreboardCanvas) return;
+  const c = scoreboardCanvas, Wd = c.width, Hd = c.height, g = c.getContext("2d");
+  const C = preset.colors, accent = C.bannerAccent || "#ffd166";
+  g.fillStyle = C.scoreboardBg || "#07162e"; g.fillRect(0, 0, Wd, Hd);
+  // bezel
+  g.strokeStyle = accent; g.lineWidth = 6; g.globalAlpha = 0.8; g.strokeRect(6, 6, Wd - 12, Hd - 12); g.globalAlpha = 1;
+  g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = 2; g.strokeRect(14, 14, Wd - 28, Hd - 28);
+  // top band: inning
+  const topH = Hd * 0.14;
+  g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(Wd * 0.03, topH * 0.22, Wd * 0.94, topH * 0.72);
+  const innTxt = (S.inning >= 100 ? "" : S.inning + "회") + (S.half === "bottom" ? " 말" : " 초");
+  drawFit(g, innTxt, Wd * 0.5, topH * 0.60, Wd * 0.24, Math.round(topH * 0.62), { weight: 800, fill: "#ffd166" });
+  drawFit(g, "KBO", Wd * 0.05, topH * 0.60, Wd * 0.09, Math.round(topH * 0.40), { weight: 700, fill: "#9bb8d2", align: "left" });
+  drawFit(g, preset.shortName + " · NIGHT GAME", Wd * 0.95, topH * 0.60, Wd * 0.28, Math.round(topH * 0.36), { weight: 700, fill: "#9bb8d2", align: "right" });
+  // team blocks
+  const top = Hd * 0.185, bh = Hd * 0.60, bw = Wd * 0.37;
+  function block(x0, name, color, score, side) {
+    const barX = side === "left" ? x0 : x0 + bw - 10;
+    g.fillStyle = color; g.fillRect(barX, top, 10, bh * 0.34);
+    g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(barX, top, 10, 3);
+    const nameX = side === "left" ? x0 + 20 : x0 + bw - 20;
+    drawFit(g, name, nameX, top + bh * 0.085, bw - 44, Math.round(bh * 0.20), { weight: 800, fill: color, align: side === "left" ? "left" : "right" });
+    const bx = x0 + 4, by = top + bh * 0.18, bwid = bw - 8, bh2 = bh * 0.82;
+    g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(bx, by, bwid, bh2);
+    g.strokeStyle = "rgba(160,190,220,0.40)"; g.lineWidth = 2.5; g.strokeRect(bx, by, bwid, bh2);
+    drawFit(g, String(score), x0 + bw / 2, by + bh2 / 2 + 4, bwid - 44, Math.round(bh2 * 0.72), { weight: 800, fill: "#ffffff" });
+  }
+  block(Wd * 0.045, TEAMS.home.name || "HOME", TEAMS.home.sb || TEAMS.home.main || "#ff6b6b", S.runs.home, "left");
+  block(Wd - Wd * 0.045 - bw, TEAMS.away.name || "AWAY", TEAMS.away.sb || TEAMS.away.main || "#6fb1ff", S.runs.away, "right");
+  drawFit(g, ":", Wd * 0.5, top + bh * 0.56, Wd * 0.05, Math.round(bh * 0.56), { weight: 800, fill: "#ffd166" });
+  drawFit(g, "VS", Wd * 0.5, top + bh * 0.12, Wd * 0.05, Math.round(bh * 0.14), { weight: 700, fill: "#7f9bb8" });
+  // footer
+  g.fillStyle = "rgba(160,190,220,0.22)"; g.fillRect(Wd * 0.05, Hd * 0.845, Wd * 0.9, 2);
+  drawFit(g, "KBO LEAGUE  ·  " + preset.name, Wd * 0.5, Hd * 0.915, Wd * 0.86, Math.round(Hd * 0.078), { weight: 700, fill: "#9bb8d2" });
+  // LED dot matrix / scanline overlay
+  g.fillStyle = "rgba(2,6,12,0.32)";
   for (let y = 0; y < Hd; y += 6) for (let x = (y / 6 % 2) * 3; x < Wd; x += 6) g.fillRect(x, y, 2.2, 2.2);
   const sc = g.createLinearGradient(0, 0, 0, Hd);
   sc.addColorStop(0, "rgba(255,255,255,0.05)"); sc.addColorStop(0.5, "rgba(0,0,0,0)"); sc.addColorStop(1, "rgba(0,0,0,0.18)");
@@ -855,20 +1272,20 @@ function addGroundStrip(x1, z1, x2, z2, width, mat, y) {
   return m;
 }
 
-function buildField() {
+function buildField(preset) {
   const half = Math.PI / 4;
   const FL = FENCE_DIST * Math.SQRT1_2;
   // main field textured plane
-  const fieldTex = toTexture(paintFieldTexture());
+  const fieldTex = toTexture(paintFieldTexture(preset));
   const fw = FT.x1 - FT.x0, fd = FT.z1 - FT.z0;
   const plane = new T3.Mesh(new T3.PlaneGeometry(fw, fd, 1, 1), new T3.MeshStandardMaterial({ map: fieldTex, roughness: 0.97, metalness: 0 }));
   plane.rotation.x = -Math.PI / 2;
   plane.position.set((FT.x0 + FT.x1) / 2, 0, (FT.z0 + FT.z1) / 2);
   plane.receiveShadow = true;
-  worldGroup.add(plane);
+  stadiumRoot.add(plane);
 
   // ── infield layers (crisp high-res dirt) ──
-  const dirtTile = toTexture(paintDirtTile(), { repeat: [1, 1] });
+  const dirtTile = toTexture(paintDirtTile(preset), { repeat: [1, 1] });
   function dirtMat(scale) {
     const t = dirtTile.clone(); t.needsUpdate = true;
     t.wrapS = T3.RepeatWrapping; t.wrapT = T3.RepeatWrapping; t.repeat.set(1 / scale, 1 / scale);
@@ -876,30 +1293,30 @@ function buildField() {
   }
   const mDirtIn = dirtMat(2.6);
   const dirtDiamond = addFlatShape([[0, -2.0], [23.2, 19.4], [0, 41.6], [-23.2, 19.4]], mDirtIn, 0.008);
-  worldGroup.add(dirtDiamond);
+  stadiumRoot.add(dirtDiamond);
 
   // grass inside the diamond (mown grass texture)
   const iGrassC = mkCanvas(256, 256), ig = iGrassC.getContext("2d"), rnd = mulberry32(2121);
-  ig.fillStyle = "#1a5a2c"; ig.fillRect(0, 0, 256, 256);
+  ig.fillStyle = (!preset || preset.id === "gwangju-kia") ? "#1a5a2c" : hexShade(preset.colors.grass, -0.18); ig.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 3600; i++) { ig.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.05)"; ig.fillRect(rnd() * 256, rnd() * 256, 2, 2); }
   const igTex = toTexture(iGrassC, { repeat: [1 / 3.5, 1 / 3.5] });
   const mGrassIn = new T3.MeshStandardMaterial({ map: igTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const grassDiamond = addFlatShape([[0, 5.8], [16.4, 19.4], [0, 33.4], [-16.4, 19.4]], mGrassIn, 0.016);
-  worldGroup.add(grassDiamond);
+  stadiumRoot.add(grassDiamond);
 
   // dirt cut-outs around bases + mound circle
   const mDirtDisk = dirtMat(2.2);
   function addDirtDisk(x, z, r, y, mat) {
     const m = new T3.Mesh(new T3.CircleGeometry(r, 28), mat || mDirtDisk);
-    m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; worldGroup.add(m); return m;
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; stadiumRoot.add(m); return m;
   }
   for (let i = 1; i <= 3; i++) addDirtDisk(BASE_POS[i].x, BASE_POS[i].z, 2.7, 0.024);
   addDirtDisk(0, MOUND_Z, 2.85, 0.024);
 
   // home plate dirt circle (high-res, 512px over 9.2m)
-  const homeTex = toTexture(paintHomeDirt());
+  const homeTex = toTexture(paintHomeDirt(preset));
   const hc = new T3.Mesh(new T3.CircleGeometry(4.6, 40), new T3.MeshStandardMaterial({ map: homeTex, roughness: 1.0, transparent: true }));
-  hc.rotation.x = -Math.PI / 2; hc.position.set(0, 0.028, 0.2); hc.receiveShadow = true; worldGroup.add(hc);
+  hc.rotation.x = -Math.PI / 2; hc.position.set(0, 0.028, 0.2); hc.receiveShadow = true; stadiumRoot.add(hc);
 
   // ── weathered wear: batter's boxes, plate area, mound landing, base cutouts, running lanes ──
   const wornTex = toTexture(paintWornPatch(4711));
@@ -907,7 +1324,7 @@ function buildField() {
     // 15개 마모 패치 모두 같은 텍스처(반복·회전 동일) → clone 없이 wornTex 1개 공유 (GPU 텍스처 15개 → 1개)
     const m = new T3.Mesh(new T3.PlaneGeometry(w, d), new T3.MeshStandardMaterial({ map: wornTex, transparent: true, opacity: opacity == null ? 0.9 : opacity, roughness: 1.0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
     m.rotation.order = "YXZ"; m.rotation.y = rot || 0; m.rotation.x = -Math.PI / 2;
-    m.position.set(x, y == null ? 0.031 : y, z); m.receiveShadow = true; worldGroup.add(m); return m;
+    m.position.set(x, y == null ? 0.031 : y, z); m.receiveShadow = true; stadiumRoot.add(m); return m;
   }
   addWear(-0.90, 0.55, 4.4, 3.6, 0, 0.032, 0.95);   // home plate / right-handed box
   addWear(0.86, 0.55, 3.2, 3.2, 0, 0.032, 0.55);    // left-handed box (lighter wear)
@@ -925,21 +1342,21 @@ function buildField() {
   const whiteLine = new T3.MeshStandardMaterial({ color: 0xf3f6fa, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const lineY = 0.042;
   // foul lines
-  worldGroup.add(addGroundStrip(0, 0.0, -FL, FL, 0.14, whiteLine, lineY));
-  worldGroup.add(addGroundStrip(0, 0.0, FL, FL, 0.14, whiteLine, lineY));
+  stadiumRoot.add(addGroundStrip(0, 0.0, -FL, FL, 0.14, whiteLine, lineY));
+  stadiumRoot.add(addGroundStrip(0, 0.0, FL, FL, 0.14, whiteLine, lineY));
   // batter's boxes
   [-1, 1].forEach(function (sd) {
     const xa = sd * 0.42, xb = sd * 1.42, z0 = -0.15, z1 = 1.75, w = 0.055;
-    worldGroup.add(addGroundStrip(xa, z0, xb, z0, w, whiteLine, lineY));
-    worldGroup.add(addGroundStrip(xa, z1, xb, z1, w, whiteLine, lineY));
-    worldGroup.add(addGroundStrip(xa + sd * w * 0.5, z0, xa + sd * w * 0.5, z1, w, whiteLine, lineY));
-    worldGroup.add(addGroundStrip(xb + sd * w * 0.5, z0, xb + sd * w * 0.5, z1, w, whiteLine, lineY));
+    stadiumRoot.add(addGroundStrip(xa, z0, xb, z0, w, whiteLine, lineY));
+    stadiumRoot.add(addGroundStrip(xa, z1, xb, z1, w, whiteLine, lineY));
+    stadiumRoot.add(addGroundStrip(xa + sd * w * 0.5, z0, xa + sd * w * 0.5, z1, w, whiteLine, lineY));
+    stadiumRoot.add(addGroundStrip(xb + sd * w * 0.5, z0, xb + sd * w * 0.5, z1, w, whiteLine, lineY));
   });
   // catcher's box faint lines
   const dimLine = new T3.MeshStandardMaterial({ color: 0xdfe7ee, roughness: 0.8, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  worldGroup.add(addGroundStrip(-0.6, -1.8, 0.6, -1.8, 0.05, dimLine, lineY));
-  worldGroup.add(addGroundStrip(-0.6, -1.8, -0.6, -0.1, 0.05, dimLine, lineY));
-  worldGroup.add(addGroundStrip(0.6, -1.8, 0.6, -0.1, 0.05, dimLine, lineY));
+  stadiumRoot.add(addGroundStrip(-0.6, -1.8, 0.6, -1.8, 0.05, dimLine, lineY));
+  stadiumRoot.add(addGroundStrip(-0.6, -1.8, -0.6, -0.1, 0.05, dimLine, lineY));
+  stadiumRoot.add(addGroundStrip(0.6, -1.8, 0.6, -0.1, 0.05, dimLine, lineY));
 
   // home plate (pentagon, slightly raised)
   const hpShape = new T3.Shape();
@@ -947,25 +1364,25 @@ function buildField() {
   const hpGeo = new T3.ExtrudeGeometry(hpShape, { depth: 0.035, bevelEnabled: false });
   const hpMesh = new T3.Mesh(hpGeo, new T3.MeshStandardMaterial({ color: 0xf7f9fb, roughness: 0.55 }));
   hpMesh.rotation.x = -Math.PI / 2; hpMesh.position.set(0, 0.042, 0.0); hpMesh.receiveShadow = true; hpMesh.castShadow = true;
-  worldGroup.add(hpMesh);
+  stadiumRoot.add(hpMesh);
 
   // bases
   const baseMat = new T3.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
   for (let i = 1; i <= 3; i++) {
     const b = new T3.Mesh(new T3.BoxGeometry(0.44, 0.09, 0.44), baseMat);
     b.position.set(BASE_POS[i].x, 0.065, BASE_POS[i].z); b.rotation.y = Math.PI / 4;
-    b.castShadow = true; b.receiveShadow = true; worldGroup.add(b);
+    b.castShadow = true; b.receiveShadow = true; stadiumRoot.add(b);
   }
 
   // ── pitcher's mound ──
   const moundTex = dirtTile.clone(); moundTex.needsUpdate = true; moundTex.wrapS = moundTex.wrapT = T3.RepeatWrapping; moundTex.repeat.set(3, 3);
   const mound = new T3.Mesh(new T3.CylinderGeometry(1.85, 2.85, 0.27, 36, 1), new T3.MeshStandardMaterial({ map: moundTex, roughness: 1.0 }));
-  mound.position.set(0, 0.135, MOUND_Z); mound.receiveShadow = true; mound.castShadow = false; worldGroup.add(mound);
+  mound.position.set(0, 0.135, MOUND_Z); mound.receiveShadow = true; mound.castShadow = false; stadiumRoot.add(mound);
   const rubber = new T3.Mesh(new T3.BoxGeometry(0.62, 0.035, 0.16), new T3.MeshStandardMaterial({ color: 0xf5f7fa, roughness: 0.6 }));
-  rubber.position.set(0, 0.288, MOUND_Z); rubber.castShadow = true; rubber.receiveShadow = true; worldGroup.add(rubber);
+  rubber.position.set(0, 0.288, MOUND_Z); rubber.castShadow = true; rubber.receiveShadow = true; stadiumRoot.add(rubber);
   // mound top flat disk to hide cylinder cap seam
   const mt = new T3.Mesh(new T3.CircleGeometry(1.85, 36), new T3.MeshStandardMaterial({ map: moundTex, roughness: 1.0 }));
-  mt.rotation.x = -Math.PI / 2; mt.position.set(0, 0.271, MOUND_Z); mt.receiveShadow = true; worldGroup.add(mt);
+  mt.rotation.x = -Math.PI / 2; mt.position.set(0, 0.271, MOUND_Z); mt.receiveShadow = true; stadiumRoot.add(mt);
 }
 
 function makeArcWall(r, y0, y1, a1Deg, a2Deg, segs, mat, inward) {
@@ -1032,7 +1449,7 @@ function mergeBuilder() {
     }
   };
 }
-function buildStadium() {
+function buildStadiumKIA() {
   const half = Math.PI / 4;
   const FL = FENCE_DIST * Math.SQRT1_2;
   const D2R = Math.PI / 180;
@@ -1390,3 +1807,553 @@ function buildStadium() {
     worldGroup.add(beam);
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 19차: KBO 10개 홈구장 프리셋 전환 — 빌드/교체/해제 (기본·광주-기아 챔피언스 필드는 위 buildStadiumKIA 100% 보존)
+// ═══════════════════════════════════════════════════════════════════════════════
+function stadiumPresetOf(id) {
+  return (typeof kboStadiumById === "function") ? kboStadiumById(id) : null;
+}
+function stadiumDisposeRoot() {
+  const root = stadiumRoot; stadiumRoot = null;
+  if (root && root.parent) root.parent.remove(root);
+  fenceDeform.length = 0; fenceShake = null;
+  scoreboardCanvas = null; scoreboardTex = null; lastScoreKey = ""; scoreboardGeneralPreset = null;
+  if (!root) return;
+  const mats = new Set(), geos = new Set(), texs = new Set();
+  root.traverse(function (o) {
+    if (o.geometry && !geos.has(o.geometry)) geos.add(o.geometry);
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (let i = 0; i < ms.length; i++) if (ms[i] && !mats.has(ms[i])) mats.add(ms[i]);
+  });
+  mats.forEach(function (m) {
+    for (const k in m) { const v = m[k]; if (v && v.isTexture && !texs.has(v)) texs.add(v); }
+  });
+  const pool = root.__texPool || [];
+  for (let i = 0; i < pool.length; i++) if (pool[i] && !texs.has(pool[i])) texs.add(pool[i]);
+  texs.forEach(function (t) { try { t.dispose(); } catch (e) {} });
+  mats.forEach(function (m) { try { m.dispose(); } catch (e) {} });
+  geos.forEach(function (g) { try { g.dispose(); } catch (e) {} });
+}
+
+// 현재 구장(필드 + 스타디움)을 통째로 재건 — 구장 전환의 유일한 진입점
+function buildFieldAndStadium(id) {
+  const preset = stadiumPresetOf(id);
+  const pid = preset ? preset.id : "gwangju-kia";
+  if (stadiumRoot) {
+    if (stadiumRoot.parent === worldGroup) stadiumDisposeRoot();
+    else { stadiumRoot = null; fenceDeform.length = 0; fenceShake = null; scoreboardCanvas = null; scoreboardTex = null; lastScoreKey = ""; scoreboardGeneralPreset = null; }
+  }
+  currentStadiumId = pid;
+  if (typeof setStadiumPhysics === "function") setStadiumPhysics(preset);
+  stadiumRoot = new T3.Group();
+  stadiumRoot.name = "stadium:" + pid;
+  worldGroup.add(stadiumRoot);
+  stadiumTexPool = [];
+  try {
+    buildField(preset);
+    if (pid === "gwangju-kia") {
+      scoreboardGeneralPreset = null;
+      const wg0 = worldGroup; worldGroup = stadiumRoot;   // KIA 원본 빌더는 worldGroup.add 를 사용 → 임시 치환
+      try { buildStadiumKIA(); } finally { worldGroup = wg0; }
+    } else {
+      scoreboardGeneralPreset = preset;
+      buildStadiumGeneral(preset);
+    }
+  } finally {
+    stadiumRoot.__texPool = stadiumTexPool;
+    stadiumTexPool = null;
+  }
+  // 정적 메시 행렬 1회 계산 후 matrixAutoUpdate 끔 + 미러 월드 양면 그림자 (setupScene 과 같은 규칙)
+  stadiumRoot.traverse(function (o) {
+    if (o !== stadiumRoot && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+    if (o.isMesh && o.material) {
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (let i = 0; i < ms.length; i++) { ms[i].shadowSide = T3.DoubleSide; ms[i].needsUpdate = true; }
+    }
+  });
+  lastScoreKey = "";
+  updateScoreboard3D();
+  return pid;
+}
+
+function setStadium(id, opts) {
+  opts = opts || {};
+  const preset = stadiumPresetOf(id);
+  const pid = preset ? preset.id : "gwangju-kia";
+  if (engineOK && worldGroup && T3) {
+    if (pid === currentStadiumId && stadiumRoot) { if (typeof syncStadiumUI === "function") syncStadiumUI(); return currentStadiumId; }
+    buildFieldAndStadium(pid);
+  } else {
+    currentStadiumId = pid;
+  }
+  if (!opts.noSave) { try { localStorage.setItem(STADIUM_LS_KEY, pid); } catch (e) {} }
+  if (typeof syncStadiumUI === "function") syncStadiumUI();
+  return currentStadiumId;
+}
+// '바로 한 판'·설정에서 고른 구장 (기본값: 광주-기아 챔피언스 필드). 커리어 경기 중에는 커리어 홈구장이 우선.
+function setQuickStadium(id, opts) {
+  opts = opts || {};
+  const preset = stadiumPresetOf(id);
+  quickStadiumId = preset ? preset.id : "gwangju-kia";
+  try { localStorage.setItem(STADIUM_LS_KEY, quickStadiumId); } catch (e) {}
+  if (!(S && S.careerOn && S.career)) setStadium(quickStadiumId, { noSave: true });
+  if (typeof syncStadiumUI === "function") syncStadiumUI();
+  return quickStadiumId;
+}
+function careerStadiumIdFor(c) {
+  if (c && c.league === "kbo" && typeof kboStadiumOfClub === "function") return kboStadiumOfClub(c.club).id;
+  return KBO_STADIUM_DEFAULT;
+}
+// 커리어 경기(홈=내 구단 구장) / 바로 한 판(선택 구장) 진입 시 자동 적용 — careerApplyTeamsForMatch·exitToTitle 에서 호출
+function applyMatchStadium() {
+  const id = (S && S.careerOn && S.career) ? careerStadiumIdFor(S.career) : quickStadiumId;
+  return setStadium(id, { noSave: true });
+}
+function currentStadiumInfo() {
+  const p = stadiumPresetOf(currentStadiumId) || stadiumPresetOf(KBO_STADIUM_DEFAULT);
+  return { id: p.id, name: p.name, shortName: p.shortName, city: p.city, team: p.team, fenceH: p.fenceH, shape: p.shape, quickId: quickStadiumId };
+}
+function buildStadium(preset) {
+  if (!preset || preset.id === "gwangju-kia") buildStadiumKIA();
+  else buildStadiumGeneral(preset);
+}
+
+// ── 19차: 구장 공용 지오메트리 헬퍼 ──
+function stadiumArcStations(a1Deg, a2Deg, r0, n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const th = (a1Deg + (a2Deg - a1Deg) * i / n) * Math.PI / 180;
+    out.push({ x: r0 * Math.sin(th), z: r0 * Math.cos(th), nx: Math.sin(th), nz: Math.cos(th) });
+  }
+  return out;
+}
+function stadiumStripInto(B, ST, seg, uDiv, vDiv, v0) {
+  const b0 = seg[0][0], y0 = seg[0][1], b1 = seg[1][0], y1 = seg[1][1];
+  const slope = Math.hypot(b1 - b0, y1 - y0) / vDiv;
+  function pt(st, b, y) { return [st.x + st.nx * b, y, st.z + st.nz * b]; }
+  let u = 0;
+  for (let i = 0; i < ST.length - 1; i++) {
+    const a0 = pt(ST[i], b0, y0), a1 = pt(ST[i + 1], b0, y0);
+    const c1 = pt(ST[i + 1], b1, y1), c0 = pt(ST[i], b1, y1);
+    const du = Math.hypot(a1[0] - a0[0], a1[2] - a0[2]) / uDiv;
+    B.quad(a0, a1, c1, c0, [u, v0], [u + du, v0], [u + du, v0 + slope], [u, v0 + slope]);
+    u += du;
+  }
+  return u;
+}
+
+// ── 19차: KBO 9곳 구장 범용 빌더 (실제 사진 기반 — 펜스 색/높이·좌석 색·전광판 배치·지붕·외야 스탠드·돔·몬스터월·배경) ──
+function buildStadiumGeneral(preset) {
+  const D2R = Math.PI / 180;
+  const FL = FENCE_DIST * Math.SQRT1_2;
+  const FH = preset.fenceH;
+  const C = preset.colors;
+  const R = preset.render || {};
+  const root = stadiumRoot;
+  const roofColCss = (C.roof && C.roof !== "none") ? C.roof : "#8a95a2";
+  const roofColHex = new T3.Color(roofColCss).getHex();
+  const poleColHex = new T3.Color(R.poleColor || "#ffd21f").getHex();
+
+  // ── 1) 외야 펜스 (구장별 높이·색) + 캡 + 뒤판 + 파울 폴 + 몬스터월 ──
+  const wallTex = toTexture(paintWallTexturePreset(preset));
+  const wallMat = new T3.MeshStandardMaterial({ map: wallTex, roughness: 0.88, metalness: 0, side: T3.DoubleSide });
+  if (R.octagon) {
+    // 대구 라팍: 팔각형 직선 펜스 (물리 판정은 92m 원호 유지 — 꼭짓점 92m, 현 중앙 최대 0.8m 안쪽이라 변경 없음)
+    const angs = [-45, -30, -15, 0, 15, 30, 45];
+    const Bs = mergeBuilder(), Bc = mergeBuilder();
+    for (let i = 0; i < angs.length - 1; i++) {
+      const a0 = angs[i] * D2R, a1 = angs[i + 1] * D2R;
+      const p0 = [Math.sin(a0) * FENCE_DIST, Math.cos(a0) * FENCE_DIST], p1 = [Math.sin(a1) * FENCE_DIST, Math.cos(a1) * FENCE_DIST];
+      const u0 = (angs[i] + 45) / 90, u1 = (angs[i + 1] + 45) / 90;
+      Bs.quad([p0[0], 0, p0[1]], [p1[0], 0, p1[1]], [p1[0], FH, p1[1]], [p0[0], FH, p0[1]], [u0, 0], [u1, 0], [u1, 1], [u0, 1]);
+      Bc.quad([p0[0], FH, p0[1]], [p1[0], FH, p1[1]], [p1[0], FH + 0.10, p1[1]], [p0[0], FH + 0.10, p0[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+    }
+    const wall = Bs.build(wallMat); wall.receiveShadow = true; root.add(wall); registerFenceMesh(wall);
+    root.add(Bc.build(new T3.MeshLambertMaterial({ color: new T3.Color(C.fencePad).getHex(), side: T3.DoubleSide })));
+  } else {
+    const wall = makeArcWall(FENCE_DIST, 0, FH, -45, 45, 64, wallMat);
+    wall.receiveShadow = true; root.add(wall); registerFenceMesh(wall);
+    const capMat = new T3.MeshLambertMaterial({ color: new T3.Color(C.fencePad).getHex(), side: T3.DoubleSide });
+    const railMesh = makeArcWall(FENCE_DIST + 0.03, FH, FH + 0.10, -45, 45, 64, capMat);
+    root.add(railMesh); registerFenceMesh(railMesh);
+  }
+  root.add(makeArcWall(FENCE_DIST + 0.35, 0, FH + 0.12, -45, 45, 48, new T3.MeshLambertMaterial({ color: 0x0b1a2c })));
+  const isOrangePole = String(R.poleColor).toLowerCase() === "#fc4e00";
+  const poleMat = new T3.MeshStandardMaterial({ color: poleColHex, roughness: 0.45, emissive: isOrangePole ? 0x4a1400 : 0x4a3600 });
+  [-1, 1].forEach(function (s) {
+    const p = new T3.Mesh(new T3.CylinderGeometry(0.12, 0.12, 16, 8), poleMat);
+    p.position.set(s * FL, 8, FL); root.add(p);
+  });
+  if (R.monster) {
+    // 대전 한화생명 볼파크: 우익수 쪽 8m 몬스터월(미디어 글라스) — 기본 펜스 2.4m 위로 8m까지
+    const mw = R.monster;
+    const Bm = mergeBuilder(), Bmc = mergeBuilder();
+    const a1 = mw.a1 * D2R, a2 = mw.a2 * D2R, segs = 10;
+    for (let i = 0; i < segs; i++) {
+      const t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+      const p0 = [Math.sin(t0) * FENCE_DIST, Math.cos(t0) * FENCE_DIST], p1 = [Math.sin(t1) * FENCE_DIST, Math.cos(t1) * FENCE_DIST];
+      const q0 = [Math.sin(t0) * (FENCE_DIST + 1.1), Math.cos(t0) * (FENCE_DIST + 1.1)], q1 = [Math.sin(t1) * (FENCE_DIST + 1.1), Math.cos(t1) * (FENCE_DIST + 1.1)];
+      Bm.quad([p0[0], FH, p0[1]], [p1[0], FH, p1[1]], [p1[0], mw.h, p1[1]], [p0[0], mw.h, p0[1]], [i / segs, 0], [(i + 1) / segs, 0], [(i + 1) / segs, 1], [i / segs, 1]);
+      Bmc.quad([p0[0], mw.h, p0[1]], [p1[0], mw.h, p1[1]], [q1[0], mw.h, q1[1]], [q0[0], mw.h, q0[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+      Bmc.quad([q0[0], FH, q0[1]], [q1[0], FH, q1[1]], [q1[0], mw.h, q1[1]], [q0[0], mw.h, q0[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+    }
+    const mwMesh = Bm.build(new T3.MeshStandardMaterial({ map: toTexture(paintMonsterWall()), roughness: 0.35, metalness: 0.2, side: T3.DoubleSide }));
+    root.add(mwMesh); registerFenceMesh(mwMesh);
+    root.add(Bmc.build(new T3.MeshLambertMaterial({ color: 0x0d1014, side: T3.DoubleSide })));
+  }
+
+  // ── 1b) 백스톱 패딩 벽 + 상단 레일 (홈 플레이트 뒤 — KIA 와 같은 수치, 구장 색상만 반영) ──
+  const bsTex = toTexture(paintBackstopWallPreset(preset)); bsTex.wrapS = T3.RepeatWrapping; bsTex.repeat.set(3, 1);
+  root.add(makeArcWall(15.6, 0, 1.32, 106, 254, 48, new T3.MeshLambertMaterial({ map: bsTex, side: T3.BackSide })));
+  root.add(makeArcWall(15.55, 1.32, 1.44, 106, 254, 48, new T3.MeshStandardMaterial({ color: 0x33455a, roughness: 0.5, side: T3.DoubleSide })));
+
+  // ── 2) 배터스 아이 (중앙 어두운 스크린) ──
+  if (R.be) {
+    const beTex = toTexture(paintBattersEye(), { repeat: [2, 1] });
+    const beMat = new T3.MeshStandardMaterial({ map: beTex, roughness: 0.92 });
+    const be = new T3.Mesh(new T3.BoxGeometry(21, 3.4, 1.2), new T3.MeshLambertMaterial({ color: 0x0b3a22 }));
+    be.position.set(0, FH + 1.7, 93.6); root.add(be);
+    const beFace = new T3.Mesh(new T3.PlaneGeometry(21, 3.4), beMat);
+    beFace.position.set(0, FH + 1.7, 92.98); beFace.rotation.y = Math.PI; root.add(beFace);
+  }
+
+  // ── 3) 전광판 (실시간 점수판 1장 + 정적 보조/배너) ──
+  const boards = preset.boards || [];
+  const liveB = boards.filter(function (b) { return b.live; })[0] || null;
+  if (liveB) {
+    const Wc = 1024, Hc = Math.round(1024 / liveB.ratio);
+    scoreboardCanvas = mkCanvas(Wc, Hc);
+    scoreboardTex = toTexture(scoreboardCanvas);
+    scoreboardTex.wrapS = T3.RepeatWrapping; scoreboardTex.repeat.x = -1; scoreboardTex.offset.x = 1;
+    paintScoreboard();
+  }
+  const Bframe = mergeBuilder();   // 전광판 프레임·기둥을 1메시로 병합(드로우콜 절약)
+  function boxQuads(B, cx, cy, cz, hx, hy, hz, rotY) {
+    const rx = Math.cos(rotY), rz = -Math.sin(rotY), fx = Math.sin(rotY), fz = Math.cos(rotY);
+    function P(sx, sy, sz) { return [cx + rx * hx * sx + fx * hz * sz, cy + hy * sy, cz + rz * hx * sx + fz * hz * sz]; }
+    const c0 = P(-1, -1, -1), c1 = P(1, -1, -1), c2 = P(1, 1, -1), c3 = P(-1, 1, -1), c4 = P(-1, -1, 1), c5 = P(1, -1, 1), c6 = P(1, 1, 1), c7 = P(-1, 1, 1);
+    B.quad(c1, c0, c3, c2, [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(c4, c5, c6, c7, [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(c0, c4, c7, c3, [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(c5, c1, c2, c6, [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(c3, c7, c6, c2, [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(c0, c1, c5, c4, [0, 0], [1, 0], [1, 1], [0, 1]);
+  }
+  boards.forEach(function (b) {
+    const a = b.angle * D2R, dx = Math.sin(a), dz = Math.cos(a), tx = Math.cos(a), tz = -Math.sin(a);
+    const w = b.w, h = b.live ? (w / b.ratio) : b.h, yc = b.yc, dist = b.dist;
+    const rotY = Math.PI + a;
+    const faceMat = b.live
+      ? new T3.MeshBasicMaterial({ map: scoreboardTex, fog: false })
+      : (function () {
+          const st = toTexture(paintSideBoard(b));
+          st.wrapS = T3.RepeatWrapping; st.repeat.x = -1; st.offset.x = 1;   // 월드 미러 보정 — 글자가 좌→우로 읽히게
+          return new T3.MeshBasicMaterial({ map: st, fog: false });
+        })();
+    const face = new T3.Mesh(new T3.PlaneGeometry(w, h), faceMat);
+    face.position.set(dx * (dist - 0.66), yc, dz * (dist - 0.66)); face.rotation.y = rotY; root.add(face);
+    boxQuads(Bframe, dx * dist, yc, dz * dist, (w + 1.2) / 2, (h + 1.2) / 2, 0.55, rotY);
+    const postH = Math.max(2.5, yc - h / 2 - 2.0);
+    for (const sd of [-1, 1]) {
+      const px = dx * (dist + 0.2) + tx * sd * w * 0.30, pz = dz * (dist + 0.2) + tz * sd * w * 0.30;
+      boxQuads(Bframe, px, 2.0 + postH / 2, pz, 0.5, postH / 2, 0.5, rotY);
+    }
+  });
+  if (boards.length) root.add(Bframe.build(new T3.MeshLambertMaterial({ color: 0x0a0f18 })));
+
+  // ── 4) 외야 스탠드 링 (펜스 뒤 2단 — 대전은 중앙 개방(splitGap)) ──
+  if (R.outfield === "stands" || R.outfield === "split") {
+    const seatOutTex = toTexture(paintCrowdSeats(preset, "outfield"), { repeat: [1, 1] });
+    seatOutTex.wrapS = seatOutTex.wrapT = T3.RepeatWrapping;
+    const seatsOutMat = new T3.MeshLambertMaterial({ map: seatOutTex, side: T3.DoubleSide });
+    const concOutMat = new T3.MeshLambertMaterial({ color: 0x252d37, side: T3.DoubleSide });
+    const concTexO = toTexture(paintConcreteWall(), { repeat: [1, 1] });
+    concTexO.wrapS = concTexO.wrapT = T3.RepeatWrapping;
+    const wallOutMat = new T3.MeshLambertMaterial({ map: concTexO, side: T3.DoubleSide });
+    const steelOutMat = new T3.MeshLambertMaterial({ color: roofColHex, side: T3.DoubleSide });
+    const BsO = mergeBuilder(), BcO = mergeBuilder(), BwO = mergeBuilder(), BstO = mergeBuilder();
+    const PR_O_LOW = [[0, 0.4], [9.6, 4.3]];
+    const PR_O_WALK = [[9.6, 4.3], [10.6, 4.32]];
+    const PR_O_UP = [[10.6, 4.32], [19.0, 10.8]];
+    const PR_O_BACK = [[19.0, 10.8], [19.0, 12.0]];
+    const PR_O_RIM = [[19.0, 12.0], [19.7, 12.0]];
+    const gap = R.splitGap || 0;
+    const spans = gap > 0 ? [[-45, -gap], [gap, 45]] : [[-45, 45]];
+    spans.forEach(function (sp) {
+      const STn = stadiumArcStations(sp[0], sp[1], FENCE_DIST + 2.8, Math.max(8, Math.round((sp[1] - sp[0]) / 2.2)));
+      stadiumStripInto(BsO, STn, PR_O_LOW, 6.5, 6.5, 0);
+      stadiumStripInto(BsO, STn, PR_O_UP, 6.5, 6.5, 0);
+      stadiumStripInto(BcO, STn, PR_O_WALK, 6.5, 6.5, 0);
+      stadiumStripInto(BwO, STn, PR_O_BACK, 6.5, 6.5, 0);
+      stadiumStripInto(BwO, STn, PR_O_RIM, 6.5, 6.5, 0);
+      if (R.roof && !R.dome) {
+        stadiumStripInto(BstO, STn, [[20.4, 13.6], [11.2, 12.95]], 6.5, 6.5, 0);
+        stadiumStripInto(BstO, STn, [[20.4, 13.34], [11.2, 12.69]], 6.5, 6.5, 0);
+        stadiumStripInto(BstO, STn, [[11.2, 12.4], [11.2, 13.03]], 6.5, 0.63, 0);
+        stadiumStripInto(BstO, STn, [[20.4, 13.34], [20.4, 13.6]], 6.5, 0.26, 0);
+      }
+      [0, STn.length - 1].forEach(function (ci) {
+        const st = STn[ci];
+        function pe(b, y) { return [st.x + st.nx * b, y, st.z + st.nz * b]; }
+        BwO.quad(pe(0, 0), pe(19.7, 0), pe(19.7, 12.0), pe(0, 12.0), [0, 0], [3, 0], [3, 1.8], [0, 1.8]);
+      });
+    });
+    root.add(BsO.build(seatsOutMat));
+    root.add(BcO.build(concOutMat));
+    root.add(BwO.build(wallOutMat));
+    if (R.roof && !R.dome) root.add(BstO.build(steelOutMat));
+  }
+
+  // ── 5) 내야 그랜드스탠드 (챔피언스 필드와 같은 2단 16°/32° 곡면 — 구장별 좌석·리본보드·지붕 색) ──
+  const ST = [];
+  (function buildStandStations() {
+    const q0x = 15.669, q0z = -4.493, dx0 = 0.69672, dz0 = 0.71662;
+    const aCross = 85.0, NW = 28, NB = 56;
+    for (let i = 0; i <= NW; i++) { const a = aCross * (1 - i / NW); ST.push({ x: -(q0x + dx0 * a), z: q0z + dz0 * a, nx: -dz0, nz: -dx0 }); }
+    for (let i = 1; i < NB; i++) { const th = (254 - 148 * i / NB) * D2R; ST.push({ x: 16.3 * Math.sin(th), z: 16.3 * Math.cos(th), nx: Math.sin(th), nz: Math.cos(th) }); }
+    for (let i = 0; i <= NW; i++) { const a = aCross * i / NW; ST.push({ x: q0x + dx0 * a, z: q0z + dz0 * a, nx: dz0, nz: -dx0 }); }
+  })();
+  const SL = [0];
+  for (let i = 1; i < ST.length; i++) SL.push(SL[i - 1] + Math.hypot(ST[i].x - ST[i - 1].x, ST[i].z - ST[i - 1].z));
+  const PR_LOWER = [[0, 1.44], [12.0, 4.88]];
+  const PR_WALK  = [[12.0, 4.88], [13.3, 4.90]];
+  const PR_RIB   = [[13.3, 4.98], [13.3, 6.25]];
+  const PR_UPPER = [[13.3, 6.25], [24.3, 13.12]];
+  const PR_BACK  = [[24.3, 13.12], [24.3, 14.60]];
+  const PR_RIM   = [[24.3, 14.60], [25.1, 14.60]];
+  const crowdTex = toTexture(paintCrowdSeats(preset, "infield"), { repeat: [1, 1] });
+  crowdTex.wrapS = crowdTex.wrapT = T3.RepeatWrapping;
+  const ribbonTex = toTexture(paintRibbonBoardPreset(preset), { repeat: [1, 1] });
+  ribbonTex.wrapS = T3.RepeatWrapping; ribbonTex.repeat.x = -1; ribbonTex.offset.x = 1;
+  const seatsMat = new T3.MeshLambertMaterial({ map: crowdTex, side: T3.DoubleSide });
+  const concMat = new T3.MeshLambertMaterial({ color: 0x252d37, side: T3.DoubleSide });
+  const concLightTex = toTexture(paintConcreteWall(), { repeat: [1, 1] });
+  concLightTex.wrapS = concLightTex.wrapT = T3.RepeatWrapping;
+  const concLightMat = new T3.MeshLambertMaterial({ map: concLightTex, side: T3.DoubleSide });
+  const ribbonMat = new T3.MeshBasicMaterial({ map: ribbonTex, side: T3.DoubleSide });
+  const roofOn = !!R.roof && !R.dome;
+  const steelMat = new T3.MeshLambertMaterial({ color: roofColHex, side: T3.DoubleSide });
+  const Bseat = mergeBuilder(), Bconc = mergeBuilder(), Bwall = mergeBuilder(), Brib = mergeBuilder(), Bsteel = mergeBuilder();
+  stadiumStripInto(Bseat, ST, PR_LOWER, 6.5, 6.5, 0);
+  stadiumStripInto(Bseat, ST, PR_UPPER, 6.5, 6.5, 0);
+  stadiumStripInto(Bconc, ST, PR_WALK, 6.5, 6.5, 0);
+  stadiumStripInto(Brib, ST, PR_RIB, 22.0, PR_RIB[1][1] - PR_RIB[0][1], 0);
+  stadiumStripInto(Bwall, ST, PR_BACK, 6.5, 6.5, 0);
+  stadiumStripInto(Bwall, ST, PR_RIM, 6.5, 6.5, 0);
+  function tvec(st) { return [st.nz, -st.nx]; }
+  function boxPost(st, b, y0, y1, hw, B) {
+    const t = tvec(st), n = [st.nx, st.nz];
+    function P(db, dt, y) { return [st.x + n[0] * (b + db) + t[0] * dt, y, st.z + n[1] * (b + db) + t[1] * dt]; }
+    B.quad(P(-hw, -hw, y0), P(-hw, hw, y0), P(-hw, hw, y1), P(-hw, -hw, y1), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(hw, hw, y0), P(hw, -hw, y0), P(hw, -hw, y1), P(hw, hw, y1), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(hw, -hw, y0), P(-hw, -hw, y0), P(-hw, -hw, y1), P(hw, -hw, y1), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(-hw, hw, y0), P(hw, hw, y0), P(hw, hw, y1), P(-hw, hw, y1), [0, 0], [1, 0], [1, 1], [0, 1]);
+  }
+  function rafter(st, b0, y0, b1, y1, hw, th, B) {
+    const t = tvec(st), n = [st.nx, st.nz];
+    function P(b, y, dt, dy) { return [st.x + n[0] * b + t[0] * dt, y + (dy || 0), st.z + n[1] * b + t[1] * dt]; }
+    B.quad(P(b0, y0, -hw), P(b0, y0, hw), P(b1, y1, hw), P(b1, y1, -hw), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(b0, y0, -hw), P(b1, y1, -hw), P(b1, y1, -hw, th), P(b0, y0, -hw, th), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(b1, y1, hw), P(b0, y0, hw), P(b0, y0, hw, th), P(b1, y1, hw, th), [0, 0], [1, 0], [1, 1], [0, 1]);
+    B.quad(P(b0, y0, hw, th), P(b1, y1, hw, th), P(b1, y1, -hw, th), P(b0, y0, -hw, th), [0, 0], [1, 0], [1, 1], [0, 1]);
+  }
+  if (roofOn) {
+    stadiumStripInto(Bsteel, ST, [[25.9, 16.42], [15.8, 15.65]], 6.5, 6.5, 0);
+    stadiumStripInto(Bsteel, ST, [[25.9, 16.16], [15.8, 15.39]], 6.5, 6.5, 0);
+    stadiumStripInto(Bsteel, ST, [[15.8, 15.07], [15.8, 15.74]], 6.5, 0.8, 0);
+    stadiumStripInto(Bsteel, ST, [[25.9, 16.16], [25.9, 16.42]], 6.5, 0.26, 0);
+    stadiumStripInto(Bsteel, ST, [[24.31, 17.55], [24.31, 18.05]], 6.5, 0.5, 0);
+    stadiumStripInto(Bsteel, ST, [[24.31, 18.05], [24.79, 18.05]], 6.5, 0.5, 0);
+    stadiumStripInto(Bsteel, ST, [[24.79, 18.05], [24.79, 17.55]], 6.5, 0.5, 0);
+    stadiumStripInto(Bsteel, ST, [[24.31, 17.55], [24.79, 17.55]], 6.5, 0.5, 0);
+    const colStations = [];
+    let nextC = 4.0;
+    for (let i = 1; i < ST.length - 1; i++) { if (SL[i] >= nextC) { colStations.push(i); nextC += 10.5; } }
+    colStations.push(0); colStations.push(ST.length - 1);
+    colStations.forEach(function (ci) {
+      const st = ST[ci];
+      boxPost(st, 24.55, 14.5, 17.6, 0.24, Bsteel);
+      rafter(st, 24.31, 17.62, 15.95, 15.82, 0.15, 0.22, Bsteel);
+    });
+  }
+  [0, ST.length - 1].forEach(function (ci) {
+    const st = ST[ci];
+    function pe(b, y) { return [st.x + st.nx * b, y, st.z + st.nz * b]; }
+    Bwall.quad(pe(0, 0), pe(25.1, 0), pe(25.1, 14.6), pe(0, 14.6), [0, 0], [4, 0], [4, 2.2], [0, 2.2]);
+    if (roofOn) Bsteel.quad(pe(25.9, 16.42), pe(15.8, 15.65), pe(15.8, 15.39), pe(25.9, 16.16), [0, 0], [2, 0], [2, 0.3], [0, 0.3]);
+  });
+  root.add(Bseat.build(seatsMat));
+  root.add(Bconc.build(concMat));
+  root.add(Brib.build(ribbonMat));
+  root.add(Bwall.build(concLightMat));
+  if (roofOn) root.add(Bsteel.build(steelMat));
+
+  // ── 6) 파울 구역: 패딩 사이드 벽 · 코너 · 파울 폴 기단 (KIA 와 같은 좌표, 구장 색상만 반영) ──
+  (function buildFoulReconGeneric() {
+    const foulWallTex = toTexture(paintFoulWallPreset(preset));
+    foulWallTex.wrapS = foulWallTex.wrapT = T3.RepeatWrapping;
+    const padMat = new T3.MeshLambertMaterial({ map: foulWallTex, side: T3.DoubleSide });
+    const capRailMat = new T3.MeshLambertMaterial({ color: 0x8d99a6, side: T3.DoubleSide });
+    const concMat2 = new T3.MeshLambertMaterial({ color: 0x091625, side: T3.DoubleSide });
+    const polePadMat = new T3.MeshLambertMaterial({ color: poleColHex, side: T3.DoubleSide });
+    const Bpad = mergeBuilder(), Brail = mergeBuilder(), Bconc2 = mergeBuilder(), Bpole = mergeBuilder();
+    function arcWallQ(B, r, y0, y1, th1, th2, segs, tu, tv, u0) {
+      var a1 = th1 * D2R, a2 = th2 * D2R, u = u0 || 0;
+      for (var i = 0; i < segs; i++) {
+        var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+        var s0 = Math.sin(t0), c0 = Math.cos(t0), s1 = Math.sin(t1), c1 = Math.cos(t1);
+        var du = Math.abs(t1 - t0) * r / tu;
+        B.quad([s0 * r, y0, c0 * r], [s1 * r, y0, c1 * r], [s1 * r, y1, c1 * r], [s0 * r, y1, c0 * r],
+          [u, 0], [u + du, 0], [u + du, (y1 - y0) / tv], [u, (y1 - y0) / tv]);
+        u += du;
+      }
+      return u;
+    }
+    function arcRailQ(B, r, y, th1, th2, segs, w, h) {
+      var a1 = th1 * D2R, a2 = th2 * D2R, ri = r - w / 2, ro = r + w / 2;
+      for (var i = 0; i < segs; i++) {
+        var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+        var s0 = Math.sin(t0), c0 = Math.cos(t0), s1 = Math.sin(t1), c1 = Math.cos(t1);
+        B.quad([ri * s0, y + h, ri * c0], [ri * s1, y + h, ri * c1], [ro * s1, y + h, ro * c1], [ro * s0, y + h, ro * c0], [0, 0], [1, 0], [1, 1], [0, 1]);
+        B.quad([ri * s0, y, ri * c0], [ri * s1, y, ri * c1], [ri * s1, y + h, ri * c1], [ri * s0, y + h, ri * c0], [0, 0], [1, 0], [1, 1], [0, 1]);
+        B.quad([ro * s1, y, ro * c1], [ro * s0, y, ro * c0], [ro * s0, y + h, ro * c0], [ro * s1, y + h, ro * c1], [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+    }
+    function annulusQ(B, r1, r2, y, th1, th2, segs) {
+      var a1 = th1 * D2R, a2 = th2 * D2R;
+      for (var i = 0; i < segs; i++) {
+        var t0 = a1 + (a2 - a1) * i / segs, t1 = a1 + (a2 - a1) * (i + 1) / segs;
+        B.quad([Math.sin(t0) * r1, y, Math.cos(t0) * r1], [Math.sin(t0) * r2, y, Math.cos(t0) * r2],
+               [Math.sin(t1) * r2, y, Math.cos(t1) * r2], [Math.sin(t1) * r1, y, Math.cos(t1) * r1], [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+    }
+    function ngonQ(B, x, z, r, y0, y1, n) {
+      for (var i = 0; i < n; i++) {
+        var t0 = i / n * Math.PI * 2, t1 = (i + 1) / n * Math.PI * 2;
+        var p0 = [x + Math.sin(t0) * r, z + Math.cos(t0) * r], p1 = [x + Math.sin(t1) * r, z + Math.cos(t1) * r];
+        B.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+        B.tri([x, y1, z], [p0[0], y1, p0[1]], [p1[0], y1, p1[1]], [0, 0], [1, 0], [1, 1]);
+      }
+    }
+    annulusQ(Bconc2, 15.56, 16.34, 1.45, 106, 254, 28);
+    [1, -1].forEach(function (side) {
+      const q0 = { x: side * 15.669, z: -4.493 }, qc = { x: side * 74.912, z: 56.45 };
+      const ldx = qc.x - q0.x, ldz = qc.z - q0.z, len = Math.hypot(ldx, ldz);
+      const eD = [ldx / len, ldz / len];
+      const eN = [side * ldz / len, -side * ldx / len];
+      const O = [q0.x, q0.z];
+      function W(a, b, y) { return [O[0] + eD[0] * a + eN[0] * b, y, O[1] + eD[1] * a + eN[1] * b]; }
+      const c0x = O[0], c0z = O[1];
+      const cd = c0x * eD[0] + c0z * eD[1];
+      const aCross2 = -cd + Math.sqrt(cd * cd - (c0x * c0x + c0z * c0z - 93.8 * 93.8));
+      const aC0 = 0, aRamp = 72;
+      const hAt = function (a) { return a <= aRamp ? 1.5 : 1.5 + (a - aRamp) / (aCross2 - aRamp) * 2.0; };
+      const aSeg = [aC0, 8, 28, 48, aRamp, aCross2];
+      for (var i = 0; i < aSeg.length - 1; i++) {
+        var aa = aSeg[i], ab = aSeg[i + 1], ha = hAt(aa), hb = hAt(ab);
+        Bpad.quad(W(aa, 0, 0), W(ab, 0, 0), W(ab, 0, hb), W(aa, 0, ha),
+          [(aa - aC0) / 8, 0], [(ab - aC0) / 8, 0], [(ab - aC0) / 8, hb / 1.5], [(aa - aC0) / 8, ha / 1.5]);
+      }
+      for (var j = 0; j < aSeg.length - 1; j++) {
+        var ja = aSeg[j], jb = aSeg[j + 1], ya = hAt(ja), yb = hAt(jb);
+        var rh = 0.12, rw0 = -0.13, rw1 = 0.13;
+        Brail.quad(W(ja, rw0, ya + rh), W(jb, rw0, yb + rh), W(jb, rw1, yb + rh), W(ja, rw1, ya + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+        Brail.quad(W(ja, rw0, ya), W(jb, rw0, yb), W(jb, rw0, yb + rh), W(ja, rw0, ya + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+        Brail.quad(W(jb, rw1, yb), W(ja, rw1, ya), W(ja, rw1, ya + rh), W(jb, rw1, yb + rh), [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+      var pc = W(aCross2, 0, 0);
+      var thC = Math.atan2(pc[0], pc[2]) / D2R;
+      var th45 = side > 0 ? 45 : -45;
+      arcWallQ(Bpad, 93.8, 0, 3.5, th45, thC, 6, 8, 1.5, 3.0);
+      arcRailQ(Brail, 93.8, 3.5, th45, thC, 6, 0.26, 0.12);
+      var s45 = Math.SQRT1_2, p92 = [side * 92.0 * s45, 92.0 * s45], p938 = [side * 93.8 * s45, 93.8 * s45];
+      Bpad.quad([p92[0], 0, p92[1]], [p938[0], 0, p938[1]], [p938[0], 3.5, p938[1]], [p92[0], 3.5, p92[1]], [0, 0], [0.22, 0], [0.22, 2.33], [0, 2.33]);
+      Brail.quad([p92[0], 3.5, p92[1]], [p938[0], 3.5, p938[1]], [p938[0], 3.62, p938[1]], [p92[0], 3.62, p92[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+    });
+    [-1, 1].forEach(function (sd) {
+      ngonQ(Bconc2, sd * FL, FL, 0.62, 0, 0.20, 8);
+      ngonQ(Bpole, sd * FL, FL, 0.36, 0.20, 2.25, 8);
+    });
+    root.add(Bpad.build(padMat));
+    root.add(Brail.build(capRailMat));
+    root.add(Bpole.build(polePadMat));
+    root.add(Bconc2.build(concMat2));
+  })();
+
+  // ── 7) 조명타워 (고척 돔은 천장 조명 텍스처로 대체 → 0기) · 기둥·헤드·램프는 병합 1메시씩(드로우콜 절약) ──
+  if (R.towers > 0) {
+    const TOWERS = [{ x: -38, z: -27, h: 24 }, { x: 38, z: -27, h: 24 }, { x: -70, z: 100, h: 26 }, { x: 70, z: 100, h: 26 }];
+    const glowTex = toTexture(paintGlow());
+    const towerHex = new T3.Color(R.towerColor || "#1c3145").getHex();
+    const headMat = new T3.MeshLambertMaterial({ color: new T3.Color(R.towerColor || "#12263a").multiplyScalar(0.55).getHex() });
+    const lampMat = new T3.MeshBasicMaterial({ color: 0xfff6dc, fog: false });
+    const Btower = mergeBuilder(), Bhead = mergeBuilder(), Blamp = mergeBuilder();
+    function towerBox(B, cx, cy, cz, hx, hy, hz, rotY) {
+      const rx = Math.cos(rotY), rz = -Math.sin(rotY), fx = Math.sin(rotY), fz = Math.cos(rotY);
+      function P(sx, sy, sz) { return [cx + rx * hx * sx + fx * hz * sz, cy + hy * sy, cz + rz * hx * sx + fz * hz * sz]; }
+      const c0 = P(-1, -1, -1), c1 = P(1, -1, -1), c2 = P(1, 1, -1), c3 = P(-1, 1, -1), c4 = P(-1, -1, 1), c5 = P(1, -1, 1), c6 = P(1, 1, 1), c7 = P(-1, 1, 1);
+      B.quad(c1, c0, c3, c2, [0, 0], [1, 0], [1, 1], [0, 1]); B.quad(c4, c5, c6, c7, [0, 0], [1, 0], [1, 1], [0, 1]);
+      B.quad(c0, c4, c7, c3, [0, 0], [1, 0], [1, 1], [0, 1]); B.quad(c5, c1, c2, c6, [0, 0], [1, 0], [1, 1], [0, 1]);
+      B.quad(c3, c7, c6, c2, [0, 0], [1, 0], [1, 1], [0, 1]); B.quad(c0, c1, c5, c4, [0, 0], [1, 0], [1, 1], [0, 1]);
+    }
+    const beamC = mkCanvas(16, 128), bg2 = beamC.getContext("2d");
+    const bgr = bg2.createLinearGradient(0, 0, 0, 128);
+    bgr.addColorStop(0, "rgba(255,246,220,0.60)"); bgr.addColorStop(0.35, "rgba(255,246,220,0.20)"); bgr.addColorStop(1, "rgba(255,246,220,0)");
+    bg2.fillStyle = bgr; bg2.fillRect(0, 0, 16, 128);
+    const beamTex = toTexture(beamC);
+    const beamMat = new T3.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0.28, blending: T3.AdditiveBlending, depthWrite: false, side: T3.DoubleSide, fog: false });
+    const beamGeo = new T3.CylinderGeometry(0.8, 14.0, 1, 14, 1, true);
+    TOWERS.slice(0, Math.min(4, R.towers)).forEach(function (t, ti) {
+      const h = t.h;
+      towerBox(Btower, t.x, h / 2, t.z, 0.45, h / 2, 0.45, 0);
+      // 헤드: 필드 쪽을 바라보도록 회전(lookAt(0,2,16) 과 같은 방향)
+      const dirX = 0 - t.x, dirZ = 16 - t.z, dl = Math.hypot(dirX, dirZ) || 1;
+      const ux = dirX / dl, uz = dirZ / dl;
+      const rotY = Math.atan2(ux, uz);
+      const rx = Math.cos(rotY), rz = -Math.sin(rotY), fx = Math.sin(rotY), fz = Math.cos(rotY);
+      const hcx = t.x + ux * 0.5, hcy = h + 1.2, hcz = t.z + uz * 0.5;
+      towerBox(Bhead, hcx, hcy, hcz, 5.2, 1.65, 0.4, rotY);
+      // 램프 24개 (앞면 3줄×8열) — 병합 쿼드
+      for (let r = 0; r < 3; r++) for (let c2 = 0; c2 < 8; c2++) {
+        const cu = (c2 - 3.5) * 1.21, cv = 0.90 - r * 0.82;
+        function LP(du, dv) { const u2 = cu + du, v2 = cv + dv; return [hcx + rx * u2 + fx * 0.42, hcy + v2, hcz + rz * u2 + fz * 0.42]; }
+        Blamp.quad(LP(-0.41, -0.27), LP(0.41, -0.27), LP(0.41, 0.27), LP(-0.41, 0.27), [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+      const sp = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex, color: 0xfff2c8, transparent: true, opacity: 0.90, blending: T3.AdditiveBlending, depthWrite: false, fog: false }));
+      sp.position.set(t.x, h + 1.2, t.z); sp.scale.set(23, 13, 1); root.add(sp);
+      const halo = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex, color: 0xffe9b8, transparent: true, opacity: 0.26, blending: T3.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.position.set(t.x, h + 1.2, t.z); halo.scale.set(42, 24, 1); root.add(halo);
+      const target = new T3.Vector3(t.x * 0.22, 0.4, 26 + (ti % 2) * 8);
+      const from = new T3.Vector3(t.x, h + 1.2, t.z);
+      const dir = from.clone().sub(target);
+      const len = dir.length();
+      const beam = new T3.Mesh(beamGeo, beamMat);
+      beam.position.copy(target).addScaledVector(dir, 0.5);
+      beam.quaternion.setFromUnitVectors(UPV, dir.clone().normalize());
+      beam.scale.set(1, len, 1);
+      beam.renderOrder = 2;
+      root.add(beam);
+    });
+    root.add(Btower.build(new T3.MeshLambertMaterial({ color: towerHex })));
+    root.add(Bhead.build(headMat));
+    root.add(Blamp.build(lampMat));
+  }
+
+  // ── 8) 외야 배경 — 도시 스카이라인/산 실루엣 (KIA 수림과 다른 개방형 구장) ──
+  if (R.bg === "city" || R.bg === "hill" || R.bg === "cityhill") {
+    const skyTex = toTexture(paintSkyline(R.bg));
+    const skyMat = new T3.MeshBasicMaterial({ map: skyTex, transparent: true, alphaTest: 0.35, side: T3.DoubleSide });
+    const wallB = new T3.Mesh(new T3.CylinderGeometry(127, 127, 22, 56, 1, true, -72 * D2R, 144 * D2R), skyMat);
+    wallB.position.y = 10.5; root.add(wallB);
+  }
+
+  // ── 9) 고척 스카이돔: 철골 트러스 + 테프론 지붕 내부 셸 (실내 돔 — 하늘/스카이라인/조명타워 없음) ──
+  if (R.dome) {
+    const domeTex = toTexture(paintDomeInterior(preset));
+    const domeGeo = new T3.SphereGeometry(129, 48, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const dome = new T3.Mesh(domeGeo, new T3.MeshBasicMaterial({ map: domeTex, side: T3.BackSide, fog: false }));
+    dome.position.y = -1.5; dome.scale.y = 0.55; root.add(dome);
+  }
+}
+

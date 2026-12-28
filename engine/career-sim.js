@@ -88,6 +88,7 @@ function careerApplyTeamsForMatch(advanceQuick) {
     quickApplyPitcherNames(!!advanceQuick);   // 바로 한 판 시작일 때만 다음 투수로 순환(타이틀 복귀에선 이름 유지)
   }
   careerUpdateTeamChrome();
+  if (typeof applyMatchStadium === "function") applyMatchStadium();   // 19차: 커리어는 홈팀(내 구단) 홈구장 자동 적용 · 바로 한 판은 선택 구장
 }
 
 let quickPitchTurn = 0;
@@ -839,6 +840,13 @@ function careerNextGameInfo(c) {
     oppRank: oppRow ? oppRow.rank : 0, oppRecord: oppRow ? (oppRow.w + "승 " + oppRow.d + "무 " + oppRow.l + "패") : "",
     myRank: meRow ? meRow.rank : 0, myRecord: meRow ? (meRow.w + "승 " + meRow.d + "무 " + meRow.l + "패") : "",
     key: key, keyTag: g.keyTag || "", sp: sp, toNextKey: isKbo ? Math.max(0, careerKboNextKeyIndex(c, st) - gi) : 0 };
+}
+// 19차: 다음 경기 매치업의 홈팀 구장(커리어 KBO = 내 구단 홈구장 / 그 외 = 기본 광주-기아 챔피언스 필드)
+function careerNextStadiumInfo(c) {
+  if (typeof kboStadiumById !== "function") return null;
+  const s = (c && c.league === "kbo" && typeof kboStadiumOfClub === "function") ? kboStadiumOfClub(c.club) : kboStadiumById(KBO_STADIUM_DEFAULT);
+  if (!s) return null;
+  return { id: s.id, name: s.name, shortName: s.shortName, city: s.city, team: s.team, fenceH: s.fenceH, shape: s.shape };
 }
 // 최근 5경기 폼 — 경기별 승/패/무 + 추세(HOT 🔥 / 보통 / 슬럼프 ❄)
 function careerForm5(c) {

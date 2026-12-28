@@ -2446,3 +2446,24 @@ body.rtts-mode .rtts-toast {
   #hub-pane-stand.active:has(.hb-post) .hb-tr > span:nth-child(7) { font-size: 9px; }
   #hub-pane-stand.active:has(.hb-post) .hb-sched-row { padding: 1px 5px; }
 }
+
+/* ── 19차: KBO 홈구장 프리셋 — 허브 다음 경기 카드 구장 배지 · 타이틀 구장 선택 드롭다운 ── */
+.hbn-stad { flex: 0 1 auto; min-width: 0; font-size: 9.5px; font-weight: 800; color: #d6e6f5; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 1px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stadium-select { width: 100%; min-height: 42px; font-size: 13px; font-weight: 700; padding: 0 10px; }
+.set-row .stadium-select { width: auto; flex: 1 1 auto; max-width: 64%; min-height: 34px; font-size: 12px; padding: 0 8px; }
+@media (max-height: 480px) {
+  .stadium-select { min-height: 34px; font-size: 12px; padding: 0 8px; }
+  .hbn-stad { font-size: 8px; padding: 0 5px; }
+}
+.hbn-stad .st-short { display: none; }
+@media (max-width: 640px) {
+  .hbn-stad .st-full { display: none; }
+  .hbn-stad .st-short { display: inline; }
+}
+
+/* 19차: 구장 배지 — 좁은 화면(폰 세로)에서는 상단 줄 대신 인기/케미/선수단 줄에 짧은 구장명으로 표시 */
+.hbn-mood .hbn-stad { display: none; }
+@media (max-width: 640px) {
+  .hbn-l .hbn-stad { display: none; }
+  .hbn-mood .hbn-stad { display: inline; margin-left: 2px; }
+}

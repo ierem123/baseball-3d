@@ -201,8 +201,7 @@ function setupScene() {
   initSharedGeo();
   initSharedMats();
   buildSkyAndLights();
-  buildField();
-  buildStadium();
+  buildFieldAndStadium(currentStadiumId);   // 19차: 선택된 KBO 홈구장 프리셋(기본 광주-기아 챔피언스 필드) 필드+스타디움 통합 빌드
   freezeStaticGroup(worldGroup);   // 정적 구장 메시는 행렬 1회 계산 후 matrixAutoUpdate 끔
   freezeSceneStatics();
   createRigs();

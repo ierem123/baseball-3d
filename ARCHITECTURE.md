@@ -20,7 +20,9 @@ baseball-3d/
 ├── data/                           순수 데이터 (의존성 없음 · 가장 먼저 로드)
 │   ├── patch-notes.js               6.3 KB  PATCH_NOTES(v0.1~v0.15) + #pn-list 렌더
 │   ├── teams-world.js              13.0 KB  TEAMS · 고교 104개교 · KBO 10 · MLB 30 · 팔레트 · 투수 이름 풀
-│   └── kbo-rosters.js              21.1 KB  KBO_KITS + KBO_ROSTERS (10구단 140명 실제 2026 로스터)
+│   ├── kbo-rosters.js              21.1 KB  KBO_KITS + KBO_ROSTERS (10구단 140명 실제 2026 로스터)
+│   ├── kbo-full-roster.js          51.7 KB  KBO_FULL_ROSTER (10구단 전체 선수단 1,037명) — 18차
+│   └── kbo-stadiums.js             15 KB    KBO_STADIUMS (10개 홈구장 프리셋) · KBO_CLUB_STADIUM · kboStadiumById/OfClub — 19차
 ├── engine/                         게임 엔진 (로드 순서 = 아래 표 순서)
 │   ├── app-shell.js                12.5 KB  DOM 참조(canvas/$/ui) · WebAudio · 뷰포트/카메라 공유 상태 · 기본 상수/수식
 │   ├── gameplay-sim.js             83.1 KB  시뮬 핵심: 상태 S · 투구 · 타격 · 물리 · 판정 · 볼넷
@@ -54,6 +56,8 @@ baseball-3d/
 | 2 | `data/patch-notes.js` | 패치노트 데이터 + `#pn-list` 렌더 | `#pn-list` DOM |
 | 3 | `data/teams-world.js` | 팀·클럽·팔레트·투수 풀 | — |
 | 4 | `data/kbo-rosters.js` | KBO 키트·140명 로스터 (+ 로드 직후 `lineupObj` 후처리) | — |
+| 4b | `data/kbo-full-roster.js` | KBO 10구단 전체 선수단 1,037명 경량 배열 (18차) | — |
+| 4c | `data/kbo-stadiums.js` | `KBO_STADIUMS` 10개 홈구장 프리셋 · `KBO_CLUB_STADIUM` 구단→홈구장 · `kboStadiumById/OfClub` (19차) | — |
 | 5 | `engine/app-shell.js` | `canvas`·`$`·`ui`·사운드·`cam`·`W/H/DPR`·`GRAV`·`clamp/lerp/gauss` | — |
 | 6 | `ui/hud-comm.js` | HUD·중계·구종 버튼 | app-shell (`ui`,`$`) |
 | 7 | `engine/gameplay-sim.js` | `S`, 투구·타격·물리·판정 | teams-world, app-shell |
@@ -97,7 +101,11 @@ baseball-3d/
 | 투수 폼·투구 모션 | `engine/poses-anim.js` | `PITCH_ARM_R/L`, `PITCH_HIP_*`, `PITCH_FOOT_*`, `pitcherArm`, `posePitcher` |
 | 포수·야수·주자 자세/달리기/다이빙 | `engine/poses-anim.js` | `poseCrouch`, `evalRunPose`, `poseFielder`, `ik2`, `poseArm`, `poseLeg` |
 | 선수 몸(리그 메시)·유니폼·등번호 | `engine/rigs.js` | `makeRig`, `initSharedGeo/Mats`, `dressRig`, `bakeRigs`, `RIG_POOL` |
-| 구장(챔피언스 필드)·담장·관중석·조명·스코어보드 | `engine/core-scene.js` | `buildField`, `buildStadium`, `buildSkyAndLights`, `paintFieldTexture`, `paintScoreboard`, `updateScoreboard3D` |
+| 구장(챔피언스 필드)·담장·관중석·조명·스코어보드 | `engine/core-scene.js` | `buildField`, `buildStadiumKIA`, `buildStadiumGeneral`, `buildFieldAndStadium`, `setStadium`, `setQuickStadium`, `buildSkyAndLights`, `paintFieldTexture`, `paintScoreboard`, `updateScoreboard3D` |
+| KBO 10개 홈구장 프리셋 데이터/규격/색 | `data/kbo-stadiums.js` | `KBO_STADIUMS` (dim·fenceH·colors·seats·boards·render), `KBO_CLUB_STADIUM` |
+| 구장별 펜스 높이 물리(몬스터월 포함) | `engine/app-shell.js` | `stadiumFenceH` · `stadiumFenceHeightFn` · `fenceHeightAt(x,z)` · `setStadiumPhysics(preset)` |
+| 커리어 홈구장 자동 적용·허브 구장명 배지 | `engine/career-sim.js` (`careerApplyTeamsForMatch`→`applyMatchStadium`) · `ui/career-hub.js` (`careerNextCardHtml` `.hbn-stad`) · `engine/core-scene.js` (`careerStadiumIdFor`) | `careerNextStadiumInfo(c)` |
+| 구장 드롭다운(바로 한 판·설정 모달) | `index.html` (`#quick-stadium`, `#set-stadium`, `#ts-kicker-stad`) · `ui/title-ui.js` | `fillStadiumSelects`, `syncStadiumUI`, `onStadiumSelectChange` |
 | 파티클·타격 스파크·슬라이딩 먼지 | `engine/core-scene.js` | `spawnParticles`, `spawnHitSparks`, `spawnSlideDust`, `spawnWallDust`, `updateParticles` |
 | 카메라 구도·추적·흔들림 | `engine/objects-camera.js` | `computeCameraGoal`, `updateCamera`, `applyCameraNow`, `debugCam`, `snapPlayCamera` |
 | 공·궤적 리본·존 오버레이·링·배트플립 오브젝트 | `engine/objects-camera.js` | `buildBallAndFx`, `buildZoneGroup`, `ENG` |
@@ -230,3 +238,44 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `python3 /workspace/tmp/task18/verify18.py` (156 체크: 데이터·144경기·가을야구 전 시드·인터뷰·특수 훈련·조작감 실측·실제 KBO 경기 e2e·허브 3뷰포트 스크린샷 `tmp/task18/shots/`).
 - 회귀: `tmp/refactor16/verify16.py local` (패치노트 개수 15→17 항목만 의도적으로 변경), `tmp/task17/verify17.py`, `tmp/task17/verify17_fly.py`.
 - 백업: `/workspace/backups/baseball-3d_before_18th/` · git tag `v0.16-before-18th`.
+
+---
+
+## 9. 19차 — KBO 전 홈구장 9곳 실제 사진 기반 전환 (10프리셋)
+
+### 새 파일 / 로드 순서
+- **`data/kbo-stadiums.js`** (약 15KB) — `index.html` 에서 `data/kbo-full-roster.js` 바로 뒤(데이터 블록 마지막)에 로드.
+  - `KBO_STADIUMS` 10개 프리셋: `gwangju-kia`(기본·기존 구현) + `jamsil-lg` / `jamsil-doosan`(같은 잠실 물리 구장, 팀 스킨 분리) / `daegu-samsung` / `suwon-kt` / `incheon-ssg` / `busan-sajik` / `daejeon-hanwha` / `changwon-nc` / `gocheok-kiwoom`.
+  - 각 프리셋 필드: `id, clubId, team, name, shortName, city, cityEn, skinKey, skinOf, capacity, opened, homeDugout, dim{lf,lcf,cf,rcf,rf,fenceH}, fenceH(게임 물리 m), wordmark, wallWord, colors{fence,fencePad,seat,grass,dirt,roof,bannerAccent,scoreboardBg}, shape, turf, landmarks[], scoreboard, seatDetail, seats{infield,outfield:[[hex,weight]...]}, boards[{live,angle,dist,w,ratio|h,yc,text,sub,bg,fg}], render{octagon,monster{a1,a2,h},dome,be,outfield,splitGap,roof,bg,towers,towerColor,poleColor}`.
+  - `KBO_STADIUM_BY_ID` · `KBO_CLUB_STADIUM`(KBO 10구단 id → 홈구장 id) · `KBO_STADIUM_DEFAULT="gwangju-kia"` · `kboStadiumById(id)` · `kboStadiumOfClub(clubId)`.
+- 생성 근거: `/workspace/tmp/kbo-stadiums-specs.json`(규격·색·랜드마크·사진 크레딧) + `/workspace/tmp/kbo-stadiums-photos/`(Wikimedia Commons 19장 — 제작 시 전부 직접 확인).
+
+### `engine/core-scene.js` (19차 추가/변경)
+- **구장 전환 구조**: `stadiumRoot`(현재 구장 전용 `T3.Group`) · `stadiumTexPool`(빌드 중 `toTexture` 생성분 추적) · `currentStadiumId` · `quickStadiumId`(localStorage `baseball3d_v26_stadium`, 기본 `gwangju-kia`).
+  - `buildFieldAndStadium(id)`: 기존 `stadiumRoot` 제거 → `stadiumDisposeRoot()`(메시 순회로 geometry/material/texture dispose + 풀 텍스처 dispose + `fenceDeform`/`fenceShake`/scoreboard 캐시 리셋) → `setStadiumPhysics(preset)` → `buildField(preset)` + (`gwangju-kia` 는 `buildStadiumKIA()`, 나머지는 `buildStadiumGeneral(preset)`) → 정적 행렬 고정·`shadowSide=DoubleSide`·`updateScoreboard3D()`.
+  - `gwangju-kia` 는 **기존 `buildStadiumKIA()` 원문 그대로**(worldGroup.add 만 stadiumRoot 로 임시 치환) + 기존 페인터(`paintFieldTexture`/`paintCrowdDense`/`paintWallTexture`/`paintRibbonBoard`/`paintBackstopWall`/`paintFoulWall`/`paintScoreboard` KIA 분기) 100% 보존 → 렌더 픽셀 동일(3뷰 완전 일치, 드로우콜 188/237/210).
+  - `setStadium(id, opts)` · `setQuickStadium(id)` · `applyMatchStadium()` · `careerStadiumIdFor(c)` · `currentStadiumInfo()`.
+- **범용 빌더 `buildStadiumGeneral(preset)`** (helper `stadiumArcStations` / `stadiumStripInto` / `mergeBuilder` 쿼드 병합):
+  1. 외야 펜스: 구장 높이·색 `paintWallTexturePreset` (대구는 팔각형 직선 현 7점, 물리 원호 92m 유지). 캡·뒤판·파울폴(대전 오렌지 `#fc4e00`)·대전 몬스터월(우익수 24°~45° 구간 2.4→8.0m 미디어 글라스 `paintMonsterWall`).
+  2. 백스톱 패딩 벽 `paintBackstopWallPreset`, 배터스 아이(고척·대구·대전 없음).
+  3. 전광판: 실시간 1장(`scoreboardCanvas` 비율별 H, `paintScoreboardGeneral`) + 정적 배너/보조(`paintSideBoard`) / 잠실 LG·두산 스킨 배너·고척 좌우 2면(공유 텍스처) / 프레임·기둥 `mergeBuilder` 1메시.
+  4. 외야 스탠드 링(2단 + 지붕, 대전은 중앙 개방 `splitGap`).
+  5. 내야 그랜드스탠드(챔피언스 필드와 같은 2단 16°/32° 곡면·동일 스테이션 좌표 — `foulStandsSurf` 좌표 불변) + `paintCrowdSeats(preset, zone)` + `paintRibbonBoardPreset` + 지붕(흰 캐노피/잠실 짙은 지붕/사직 없음/돔 없음).
+  6. 파울 구역 패딩 벽·코너·파울폴 기단(좌표 동일, `paintFoulWallPreset`).
+  7. 조명타워: 기둥·헤드·램프 병합 1메시씩 + 스프라이트 2/기 + 빔(고척 0기).
+  8. 배경: `paintSkyline(kind)` 도시/산 실루엣(고척은 `paintDomeInterior` 돔 셸 `SphereGeometry(129, BackSide, scale.y .55)` 로 대체).
+- **필드 팔레트**: `paintFieldTexture(preset)` · `paintDirtTile(preset)` · `paintHomeDirt(preset)` · 내야 잔디색 — KIA 는 기존 하드코딩 값 그대로.
+- **물리 연동**: `fenceHeightAt(x,z)` 사용 — `gameplay-sim.js`(`simulateBattedFlight`·`predictHitRead`), `fielding-play.js`(HR/담장 반동 2곳), `rtts-chance-highlight.js`(`rttsShotAir`·`rttsShotNoSpinHr`)의 `FENCE_H` 비교를 교체. `FENCE_DIST=92` 원호와 `clampToStadium`·AI 추격은 그대로.
+- **`engine/app-shell.js`**: `stadiumFenceH`(기본 `FENCE_H` 3.2) · `stadiumFenceHeightFn`(대전 몬스터월 각도 함수) · `fenceHeightAt(x,z)` · `setStadiumPhysics(preset)`.
+- **`engine/quality-boot.js`**: `setupScene()` 의 `buildField(); buildStadium();` → `buildFieldAndStadium(currentStadiumId);`.
+- **`engine/career-sim.js`**: `careerApplyTeamsForMatch()` 끝에 `applyMatchStadium()` (커리어 KBO = 내 구단 홈구장 / 그 외·바로 한 판 = 선택 구장), `careerNextStadiumInfo(c)` 추가.
+- **`ui/career-hub.js`**: `careerNextCardHtml` 상단 `.hbn-stad` 구장명 배지(넓은 화면 정식 구장명 / 640px 이하 폰 세로는 인기·케미·선수단 줄에 짧은 구장명 `st-short`).
+- **`ui/title-ui.js`**: `stadiumOptionsHtml/fillStadiumSelects/syncStadiumUI/onStadiumSelectChange` — `#quick-stadium`(바로 한 판 패널)·`#set-stadium`(설정 모달) 변경 → `setQuickStadium` 즉시 전환·타이틀 배경/`#ts-kicker-stad` 갱신.
+- **`index.html`**: `data/kbo-stadiums.js` 스크립트 · `#quick-stadium`·`#quick-stadium-meta` · `#set-stadium` · `#ts-kicker-stad` · 패치노트 버튼 v0.18.
+- **`data/patch-notes.js`**: v0.18 추가(v0.17 latest false). **`assets/styles.css`**: 끝 19차 섹션(`.hbn-stad`·`.stadium-select`·≤640px 규칙).
+- **`engine/test-hooks.js`**: `__BB.stadium` (`list/preset/current/set/setQuick/applyMatch/fenceHeightAt/info`) · `__BB.career.nextStadium()`.
+
+### 검증 (19차)
+- `python3 /workspace/tmp/task19/verify19.py` → **72 OK / 0 FAIL** (리소스 27 · 데이터 10프리셋 · KIA 픽셀 동일·드로우콜 188/237/210 · 10곳 전환 드로우콜 타자 167~194 / 수비 189~216 · 누수 0 · 펜스 높이 물리 & 1,309타구×10구장 홈런 밸런스 32.7~37.7% · 커리어 자동 적용·허브 배지 3뷰포트 · 패치노트 v0.18 · 스크린샷 `tmp/task19/shots/`).
+- 회귀: `tmp/task19/verify18_adapted.py`(패치노트 개수 17→18·v0.17→v0.18 3줄만 19차 적응) → **156 OK / 0 FAIL** · `tmp/task17/verify17_fly.py` → 0 FAIL · `tmp/task17/verify17.py` → 0 FAIL.
+- 백업: `/workspace/backups/baseball-3d_before_19th/` · git tag `v0.17-before-19th` (82cd9e3).

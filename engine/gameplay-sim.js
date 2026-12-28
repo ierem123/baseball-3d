@@ -995,19 +995,19 @@ function simulateBattedFlight(start, simDt) {
   const dt = simDt || (1 / 60);
   const sb = { x: start.x, y: start.y, z: start.z, vx: start.vx, vy: start.vy, vz: start.vz,
     backSpin: start.backSpin || 0, sideSpin: start.sideSpin || 0, wx: 0, wy: 0, wz: 0 };
-  let crossed = false, crossH = -99, landDist = 0;
+  let crossed = false, crossH = -99, crossX = 0, crossZ = 0, landDist = 0;
   for (let i = 0; i < 600; i++) {
     const airDrag = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(sb.backSpin || 0) * dt);
     sb.vx *= airDrag; sb.vz *= airDrag; sb.vy += GRAV * 1.65 * dt; stepSpinAir(sb, dt);
     sb.x += sb.vx * dt; sb.y += sb.vy * dt; sb.z += sb.vz * dt;
     const d = Math.hypot(sb.x, sb.z);
     if (!crossed && d >= FENCE_DIST - 0.55 && sb.z > 0 && Math.abs(Math.atan2(sb.x, sb.z)) <= Math.PI / 4 + 0.01) {
-      crossed = true; crossH = sb.y;
+      crossed = true; crossH = sb.y; crossX = sb.x; crossZ = sb.z;
     }
     if (sb.y <= 0.14) { landDist = d; break; }
     if (d > landDist) landDist = d;
   }
-  return { hr: crossed && crossH > FENCE_H, crossH: crossH, landDist: landDist };
+  return { hr: crossed && crossH > fenceHeightAt(crossX, crossZ), crossH: crossH, landDist: landDist };
 }
 // 진짜 홈런 = 실제 물리로 담장(FENCE_H)을 넘고, 비거리(projDist)가 담장 + 1.5m 이상 — 워닝트랙·플라이 아웃 오판 0
 function predictHR(b) {
@@ -1039,7 +1039,7 @@ function predictHitRead(b) {
     landT += dt;
     const d = Math.hypot(x, z);
     if (d >= FENCE_DIST - 0.55 && z > 0 && Math.abs(Math.atan2(x, z)) <= Math.PI / 4 + 0.01) {
-      if (y > FENCE_H) isHR = true; else isWall = true;
+      if (y > fenceHeightAt(x, z)) isHR = true; else isWall = true;
       break;
     }
     if (y <= 0.14) { y = 0.14; break; }
