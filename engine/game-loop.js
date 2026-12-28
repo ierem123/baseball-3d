@@ -84,6 +84,7 @@ function finishHalf() {
 
 function afterPlay() {
   if (S.phase === "over") return;
+  retirePitchMarks();   // 21차: 타석 종료 → 이번 타석 ABS 자국을 직전 타석 잔상으로 보존(다음 타자 첫 투구 전까지)
   if (hlBatOn()) hlExitBatting();   // 7차: 내 타석 종료 → 수비/시뮬 흐름(RTTS)으로 복귀
   const bt = battingTeam();
   S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
@@ -145,6 +146,10 @@ function tick(dt) {
   if (dt > 0.05) dt = 0.05;
   // 20차: 정밀 송구 조준(실시간 dt)을 먼저 진행 — 슬로우 모션 타임스케일 적용 전에 조준 타이머가 실시간으로 흘러야 한다
   if (S.rttsAim && typeof rttsAimTick === "function") rttsAimTick(dt);
+  // 21차: 조준 카메라 줌 복귀·확정 플래시/배지·임팩트 피드백은 실시간 dt 로 진행(슬로우 모션 영향 없음)
+  if (!S.rttsAim && S.aimCamK > 0) S.aimCamK = Math.max(0, S.aimCamK - dt * 4.5);
+  if (S.preciseFx) { S.preciseFx.t += dt; if (S.preciseFx.t >= S.preciseFx.dur) S.preciseFx = null; }
+  if (S.preciseImpact) { S.preciseImpact.t += dt; if (S.preciseImpact.t >= S.preciseImpact.dur) S.preciseImpact = null; }
   const _ts = (S.timeScale != null) ? S.timeScale : 1;
   if (_ts !== 1) dt = dt * _ts;
   S.t += dt;

@@ -327,3 +327,50 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 ### 6) 패치노트 · CSS · 검증
 - `data/patch-notes.js` v0.19 추가(v0.18 latest false) · `index.html` 버튼/부제 v0.19 · `assets/styles.css` 끝 20차 섹션(`.live-sim-modal/.ls-*` · `.xp-*` · `.rtts-precise-chip` · `@media (max-height:500px)`).
 - 검증: `python3 /workspace/tmp/task20/verify20.py` **75 OK / 0 FAIL** (티커 연속 ticking·스킵·3뷰포트 겹침 0 · 정밀 송구 perfect/miss/timeout/off · ABS 마커 픽셀 색 · XP 29종/상승/상한/하한/저장/바로 한 판 0 · 텍사스 비율 17.8~19.9%·포구 · 숄더뷰 카메라 · 얼굴 정면 0). 회귀: `tmp/task20/verify19_adapted.py` 72 OK(패치노트 v0.19 적응·첫 구장 재빌드 여유) · `tmp/task20/verify18_adapted20.py` 159 OK(패치노트·티커 흐름 적응) · `tmp/task17/verify17_fly.py` 0 FAIL.
+
+---
+
+## 11. 21차 — ABS 투구 자국 유지 + 더쇼 스타일 정밀 송구 퀄리티 업그레이드 (v0.20)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+
+### 1) ABS 투구 자국 원 유지 (원인 수정 + 잔상·가독성)
+- **원인**: 20차의 `beginAtBat()` 끝 `S.pitchMarks = []` 가 **매 투구 뒤 다음 투구 시작(beginAtBat)** 마다 실행돼 직전 투구 자국이 사라졌고, `drawFxOverlay` 의 `marksOn` 단계 제한(`pre/windup/pitch/aim/gauge/dead` 뿐 — `play/break` 숨김)과 판정 라벨(`S.zoneMark`, 청록/초록)이 마커 색 위에 덧그려져 가독성이 떨어졌다.
+- **`engine/gameplay-sim.js`**
+  - `S.pitchMarks`(현재 타석 자국) + **`S.pitchMarksPrev`**(직전 타석 잔상) 추가. `startMode` 에서 둘 다 초기화.
+  - `beginAtBat()` 의 `S.pitchMarks = []` **제거** — 같은 타석의 다음 투구에서도 자국이 그대로 누적된다.
+  - `retirePitchMarks()` 신규 — 타석 종료(다음 타자 등장) 때 현재 자국을 `S.pitchMarksPrev` 로 옮긴다. 호출: `game-loop.js` `afterPlay()` 맨 앞(삼진·볼넷·타구 인플레이·이닝 종료 모두 이 경로) + `beginHalf()` 안전 호출(idempotent).
+  - `pushPitchMark(px,py,inZ)` — 새 타석의 **첫 투구**가 통과하면 `S.pitchMarksPrev = []`(잔상 제거) 후 현재 자국 1개 시작.
+- **`engine/scene-sync.js` `drawFxOverlay`**
+  - `marksOn`: `!titleActive && (S.mode==="bat"||S.mode==="pitch") && (cur||prev) && phase ∈ {pre,windup,pitch,aim,gauge,dead,play,break}` → 투구 중·스윙 직후(play)·판정 직후(dead)·다음 투구 대기(pre/windup)·이닝 교대(break)까지 항상 표시(over/rttsSim/타이틀/RTTS 숨김).
+  - 현재 타석 마커: 어두운 외곽선 + 채움(0.40/최근 0.66) + 테두리(1구~ = `#ffd43b` 노랑 스트라이크 / `#40c057` 초록 볼, 최근 공 = 밝은 하이라이트 테두리 + 글로우 + 바깥 흰 이중 링) + **번호 1,2,3…**(흰 테두리 + 짙은 남색 글씨, 최근 공은 더 크게). 화면 크기 스케일 `ms = clamp(min(W,H)/720, 0.72, 1.14)`.
+  - 직전 타석 잔상: 같은 색 점선 원(alpha 0.50)·옅은 채움(0.20), 번호 없음.
+  - `S.zoneMark` ABS 판정 라벨: 마커 **뒤(아래 레이어)**에 그리고 색을 마커와 통일(노랑 STRIKE / 초록 BALL) + 바깥으로 퍼지는 링(14→28px) + 라벨을 마커 위 18px 로 올려 번호·원을 가리지 않는다.
+- **`engine/test-hooks.js`** — `__BB.abs21` (`marks/prev/retire/push`).
+
+### 2) 더쇼 스타일 정밀 송구 퀄리티 업그레이드
+- **`engine/gameplay-sim.js` S** — `aimCamK`(조준 카메라 FOV 줌 0→1) · `preciseFx`(확정 플래시/링 수축/배지) · `preciseImpact`(베이스 포구·악송구 임팩트) 추가, `startMode` 초기화.
+- **`engine/game-loop.js` `tick(dt)`** — `rttsAimTick(dt)` 뒤(실시간 rawDt) `aimCamK` 복귀 감쇠(×4.5/s) · `preciseFx.t`(0.66s) · `preciseImpact.t`(0.80/0.95s) 진행·소멸.
+- **`engine/rtts-defense.js`**
+  - `rttsAimGradeOf(r)` — perfect ≤0.20 / good ≤0.55 / ok ≤0.85 / miss >0.85 (`rttsAimAccuracy` 가 사용).
+  - `rttsAimBegin` — 시작 시 이전 `preciseFx/Impact` 정리, 시작 토스트 생략(작은 화면 레티클 겹침 방지).
+  - `rttsAimTick(rawDt)` — `S.aimCamK` 를 실시간 0.22초 램프(1.8° 줌). 조이스틱·방향키/WASD·마우스(pointermove)·타임아웃·재탭 그대로.
+  - `rttsAimCommit()` — 조준 중심·R 캡처 후 `S.preciseFx = { t:0, dur:0.66, grade, hit, base, cx, cy, R, clamped, rawX, rawY }` 생성, 확정 사운드(perfect=`nice` / miss=`boo`), 기존 `rttsStartThrow({ aimAcc, aimGrade })`.
+  - `rttsAimCenter` — 상단 HUD(`.top-ui/.top-extra/.rtts-bar` 하단, `aimSafeTop()` 0.3s 캐시) + 위·아래 안내 pill(20px) + 바깥 시간 호(1.27R) + 방향 화살표(32px) 여백 예약: `mL/R = 1.27R+32`, `mT = max(1.27R+44, topSafe+1.27R+36)`, `mB = 1.27R+38`.
+  - `rttsAimCommit`/`rttsAimCancel`/`rttsThrowInput` — 병살 피벗(`pvThrow`)·앉아서 송구(`rttsBeginKneelThrow`)·도루 저지(`rttsStealThrowInput`)는 기존 즉시 송구 분기 유지(정밀 송구 분기보다 앞).
+- **`engine/objects-camera.js` `applyCameraNow`** — `camera3.fov = clamp(cam.fov + fovKick − 1.8·aimCamK, 4, 120)` (조준 중 1.8° 미세 포커스 줌).
+- **`engine/scene-sync.js`**
+  - `syncBallAndTrail` — RTTS 송구 트레일 등급별 색·굵기: perfect `[1.0,0.88,0.46]` 밝은 골드/화이트(0.118 · a0 ×1.12), good `[0.84,0.96,1.0]`, ok/기본 흰색 0.085, miss `[1.0,0.30,0.24]` 레드 0.102. `play.rttsThrowErr`(악송구) 뒤에는 공을 수신자 글러브에 붙이지 않고(`_afterHeld` 제외) 실제 낙하·굴림 위치에 둔다.
+  - `drawFxOverlay` 신규 연출 — ① 시네마틱 다크 비네트(`aimVignetteCanvas()` W×H 캐시 radial gradient, 조준 중 `0.35+0.65·aimCamK` → 확정 후 페이드아웃) ② `preciseImpact` 링 펄스+스파크 8방향+배지(perfect `레이저 포구! 아웃!` / good `정확한 포구! 아웃!` / miss `WILD! 높게 뜸·원바운드`) ③ 레티클: 어두운 스코프 원판 → 회전 점선 링 2겹(1.16R 시계·1.08R 반시계) → 정밀 눈금 24개(4개마다 주눈금) → 바깥/안쪽(GOOD 0.55R)/골드 존(0.20R, 골드-에메랄드 글로우·펄스) → 바깥 시간 호(1.27R, 줄어듦, 촉박 시 레드 펄스, 끝 점) → 베이스 화면 밖이면 가장자리 방향 화살표 → 조준점(야구공 코어·흰 점·십자 조준선·락온 링, PERFECT 시 네 모서리 브래킷) → 위 pill(등급 `PERFECT/GOOD/OK/MISS` + 안내, 동적 색) · 아래 pill(조작 안내, 470px 미만 또는 높이 500px 미만은 축약) ④ `preciseFx`: 확정 0~22% 플래시 → 링 수축(R·1.55→R·0.18) → 배지 `LASER!/GOOD!/OK!/WILD!` 팝·페이드.
+  - `aimColAt(r)` 연속 색상 스톱(골드 → 옐로우/화이트 → 앰버 → 레드), `fxPillText`/`fxRoundRect` 헬퍼.
+- **`engine/fielding-play.js`**
+  - `releaseThrow` miss 분기 — 두 궤적: `kind:"high"`(2.65~3.5m 높이 오버스로우, 베이스 옆 1.9~3.2m) / `kind:"low"`(베이스 50~66% 지점·옆으로 원바운드, 지면 0.12m 겨냥). perfect ×1.10 · ok ×0.95 그대로.
+  - `resolveThrowArrival` throwMiss 분기 — low: 공이 튀어 오름(vy 2.6)+먼지 / high: 떨어진 자리에서 낙하; 토스트 `악송구! 높게 떴습니다/원바운드로 벗어났습니다`; `S.preciseImpact` miss(grade/kind) 생성; 실책·주자 세이프·`throw_error` XP 그대로.
+  - 정상 도착 시 `S.preciseImpact = { grade: play.throwGrade, out, x:b.x, y:1.30, z:b.z }`(등급 있을 때만).
+  - `updatePlay` `stage==="after" && rttsThrowErr && !missSettled` — 악송구 공 바운드·감속·굴러 멈춤(시각 전용, 판정 불변).
+- **`engine/test-hooks.js`** — `__BB.precise21` (`fx/impact/aimCamK/aimCenter/gradeOf/colAt/Rmax/throwInfo`).
+
+### 3) 패치노트 · 검증
+- `data/patch-notes.js` v0.20 추가(v0.19 latest false) · `index.html` 버튼/부제 v0.20 · `ARCHITECTURE.md` 11장(이 문서).
+- 검증: `python3 /workspace/tmp/task21/verify21.py` **78 OK / 0 FAIL** — 실제 투구 시퀀스(6구: 다음 투구 대기·판정 후·타석 종료 잔상·새 타자 첫 투구 제거) · 마커 픽셀 색/번호/이중 링/잔상/단계별 표시/판정 라벨 · 정밀 송구 aim(×0.27·1.05s·FOV Δ1.80°·비네트 alpha 196·시간 호 축소·등급 색 4단계·pill·플래시/링/LASER! 배지) · 결과(PERFECT 40.1 vs OFF 33.3m/s·트레일 G/R 0.88/B/R 0.46 · MISS 6시드 high/low·트레일 0.30/0.24·실책 · GOOD · 타임아웃 63프레임 · OFF · 앉아서/피벗/도루 즉시 송구) · 토글/패치노트 모달 · 3뷰포트 레이아웃(390×844·844×390·1280×720 겹침/잘림 0). 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · esprima 23파일 ALL OK · pageerrors 0 · consoleErrors 0.
+- 백업: `/workspace/backups/baseball-3d_before_21st/` · git tag `v0.19-before-21st`.

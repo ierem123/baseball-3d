@@ -89,10 +89,14 @@ const S = {
   pitcher: { x: 0, z: MOUND_Z, tx: 0, tz: MOUND_Z, speed: 9.4, yaw: Math.PI, diveT: 0, diveDur: 0.62, diveYaw: 0, diveVx: 0, diveVz: 0 },
   batSwing: 0, pitchAnim: 0, throwAnim: 0, batterLeftBox: false, swingToContact: 0, swingRate: 0,
   zoneMark: null,
-  pitchMarks: [],           // 20차: ABS 투구 통과 지점 원 마커(스트라이크=노랑 · 볼=초록) — 타석이 바뀌면 초기화
+  pitchMarks: [],           // 20차→21차: ABS 투구 통과 지점 원 마커(스트라이크=노랑 · 볼=초록) — 타석 내내/다음 투구 대기까지 유지
+  pitchMarksPrev: [],       // 21차: 직전 타석 자국 잔상 — 새 타자 등장~첫 투구 통과 전까지 유지
   timeScale: 1,             // 20차: 정밀 송구 슬로우 모션 게임 타임스케일(평시 1)
   preciseThrow: true,       // 20차: 더쇼 스타일 정밀 송구 ON/OFF(localStorage baseball3d_v26_precise_throw)
   rttsAim: null,            // 20차: 정밀 송구 조준 상태 { base, t, dur, ax, ay, ... }
+  aimCamK: 0,               // 21차: 정밀 송구 조준 중 카메라 미세 FOV 줌(0→1, 실시간)
+  preciseFx: null,          // 21차: 조준 확정 플래시·링 수축 펄스·피드백 배지 { t, dur, grade, cx, cy, R, base, hit }
+  preciseImpact: null,      // 21차: 베이스 포구/악송구 임팩트 피드백 { t, dur, grade, x, y, z, base, out }
   shake: 0, hitStop: 0,
   gameOver: false,
   paused: false,
@@ -373,7 +377,7 @@ function startMode(m) {
   S.gaugeT = 0; S.gaugeGrade = null; S.gaugeWf = 1;
   S.aiApproach = null;
   S.fatigueShown = false;
-  S.zoneMark = null; S.pitchMarks = []; S.rttsAim = null; S.timeScale = 1; S.shake = 0; S.hitStop = 0; hitStop = 0;
+  S.zoneMark = null; S.pitchMarks = []; S.pitchMarksPrev = []; S.rttsAim = null; S.aimCamK = 0; S.preciseFx = null; S.preciseImpact = null; S.timeScale = 1; S.shake = 0; S.hitStop = 0; hitStop = 0;
   S.batSwing = 0; S.batRecover = 0; S.pitchAnim = 0; S.throwAnim = 0; S.batterLeftBox = false;
   S.swingToContact = 0; S.swingRate = 0;
   S.hitStreak = 0; S.kStreak = 0;
@@ -401,6 +405,7 @@ function beginHalf(firstHalf) {
   S.runsThisInning[battingTeam()] = 0;
   S.play = null;
   S.zoneMark = null;
+  retirePitchMarks();   // 21차: 이닝 교대 시에도 직전 타석 자국을 잔상으로 보존(이미 비었으면 no-op)
   S.ball.visible = false; S.ball.trail = [];
   S.pitchFollow = 0; S.pitchAnim = 0;   // 새 이닝은 세트 자세에서 시작 (직전 타석의 투구·복귀 클럭 초기화)
   resetFielders(); resetPitcher();
@@ -442,7 +447,10 @@ function beginAtBat() {
   S.ball.visible = false; S.ball.trail = []; S.ball.vx = S.ball.vy = S.ball.vz = 0;
   S.ball.backSpin = 0; S.ball.sideSpin = 0; S.ball.wx = S.ball.wy = S.ball.wz = 0; S.ball.qSpin = false;
   S.zoneMark = null;
-  S.pitchMarks = [];   // 20차: ABS 통과 지점 마커 — 새 타석에서 초기화
+  // 21차: ABS 투구 자국은 beginAtBat(다음 투구·다음 타석)에서 지우지 않는다 —
+  //   같은 타석의 다음 투구는 그대로 쌓이고, 타석이 끝나면 afterPlay→retirePitchMarks 가 직전 타석 잔상으로 옮긴다.
+  if (!S.pitchMarks) S.pitchMarks = [];
+  if (!S.pitchMarksPrev) S.pitchMarksPrev = [];
   S.play = null;
   if (S.toss) S.toss = null;
   resetFielders(); resetPitcher();
@@ -1430,10 +1438,19 @@ function updatePitchFlight(dt) {
 // ─────────────────────────────────────────────────────────────
 function logEvent(ev) { if (!S.events) S.events = []; S.events.push(ev); if (S.events.length > 120) S.events.shift(); }
 // 20차: ABS 투구 통과 지점 기록(px, py = 홈플레이트 평면 통과 좌표) — 스트라이크=노랑 · 볼=초록 원 마커
+// 21차: 같은 타석의 투구는 계속 누적(다음 투구의 pre/windup/pitch 중에도 유지). 새 타석 첫 투구가 통과하면 직전 타석 잔상 제거
 function pushPitchMark(px, py, inZ) {
   if (!S.pitchMarks) S.pitchMarks = [];
+  if (!S.pitchMarks.length) S.pitchMarksPrev = [];   // 21차: 이 타석 첫 투구 → 직전 타석 잔상 지우기
   S.pitchMarks.push({ x: px, y: py, strike: !!inZ, t: S.t });
   if (S.pitchMarks.length > 9) S.pitchMarks.shift();
+}
+// 21차: 타석 종료(다음 타자 등장) — 현재 타석 자국을 '직전 타석 잔상'으로 옮겨 새 타자의 첫 투구 전까지 보여 준다
+function retirePitchMarks() {
+  if (S.pitchMarks && S.pitchMarks.length) {
+    S.pitchMarksPrev = S.pitchMarks.slice(-9);
+    S.pitchMarks = [];
+  }
 }
 function resolveStrike(title, sub) {
   if (S.phase === "dead" || S.phase === "over" || S.phase === "break") return;

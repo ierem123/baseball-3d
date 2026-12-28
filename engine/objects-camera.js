@@ -421,7 +421,7 @@ function applyCameraNow() {
   }
   // simulation X is mirrored into the right-handed Three.js world (scene geometry lives in worldGroup with scale.x = -1)
   camera3.position.set(-cam.px + sx, cam.py + sy, cam.pz + sz);
-  camera3.fov = clamp(cam.fov + (ENG.fovKick || 0), 4, 120);
+  camera3.fov = clamp(cam.fov + (ENG.fovKick || 0) - 1.8 * (S.aimCamK || 0), 4, 120);   // 21차: 정밀 송구 조준 중 1.8° 미세 포커스 줌
   camera3.up.set(0, 1, 0);
   camera3.lookAt(-(cam.tx + sx * 0.6), cam.ty + sy * 0.6, cam.tz);
   if (rollOff) camera3.rotateZ(rollOff);

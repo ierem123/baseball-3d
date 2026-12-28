@@ -996,7 +996,8 @@ function rttsAimBegin(base, fromAir, ground) {
   const a0 = Math.random() * Math.PI * 2;
   S.rttsAim = { base: base, t: 0, dur: PRECISE_THROW_DUR, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground };
   S.timeScale = PRECISE_THROW_TS;
-  if (typeof rttsShowToast === "function") rttsShowToast("🎯 정밀 송구 → " + baseName(base) + " — 조준!", "gold");
+  S.preciseFx = null; S.preciseImpact = null;   // 21차: 새 조준 시작 — 이전 확정/임팩트 피드백 정리
+  // 21차: 조준 시작 토스트는 생략 — 레티클 안내 배지·비네트·슬로모션이 이미 진입을 알려줌(작은 화면에서 레티클과 겹침 방지)
   if (typeof playSound === "function") playSound("tick");
   return true;
 }
@@ -1013,9 +1014,13 @@ function rttsAimVec() {
   if (m > 1) { ix /= m; iy /= m; }
   return { x: ix, y: iy };
 }
+function rttsAimGradeOf(r) {
+  // 21차: 조준 반경(0~1.15) → 등급. perfect ≤0.20 / good ≤0.55 / ok ≤0.85 / miss >0.85
+  return r <= 0.20 ? "perfect" : (r <= 0.55 ? "good" : (r <= 0.85 ? "ok" : "miss"));
+}
 function rttsAimAccuracy(am) {
   const r = Math.hypot(am.ax, am.ay);
-  const grade = r <= 0.20 ? "perfect" : (r <= 0.55 ? "good" : (r <= 0.85 ? "ok" : "miss"));
+  const grade = rttsAimGradeOf(r);
   const acc = clamp(1 - (r - 0.12) / 0.88, 0.05, 1);
   return { r: r, grade: grade, acc: acc };
 }
@@ -1029,19 +1034,43 @@ function rttsAimTick(rawDt) {
     const r = Math.hypot(am.ax, am.ay);
     if (r > 1.15) { am.ax *= 1.15 / r; am.ay *= 1.15 / r; }
   }
+  // 21차: 조준 진입과 동시에 카메라를 1.8° 미세 줌인(실시간 0.22초 램프 — 슬로우 모션에 끌려가지 않게 rawDt 사용)
+  const ck = (S.aimCamK || 0) + rawDt / 0.22;
+  S.aimCamK = ck >= 1 ? 1 : ck;
   if (S.timeScale !== PRECISE_THROW_TS) S.timeScale = PRECISE_THROW_TS;
   if (am.t >= am.dur) rttsAimCommit();
 }
 function rttsAimCommit() {
   const am = S.rttsAim; if (!am) return;
-  S.rttsAim = null; S.timeScale = 1;
+  const ctr = (typeof rttsAimCenter === "function") ? rttsAimCenter({ x: 0, y: 0 }) : null;
   const ac = rttsAimAccuracy(am);
+  // 21차: 확정 순간 플래시 + 링 수축 펄스 + LASER!/GOOD/WILD! 배지 (조준 UI 가 사라진 뒤에도 그 자리에서 재생)
+  S.preciseFx = { t: 0, dur: 0.66, grade: ac.grade, hit: ac.r, base: am.base, cx: ctr ? ctr.x : W * 0.5, cy: ctr ? ctr.y : H * 0.48, R: ctr ? ctr.R : rttsAimRmax(), clamped: !!(ctr && ctr.clamped), rawX: ctr ? ctr.rawX : W * 0.5, rawY: ctr ? ctr.rawY : H * 0.48 };
+  S.rttsAim = null; S.timeScale = 1;
   const play = S.play;
   if (!play || play.ended || play.holder !== rttsMyIdx()) return;
   if (typeof rttsShowToast === "function") rttsShowToast(ac.grade === "perfect" ? "완벽 조준! 레이저 송구!" : (ac.grade === "good" ? "좋은 조준! 송구!" : (ac.grade === "ok" ? "조준 흔들림… 송구!" : "악송구 위험!")), ac.grade === "perfect" ? "gold" : (ac.grade === "miss" ? "red" : "cyan"));
+  if (typeof playSound === "function") playSound(ac.grade === "perfect" ? "nice" : (ac.grade === "miss" ? "boo" : "tick"));
   rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, aimAcc: ac.acc, aimGrade: ac.grade });
 }
 function rttsAimRmax() { return 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35); }
+// 21차: 화면 상단 HUD(.top-ui)가 차지하는 높이 — 레티클과 위쪽 안내 텍스트가 HUD 에 가리지 않게 예약(0.3초 캐시)
+let _aimSafeTopKey = "", _aimSafeTopVal = 0, _aimSafeTopAt = 0;
+function aimSafeTop() {
+  const tnow = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  const key = W + "x" + H;
+  if (_aimSafeTopKey === key && (tnow - _aimSafeTopAt) < 300) return _aimSafeTopVal;
+  let v = 0;
+  try {
+    const sels = [".top-ui", ".top-extra", ".rtts-bar"];
+    for (let i = 0; i < sels.length; i++) {
+      const el = (typeof document !== "undefined" && document.querySelector) ? document.querySelector(sels[i]) : null;
+      if (el && el.getBoundingClientRect) { const r = el.getBoundingClientRect(); if (r && r.height > 0 && r.bottom > v && r.width > 60) v = Math.min(H * 0.42, r.bottom); }
+    }
+  } catch (e) {}
+  _aimSafeTopKey = key; _aimSafeTopVal = v; _aimSafeTopAt = tnow;
+  return v;
+}
 // 정밀 송구 레티클 중심(화면 좌표) — 타깃 베이스를 향하되, 베이스가 화면 밖이면 가장자리 안으로 클램프해 조준 UI가 항상 보이게
 function rttsAimCenter(out) {
   const am = S.rttsAim; if (!am) return null;
@@ -1050,9 +1079,12 @@ function rttsAimCenter(out) {
   const R = rttsAimRmax();
   const C = { x: 0, y: 0, R: R };
   if (sp) { C.x = sp.x; C.y = sp.y; } else { C.x = W * 0.5; C.y = H * 0.48; }
-  const mL = R + 16, mT = R + 36, mB = R + 36;
+  // 21차: 위·아래 안내 텍스트(2줄)와 바깥 시간 게이지·방향 화살표, 상단 HUD 가림까지 피하는 여백을 예약
+  const topSafe = (typeof aimSafeTop === "function") ? aimSafeTop() : 0;
+  const mL = R * 1.27 + 32, mR = R * 1.27 + 32, mB = R * 1.27 + 38;
+  const mT = Math.max(R * 1.27 + 44, topSafe + R * 1.27 + 36);
   C.rawX = C.x; C.rawY = C.y;
-  C.x = clamp(C.x, mL, Math.max(mL, W - mL)); C.y = clamp(C.y, mT, Math.max(mT, H - mB));
+  C.x = clamp(C.x, mL, Math.max(mL, W - mR)); C.y = clamp(C.y, mT, Math.max(mT, H - mB));
   C.clamped = !sp || Math.abs(C.x - C.rawX) > 0.5 || Math.abs(C.y - C.rawY) > 0.5;
   return C;
 }

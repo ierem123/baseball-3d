@@ -219,6 +219,23 @@ if (window.__BB) {
     rollChance: rttsRollChance,
     chanceBall: rttsChanceBall
   };
+  // ── 21차 테스트 훅: ABS 자국 유지(현재 타석 + 직전 타석 잔상) · 정밀 송구 퀄리티(확정/임팩트/카메라/색상) ──
+  window.__BB.abs21 = {
+    marks: function () { return (S.pitchMarks || []).map(function (m) { return { x: m.x, y: m.y, strike: m.strike }; }); },
+    prev: function () { return (S.pitchMarksPrev || []).map(function (m) { return { x: m.x, y: m.y, strike: m.strike }; }); },
+    retire: function () { retirePitchMarks(); return { cur: (S.pitchMarks || []).length, prev: (S.pitchMarksPrev || []).length }; },
+    push: function (x, y, strike) { pushPitchMark(x, y, !!strike); return (S.pitchMarks || []).length; }
+  };
+  window.__BB.precise21 = {
+    fx: function () { return S.preciseFx ? JSON.parse(JSON.stringify(S.preciseFx)) : null; },
+    impact: function () { return S.preciseImpact ? JSON.parse(JSON.stringify(S.preciseImpact)) : null; },
+    aimCamK: function () { return S.aimCamK || 0; },
+    aimCenter: function () { return rttsAimCenter({ x: 0, y: 0 }); },
+    gradeOf: function (r) { return rttsAimGradeOf(r); },
+    colAt: function (r) { return aimColAt(r); },
+    Rmax: function () { return rttsAimRmax(); },
+    throwInfo: function () { const p = S.play; return p ? { stage: p.stage, grade: p.throwGrade || null, acc: p.throwAcc != null ? p.throwAcc : null, miss: p.throwMiss ? JSON.parse(JSON.stringify(p.throwMiss)) : null, err: !!p.rttsThrowErr, errCount: S.rttsStats ? S.rttsStats.errors : 0, ballY: +S.ball.y.toFixed(2), ballSpeed: +Math.hypot(S.ball.vx, S.ball.vy, S.ball.vz).toFixed(2) } : null; }
+  };
   window.__BB.xp20 = {
     event: function (ev) { return careerXpEvent(ev); },
     log: function () { return (typeof careerXpLog !== "undefined") ? JSON.parse(JSON.stringify(careerXpLog)) : []; },

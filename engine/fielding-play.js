@@ -986,11 +986,24 @@ function releaseThrow(holderIdx) {
     if (_pg === "perfect") spd *= 1.10;
     else if (_pg === "ok") spd *= 0.95;
     else if (_pg === "miss") {
+      // 21차: 악송구는 두 갈래 — 높게 뜬 오버스로우('high') 또는 베이스 앞·옆에 꽂히는 원바운드('low')
       const nx = -dz / dist, nz = dx / dist; const side = Math.random() < 0.5 ? -1 : 1; const off = 1.9 + Math.random() * 1.3;
-      play.throwMiss = { x: tp.x + nx * side * off, z: tp.z + nz * side * off };
-      const mdx = play.throwMiss.x - b.x, mdz = play.throwMiss.z - b.z; const mdist = Math.max(1, Math.hypot(mdx, mdz));
-      tt = Math.max(0.12, mdist / (spd * 0.85));
-      b.vx = mdx / tt; b.vz = mdz / tt; b.vy = (0.9 - b.y - 0.5 * GRAV * tt * tt) / tt;
+      const kind = Math.random() < 0.5 ? "high" : "low";
+      if (kind === "high") {
+        const mx = tp.x + nx * side * off, mz = tp.z + nz * side * off;
+        play.throwMiss = { x: mx, z: mz, kind: "high", off: off };
+        const mdx = mx - b.x, mdz = mz - b.z; const mdist = Math.max(1, Math.hypot(mdx, mdz));
+        tt = Math.max(0.12, mdist / (spd * 0.82));
+        const hiY = 2.65 + Math.random() * 0.85;   // 2.65~3.5m 높이로 베이스 위를 넘어감
+        b.vx = mdx / tt; b.vz = mdz / tt; b.vy = (hiY - b.y - 0.5 * GRAV * tt * tt) / tt;
+      } else {
+        const f2 = 0.50 + Math.random() * 0.16;    // 베이스 전·옆 50~66% 지점에 원바운드
+        const bx2 = b.x + (tp.x + nx * side * off - b.x) * f2, bz2 = b.z + (tp.z + nz * side * off - b.z) * f2;
+        play.throwMiss = { x: bx2, z: bz2, kind: "low", off: off };
+        const mdx = bx2 - b.x, mdz = bz2 - b.z; const mdist = Math.max(1, Math.hypot(mdx, mdz));
+        tt = Math.max(0.10, mdist / (spd * 1.02));
+        b.vx = mdx / tt; b.vz = mdz / tt; b.vy = (0.12 - b.y - 0.5 * GRAV * tt * tt) / tt;
+      }
       b.trail = []; play.rttsHop = false; play.rttsHopped = false;
       play.stage = "throw"; play.stageT = 0;
       playSound("throw");
@@ -1085,14 +1098,25 @@ function resolveThrowArrival() {
   const tb = play.throwTarget;
   const tp = basePos(tb);
   const b = S.ball;
-  // 20차: 정밀 송구 악송구(조준 실패) — 베이스를 벗어나 주자 세이프 + 실책 처리
+  // 21차: 정밀 송구 악송구(조준 실패) — 높게 뜬 오버스로우 또는 원바운드로 빗나가 주자 세이프 + 실책 처리
   if (play.throwMiss) {
     const mv = play.throwMiss;
-    b.x = mv.x; b.y = Math.max(0.14, b.y); b.z = mv.z;
-    b.vx *= 0.5; b.vy = 0.9; b.vz *= 0.5;
+    const merrKind = mv.kind || "low";
+    if (merrKind === "low") {
+      // 땅에 꽂힌 공이 튀어 오름
+      b.x = mv.x; b.z = mv.z; b.y = Math.max(0.12, Math.min(b.y, 0.24));
+      b.vy = 2.6; b.vx *= 0.62; b.vz *= 0.62;
+      if (typeof playSound === "function") playSound("bounce");
+      if (typeof spawnParticles === "function") spawnParticles(b.x, 0.16, b.z, "#c9a06a", 7);
+    } else {
+      // 이미 베이스 위로 높이 지나가 떨어진 자리 — 그 자리에서 낙하·바운드
+      b.y = Math.max(0.12, b.y);
+      b.vx *= 0.45; b.vy = 1.2; b.vz *= 0.45;
+    }
+    S.preciseImpact = { t: 0, dur: 0.95, grade: "miss", x: b.x, y: Math.max(0.45, b.y), z: b.z, base: tb, out: false, kind: merrKind };
     if (tb === 1) { const br1 = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score"); if (br1 && br1.cur >= 1 && br1.state !== "hold") br1.dest = 1; }
     showCallout("악송구!", baseName(tb) + " 벗어남 · 주자 세이프", "#f97316", 820);
-    if (typeof rttsShowToast === "function") rttsShowToast("악송구! 조준이 벗어났습니다", "red");
+    if (typeof rttsShowToast === "function") rttsShowToast(merrKind === "high" ? "악송구! 높게 떴습니다" : "악송구! 원바운드로 벗어났습니다", "red");
     if (S.rttsStats) S.rttsStats.errors = (S.rttsStats.errors || 0) + 1;
     if (typeof careerXpEvent === "function") careerXpEvent("throw_error");
     play.rttsThrowErr = true;
@@ -1281,6 +1305,10 @@ function resolveThrowArrival() {
       rttsShowToast("아쉽다! 보살 무산", "red");
     }
     rttsThrowOutcomeFx(play, outRunner, safeRunner);
+  }
+  // 21차: 정밀 송구 포구 임팩트 피드백(베이스에서 링 펄스·배지) — 악송구는 위 throwMiss 분기에서 따로 처리
+  if (S.mode === "rtts" && play.throwGrade && !play.throwMiss) {
+    S.preciseImpact = { t: 0, dur: 0.80, grade: play.throwGrade, x: b.x, y: 1.30, z: b.z, base: tb, out: !!outRunner };
   }
   snapLeadRunners();
   play.stage = "after"; play.stageT = 0;
@@ -1928,6 +1956,17 @@ function updatePlay(dt) {
     const tp = throwDestPos(play);
     const d = Math.hypot(b.x - tp.x, b.z - tp.z);
     if (d < 1.45 || b.y < 0.06 || play.stageT > 5.5) resolveThrowArrival();
+  } else if (play.stage === "after" && play.rttsThrowErr && !play.missSettled) {
+    // 21차: 악송구로 흘러간 공이 바닥에 튀고 굴러 멈추는 마무리(시각 전용 — 판정·물리 밸런스 불변)
+    b.vy += GRAV * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    if (b.y <= 0.12) {
+      b.y = 0.12;
+      if (Math.abs(b.vy) > 0.75) { b.vy = -b.vy * 0.42; if (typeof playSound === "function") playSound("bounce"); }
+      else { b.vy = 0; }
+      b.vx *= 0.78; b.vz *= 0.78;
+      if (Math.abs(b.vy) <= 0.75 && Math.abs(b.vx) + Math.abs(b.vz) < 0.5) { b.vx = 0; b.vz = 0; play.missSettled = true; }
+    }
   } else if (play.stage === "hold") {
     play.holdT = (play.holdT || 0) + dt;
   }
