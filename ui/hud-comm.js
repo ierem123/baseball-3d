@@ -359,7 +359,7 @@ function updateHUD() {
     const tiredP = S.staminaByTeam.home <= 35;
     const aimN = S.pitchCount.home + 1;
     ui.pitchHint.textContent = S.phase === "gauge" ? (tiredP ? "체력 저하! 미터가 빨라지고 PERFECT 구간이 좁아요" : "PERFECT 골드-에메랄드 구간에서 탭! 빗나가면 HANGER 실투")
-      : S.phase === "aim" ? `${aimN}구째 · 존을 탭해 코스 지정 (◈ 포수 사인 추천) → [투구]!` 
+      : S.phase === "aim" ? `${aimN}구째 · 화면을 드래그해 코스 조준 (◈ 포수 사인 추천) → [투구]!` 
       : "피치 클락: 구종·코스·타이밍이 구위를 만듭니다";
   }
   // pitch mode · aim: top-right badge shows the AI batter's scouting tendency for this at-bat

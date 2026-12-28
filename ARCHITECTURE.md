@@ -424,3 +424,32 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 스크린샷 `/workspace/tmp/task22/shots/`: `pitch_aim_1280.png` · `pitch_meter_1280.png` · `pitch_abs_3marks_1280.png` · `pitch_strikeout_1280.png` · `pitch_mobile_land.png` · `pitch_meter_land.png` · `pitch_aim_port.png` · `precise_ss_to_1b_1280.png` · `precise_cf_to_home_1280.png` · `precise_2b_to_1b_1280.png` · `precise_ss_to_1b_land.png` · `precise_cf_to_home_port.png`.
 - 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · esprima 24파일 ALL OK · AST 스코프 unresolved 0 · pageerrors 0 · consoleErrors 0.
 - 백업: `/workspace/backups/baseball-3d_before_22nd/` · git tag `v0.20-before-22nd` (7319fce).
+
+---
+
+## 13. 23차 — 투구 조준 화면 드래그(스크린 터치패드) 방식 전환 (v0.22)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0. 유진님 원문: **"손 가는대로 하지 말고 손으로 스크린? 하면 되게 바꿔줘 투구"**
+
+### 1) 상대 드래그(터치패드) 조준 — `engine/objects-camera.js`
+- **`AIM_DRAG`** 상태(`pid, active, lastX, lastY, startX, startY, moved, totalPx, lastTickT`) · **`AIM_DRAG_GAIN = 1.0`**(끌어온 화면 픽셀 = 조준점의 화면 이동 픽셀, 1:1 터치패드).
+- **`aimScreenScale()`** — 현재 조준점 위치에서 ABS 존 평면(`PLATE_Z`)의 월드 1m당 화면 픽셀(x·y 각각)을 `projectToScreen` 미분(±0.02m)으로 구한다. 카메라·뷰포트가 달라도(세로 390×844·데스크톱 1280×720 ≈ 126~131 px/m · 가로 844×390 ≈ 71 px/m) 손가락을 1:1로 따라오는 동일한 감각.
+- **`setAimByDrag(dxPx, dyPx)`** — aim 단계·비일시정지일 때만 이동량(Δx, Δy)만큼 `S.aim.x/y` 를 옮기고 기존 클램프(−0.62~0.62 · 0.10~1.70) 유지 · 70ms 간격 틱 사운드 · `S.aimDragT` 기록. **누른 좌표로 조준점을 옮기는 `setAimFromScreen` 은 더 이상 입력 경로에서 호출하지 않는다**(테스트 훅 호환용으로만 존치).
+
+### 2) 포인터 배선 — `engine/quality-boot.js` `initInput()`
+- `aimDragStart/aimDragMove/aimDragEnd`: 캔버스 `pointerdown` → aim 단계면 드래그 시작만(탭 점프 0 · `setPointerCapture` · 두 번째 손가락 무시 · 마우스는 왼쪽 버튼만) → `pointermove` 는 증분 Δ만 `setAimByDrag` 로 전달 → `pointerup/pointercancel/lostpointercapture` 에서 종료(위치 유지).
+- aim 단계의 기존 `pointermove → onFieldTap(x,y)`(탭 좌표 점프) 제거. 구종 버튼·`[투구!]`·HUD·일시정지 등 DOM UI 는 캔버스가 아니라 기존 버튼 핸들러로만 동작. 게이지 단계 캔버스 탭(`resolveGaugeTap`)·타격 모드 탭(`judgeUserSwing`)은 기존 `onFieldTap` 그대로.
+- **`engine/gameplay-sim.js` `onFieldTap()`** — 투수 aim 단계 분기 제거(캔버스 탭으로 aim 을 바꾸지 않음).
+
+### 3) 실시간 연동·하이라이트·안내 힌트 — `engine/gameplay-sim.js` · `engine/scene-sync.js`
+- **`aimSignState()`** — 조준 중 실시간 포수 사인 일치 상태 `{ has, pitchOk(선택 구종==사인 구종), courseNear(17cm 반경 dist<=1.0), both, dist }` (결과 판정 `releaseUserPitch` 와 같은 기준).
+- `drawFxOverlay`: 22차 **구종별 궤적 미리보기 곡선·cm 라벨**과 3D **`aimDots`** 는 매 프레임 `S.aim` 을 읽으므로 드래그 즉시 따라온다. 조준점이 사인 코스 안 + 사인 구종이면 **레티클·사인 타겟 마크가 골드 → 에메랄드(#4ade80)** 로 밝아지고 사인 마크에 펄스 링이 퍼지며, 레티클/에메랄드 안내 필이 **`◈ 포수 사인 일치! · [투구]`** 로 바뀐다.
+- **안내 힌트 필** — aim 단계에서 레티클 아래(드래그 중엔 α 0.34 로 더 은은) **`화면을 드래그해 코스 조준 · [투구]`**. 미리보기 라벨 사각형(`_pvLbl`)과 겹치면 레티클 위로, 높이 500 미만(가로 폰)은 상단 HUD 아래·존 위 고정 위치(H×0.24)로 배치해 세로·가로 모두 텍스트 겹침 0.
+- **`ui/hud-comm.js`** — aim 단계 힌트 문구 `N구째 · 화면을 드래그해 코스 조준 (◈ 포수 사인 추천) → [투구]!` · `index.html` `#pitch-hint` 초기 문구 교체.
+
+### 4) 테스트 훅 · 패치노트 · 검증
+- **`engine/test-hooks.js`** — `__BB.pitch23` (`drag/scale/dragBy/live/aimScreen/endDrag`).
+- `data/patch-notes.js` v0.22 추가(v0.21 `latest:false`) · `index.html` 버튼/부제 v0.22 · `ARCHITECTURE.md` 13장(이 문서).
+- 검증: `python3 /workspace/tmp/task23/verify23.py` → **71 OK / 0 FAIL** — 데스크톱·세로·가로(실제 CDP touch)에서 단순 탭 점프 0 · 빈 공간 드래그 1:1 상대 이동(Δpx = 손가락 이동 px) · 손 뗀 뒤 유지 · 존 중앙→유인구 바깥 한 번의 스와이프(데스크톱 81px · 세로 78px · 가로 44px, 오차 0.000pt) · 미리보기 곡선/3D aimDots/레티클/안내 필 실시간 추적 · 사인 일치 골드↔에메랄드 왕복 · UI 버튼 가드 · 게이지 탭 → 투구 결과 배지 · 타격 탭 스윙 · RTTS 투수 aim 드래그 · pageerrors 0.
+- 스크린샷 `/workspace/tmp/task23/shots/`: `pitch_drag_before.png`(변경 전 탭 방식) · `pitch_drag_after.png` · `pitch_drag_mobile_port.png` · `pitch_drag_mobile_land.png` · `pitch_drag_before_{desk,port,land}.png`.
+- 백업: `/workspace/backups/baseball-3d_before_23rd/` · git tag `v0.21-before-23rd` (0a376ad).

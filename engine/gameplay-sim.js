@@ -57,6 +57,16 @@ function makeCatcherSign() {
   return { pitch: key, x: x, y: y, cell: cell, chase: chaseIdx >= 0, chaseIdx: chaseIdx,
     name: chaseIdx >= 0 ? SIGN_CHASE_NAMES[chaseIdx] : SIGN_CELL_NAMES[cell] };
 }
+// 23차: 조준 중 실시간 포수 사인 일치 상태 — 결과 판정(releaseUserPitch)과 같은 기준:
+//   코스 = 사인 지점 17cm 반경(dist<=1.0) · 구종 = 선택 구종이 사인 구종과 같을 때
+function aimSignState() {
+  const sg = S.catcherSign;
+  if (!sg) return { has: false, pitchOk: false, courseNear: false, both: false, dist: 9 };
+  const dist = Math.hypot((S.aim.x - sg.x) / 0.17, (S.aim.y - sg.y) / 0.17);
+  const pitchOk = S.selectedPitch === sg.pitch;
+  const courseNear = dist <= 1.0;
+  return { has: true, pitchOk: pitchOk, courseNear: courseNear, both: pitchOk && courseNear, dist: Math.round(dist * 100) / 100 };
+}
 // 22차: 구종별 궤적(무브먼트) 미리보기 파라미터 — 실제 릴리스와 같은 물리식(가속도·구속·T)으로
 //   시작점(릴리스) → 예상 도착점(S.aim) 곡선을 그린다. breakX/breakY = 비행 중간 지점의 직선 대비 휨(m).
 function pitchPreviewParams(key) {
@@ -926,8 +936,9 @@ function onFieldTap(x, y) {
   if (S.mode === "bat") {
     if (S.phase === "pitch") judgeUserSwing();
   } else if (isPitchCtrl()) {
-    if (S.phase === "aim") setAimFromScreen(x, y);
-    else if (S.phase === "gauge") resolveGaugeTap();
+    // 23차: aim 단계에서는 화면 탭으로 조준점을 옮기지 않는다 — 캔버스 드래그(setAimByDrag)의 상대 이동으로만 조준
+    //   (탭 한 번에 조준점이 손가락 쪽으로 튀거나 존·포수 사인·궤적을 가리던 문제 제거 · 게이지 탭 판정은 그대로)
+    if (S.phase === "gauge") resolveGaugeTap();
   }
 }
 function onActionBtn() {

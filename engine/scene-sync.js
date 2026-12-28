@@ -1438,6 +1438,7 @@ function drawFxOverlay(now) {
   const kFx = (S.kFx && (S.t - S.kFx.t0) < S.kFx.dur) ? S.kFx : null;
   const signOn = !titleActive && reticleOn && !!S.catcherSign;
   const previewOn = !titleActive && reticleOn;
+  let _pvLbl = null;   // 23차: 궤적 미리보기 라벨 사각형 — 조준 안내 필이 라벨과 겹치지 않게 배치하는 데 쓴다
   if (!timingOn && !absOn && !reticleOn && !marksOn && !aimOn && !aimFx && !aimImpact && !pFx && !kFx) {
     if (fxDirty) { fxDirty = false; resetFxCanvas(); }
     return;
@@ -1497,6 +1498,7 @@ function drawFxOverlay(now) {
   }
 
   // ── 22차: 포수 사인 타겟 마크(다이아·미트) — ABS 존 위 은은한 펄스, 조준/게이지/윈드업 중 표시 ──
+  // 23차: 조준점이 사인 코스(17cm 반경) 안 + 사인 구종 선택 중이면(실시간 일치) 마크가 에메랄드로 밝아진다
   if (signOn) {
     const sg = S.catcherSign;
     const sp = projectToScreen(sg.x, sg.y, PLATE_Z, _scrP);
@@ -1504,15 +1506,25 @@ function drawFxOverlay(now) {
       const ed = projectToScreen(sg.x + 0.055, sg.y, PLATE_Z, _scrQ);
       const rpx = ed ? clamp(Math.hypot(ed.x - sp.x, ed.y - sp.y), 5.5, 20) : 9;
       const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
-      const scol = sg.chase ? "#ffb454" : "#7cffcb";
+      const signLive = S.phase === "aim" && (typeof aimSignState === "function") && aimSignState().both;
+      const scol = signLive ? "#4ade80" : (sg.chase ? "#ffb454" : "#7cffcb");
+      if (signLive) {
+        // 일치 펄스 링 — 사인 마크 바깥으로 에메랄드 링이 퍼졌다 사라진다
+        const pr = rpx * (2.0 + 0.7 * pulse);
+        fxCtx.save();
+        fxCtx.globalAlpha = 0.55 * (1 - pulse * 0.5);
+        fxCtx.strokeStyle = "#4ade80"; fxCtx.lineWidth = 1.8; fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = 10;
+        fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, pr, 0, Math.PI * 2); fxCtx.stroke();
+        fxCtx.restore();
+      }
       fxCtx.save();
       fxCtx.translate(sp.x, sp.y); fxCtx.rotate(Math.PI / 4);
-      fxCtx.shadowColor = scol; fxCtx.shadowBlur = 7 + 5 * pulse;
-      fxCtx.strokeStyle = scol; fxCtx.lineWidth = 2.0;
-      fxCtx.globalAlpha = 0.86;
+      fxCtx.shadowColor = scol; fxCtx.shadowBlur = (signLive ? 11 : 7) + 5 * pulse;
+      fxCtx.strokeStyle = scol; fxCtx.lineWidth = signLive ? 2.5 : 2.0;
+      fxCtx.globalAlpha = signLive ? 1 : 0.86;
       const d = rpx * (1 + 0.08 * pulse);
       fxCtx.strokeRect(-d, -d, d * 2, d * 2);
-      fxCtx.globalAlpha = 0.14 + 0.10 * pulse; fxCtx.fillStyle = scol; fxCtx.fillRect(-d, -d, d * 2, d * 2);
+      fxCtx.globalAlpha = (signLive ? 0.26 : 0.14) + 0.10 * pulse; fxCtx.fillStyle = scol; fxCtx.fillRect(-d, -d, d * 2, d * 2);
       fxCtx.restore();
       // 미트 아이콘(중앙 다크 원 + 포켓)
       fxCtx.save();
@@ -1575,7 +1587,10 @@ function drawFxOverlay(now) {
       const lby = clamp(pts[0].y - 18, 14, Math.max(14, H - 14));
       const eX = pv.breakX >= 0 ? "+" : "−", eY = pv.breakY >= 0 ? "+" : "−";
       const lbl = pdef.name + " · 횡 " + eX + Math.abs(pv.breakX * 100).toFixed(0) + "cm · 종 " + eY + Math.abs(pv.breakY * 100).toFixed(0) + "cm";
-      fxPillText(fxCtx, lbl, lbx, lby, "800 " + Math.round(clamp(Math.min(W, H) * 0.0135, 9.5, 12)) + "px Pretendard, sans-serif", pcol, "rgba(4,12,22,0.80)", "rgba(255,255,255,0.22)");
+      const lblFont = "800 " + Math.round(clamp(Math.min(W, H) * 0.0135, 9.5, 12)) + "px Pretendard, sans-serif";
+      fxCtx.save(); fxCtx.font = lblFont; const _lw = fxCtx.measureText(lbl).width + 18; fxCtx.restore();
+      _pvLbl = { x: clamp(lbx - _lw * 0.5, 4, Math.max(4, W - _lw - 4)), y: lby - 12, w: _lw, h: 24 };
+      fxPillText(fxCtx, lbl, lbx, lby, lblFont, pcol, "rgba(4,12,22,0.80)", "rgba(255,255,255,0.22)");
       fxCtx.restore();
     }
   }
@@ -1982,10 +1997,15 @@ function drawFxOverlay(now) {
       const pulse = 1 + Math.sin(now * 0.008) * 0.12;
       // 22차: 커진 ABS 존 화면에 맞춰 조준 링 반경도 화면 크기에 비례
       const R = Math.max(10, clamp(Math.min(W, H) * 0.0165, 10, 19) * pulse);
+      // 23차: 실시간 포수 사인 일치 하이라이트 — 사인 코스(17cm) 안 + 사인 구종이면 레티클이 골드→에메랄드로 변한다
+      const signLive = S.phase === "aim" && (typeof aimSignState === "function") && aimSignState().both;
+      const rcol = signLive ? "#4ade80" : "#ffd166";
+      const rcolSoft = signLive ? "rgba(74,222,128,0.32)" : "rgba(255,209,102,0.30)";
       fxCtx.save();
-      fxCtx.strokeStyle = "rgba(255,209,102,0.30)"; fxCtx.lineWidth = 1.4;
+      fxCtx.strokeStyle = rcolSoft; fxCtx.lineWidth = 1.4;
       fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, R + 7, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = "#ffd166"; fxCtx.lineWidth = 2.4;
+      fxCtx.strokeStyle = rcol; fxCtx.lineWidth = 2.4;
+      if (signLive) { fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = 8; }
       fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, R, 0, Math.PI * 2); fxCtx.stroke();
       fxCtx.beginPath();
       fxCtx.moveTo(sp.x - R - 5, sp.y); fxCtx.lineTo(sp.x - R + 2, sp.y);
@@ -1993,8 +2013,31 @@ function drawFxOverlay(now) {
       fxCtx.moveTo(sp.x, sp.y - R - 5); fxCtx.lineTo(sp.x, sp.y - R + 2);
       fxCtx.moveTo(sp.x, sp.y + R - 2); fxCtx.lineTo(sp.x, sp.y + R + 5);
       fxCtx.stroke();
-      fxCtx.fillStyle = "#ffd166"; fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, 2.6, 0, Math.PI * 2); fxCtx.fill();
+      fxCtx.shadowBlur = 0;
+      fxCtx.fillStyle = rcol; fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, 2.6, 0, Math.PI * 2); fxCtx.fill();
       fxCtx.restore();
+      // 23차: 조준 중 은은한 안내 힌트 — "화면을 드래그해 코스 조준 · [투구]"(드래그 중엔 더 흐리게 · 사인 일치 시 에메랄드로 교체)
+      if (S.phase === "aim") {
+        const ht = signLive ? "◈ 포수 사인 일치! · [투구]" : "화면을 드래그해 코스 조준 · [투구]";
+        const hf = "800 " + Math.round(clamp(Math.min(W, H) * 0.0135, 9.5, 12)) + "px Pretendard, sans-serif";
+        const R0 = Math.max(10, clamp(Math.min(W, H) * 0.0165, 10, 19));
+        fxCtx.save(); fxCtx.font = hf; const hw = fxCtx.measureText(ht).width + 18; fxCtx.restore();
+        const hx = clamp(sp.x - hw * 0.5, 4, Math.max(4, W - hw - 4));
+        // 기본은 레티클 아래 · 궤적 라벨과 겹치면 레티클 위로 (세로·가로 모두 텍스트가 겹치지 않게)
+        // 가로 폰처럼 높이가 낮은 화면(H<500)은 상단 HUD 아래·존 위의 빈 띄를 고정 위치로 쓴다(사인 마크·미리보기 라벨과 겹침 0)
+        const rectAt = (yc) => ({ x: hx, y: clamp(yc - 10, 2, Math.max(2, H - 22)), w: hw, h: 20 });
+        const hitsLabel = (r) => !!_pvLbl && !(r.x + r.w + 10 < _pvLbl.x || _pvLbl.x + _pvLbl.w + 10 < r.x || r.y + r.h + 10 < _pvLbl.y || _pvLbl.y + _pvLbl.h + 10 < r.y);
+        let pr;
+        if (H < 500) pr = rectAt(clamp(H * 0.24, 70, 100));
+        else {
+          pr = rectAt(sp.y + R0 + 22);
+          if (hitsLabel(pr)) { const up = rectAt(sp.y - R0 - 22); if (!hitsLabel(up)) pr = up; }
+        }
+        fxCtx.save();
+        fxCtx.globalAlpha = (typeof AIM_DRAG !== "undefined" && AIM_DRAG.active) ? 0.34 : 0.84;
+        fxPillText(fxCtx, ht, pr.x + pr.w * 0.5, pr.y + pr.h * 0.5, hf, signLive ? "#c9ffd9" : "#ffe7a8", signLive ? "rgba(6,34,18,0.82)" : "rgba(8,16,26,0.72)", signLive ? "rgba(74,222,128,0.85)" : "rgba(255,209,102,0.36)");
+        fxCtx.restore();
+      }
     }
   }
 }

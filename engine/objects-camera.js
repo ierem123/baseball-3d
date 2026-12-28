@@ -463,6 +463,43 @@ function setAimFromScreen(sx, sy) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 23차: 투구 조준 — 화면 드래그(스크린 터치패드) 상대 이동
+//   · 캔버스를 누른 지점으로 조준점이 튀지 않는다. 누른 뒤 끌어온 이동량(Δx, Δy)만큼만 조준점이 따라 움직인다.
+//   · 손을 떼도 그 자리에 유지되고, 단순 탭(이동량 0)은 조준점을 바꾸지 않는다.
+//   · 이동량(px) → 조준점 이동은 현재 카메라에서 ABS 존 평면(PLATE_Z)의 화면 배율(px/m)로 환산해
+//     '화면에서 조준점이 손가락을 1:1로 따라오는' 터치패드 감각을 모바일 세로·가로·데스크톱 모두에 똑같이 맞춥니다.
+//     (세로 390×844·데스크톱 1280×720 ≈ 126~131 px/m · 가로 844×390 ≈ 71 px/m → 존 중앙→유인구 바깥 ≈ 한 번의 짧은 스와이프)
+// ─────────────────────────────────────────────────────────────
+const AIM_DRAG = { pid: null, active: false, lastX: 0, lastY: 0, startX: 0, startY: 0, moved: 0, totalPx: 0, lastTickT: 0, born: 0 };
+const AIM_DRAG_GAIN = 1.0;   // 끌어온 화면 픽셀 = 조준점의 화면 이동 픽셀 (1.0 = 1:1 터치패드)
+function aimScreenScale() {
+  // 현재 조준점 위치에서 ABS 존 평면의 월드 1m당 화면 픽셀 (x·y 각각) — 카메라·뷰포트가 달라도 1:1 추적 보장
+  if (!camera3) return null;
+  const p0 = projectToScreen(S.aim.x, S.aim.y, PLATE_Z, { x: 0, y: 0 });
+  const pX = projectToScreen(S.aim.x + 0.02, S.aim.y, PLATE_Z, { x: 0, y: 0 });
+  const pY = projectToScreen(S.aim.x, S.aim.y + 0.02, PLATE_Z, { x: 0, y: 0 });
+  if (!p0 || !pX || !pY) return null;
+  const pxX = (pX.x - p0.x) / 0.02, pxY = (pY.y - p0.y) / 0.02;
+  if (!isFinite(pxX) || !isFinite(pxY) || Math.abs(pxX) < 1 || Math.abs(pxY) < 1) return null;
+  return { pxX: pxX, pxY: pxY, pxPerM: Math.abs(pxX) };
+}
+function setAimByDrag(dxPx, dyPx) {
+  if (!camera3 || !isPitchCtrl() || S.phase !== "aim" || S.paused) return false;
+  if (!isFinite(dxPx) || !isFinite(dyPx) || (dxPx === 0 && dyPx === 0)) return false;
+  const k = aimScreenScale();
+  if (!k) return false;
+  const nx = clamp(S.aim.x + (dxPx * AIM_DRAG_GAIN) / k.pxX, -0.62, 0.62);
+  const ny = clamp(S.aim.y + (dyPx * AIM_DRAG_GAIN) / k.pxY, 0.10, 1.70);
+  if (nx === S.aim.x && ny === S.aim.y) return false;
+  S.aim.x = nx; S.aim.y = ny;
+  S.aimDragT = (typeof S.t === "number") ? S.t : 0;   // 마지막으로 조준을 움직인 시각(안내 힌트 페이드용)
+  // 이동 중 틱 사운드는 70ms 간격으로 제한(연속 이벤트 폭주 방지)
+  const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  if (nowMs - AIM_DRAG.lastTickT > 70) { AIM_DRAG.lastTickT = nowMs; playSound("tick"); }
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
 // Rig pools & team dressing
 // ─────────────────────────────────────────────────────────────
 const RIGS = { fielders: [], pitcher: null, catcher: null, ump: null, batter: null, runners: [], numTex: {}, backTex: {}, frontTex: {} };

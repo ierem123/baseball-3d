@@ -297,6 +297,42 @@ function setSwingTypeUI(t) {
 
 function initInput() {
   if (canvas.addEventListener) {
+    // ── 23차: 투구 조준 = 화면 드래그(스크린 터치패드) 상대 이동 ──
+    //   · aim 단계에서 캔버스(3D 화면) 어느 곳이나 누른 채 끌면 끌어온 이동량(Δx, Δy)만큼만 조준점이 움직인다.
+    //   · 누른 지점으로 조준점이 튀지 않고(단순 탭 = 이동 0 → 변화 없음), 손을 떼도 그 위치에 그대로 유지된다.
+    //   · 구종 버튼·[투구!]·상단 HUD·일시정지 등 UI는 캔버스가 아닌 다른 요소라 이 핸들러에 오지 않는다(버튼 전용 동작 그대로).
+    //   · 게이지 단계의 캔버스 탭(릴리스 미터 탭)과 타격 모드의 캔버스 탭(스윙)은 기존 onFieldTap 그대로.
+    const aimDragStart = (e, x, y) => {
+      if (!(isPitchCtrl() && S.phase === "aim" && !S.paused)) return false;
+      if (e && e.pointerType === "mouse" && e.button != null && e.button !== 0) return false;   // 마우스 오른쪽·가운데 클릭은 무시
+      if (AIM_DRAG.pid !== null) return true;   // 이미 드래그 중(다른 손가락) → 두 번째 손가락은 조준을 튀게 하지 않고 무시
+      AIM_DRAG.pid = (e && e.pointerId != null) ? e.pointerId : "mouse";
+      AIM_DRAG.active = true; AIM_DRAG.lastX = x; AIM_DRAG.lastY = y; AIM_DRAG.startX = x; AIM_DRAG.startY = y;
+      AIM_DRAG.moved = 0; AIM_DRAG.totalPx = 0;
+      AIM_DRAG.born = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      if (e && e.pointerId != null) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+      return true;
+    };
+    const aimDragMove = (e) => {
+      if (AIM_DRAG.pid === null || !e || e.pointerId !== AIM_DRAG.pid) return false;
+      if (!(isPitchCtrl() && S.phase === "aim")) return true;   // 단계가 바뀌었으면 이동 무시(업 이벤트에서 종료)
+      const nx = (e.clientX != null) ? e.clientX : AIM_DRAG.lastX;
+      const ny = (e.clientY != null) ? e.clientY : AIM_DRAG.lastY;
+      const dx = nx - AIM_DRAG.lastX, dy = ny - AIM_DRAG.lastY;
+      AIM_DRAG.lastX = nx; AIM_DRAG.lastY = ny;
+      if (dx !== 0 || dy !== 0) {
+        AIM_DRAG.totalPx += Math.hypot(dx, dy);
+        if (setAimByDrag(dx, dy)) AIM_DRAG.moved++;
+      }
+      return true;
+    };
+    const aimDragEnd = (e) => {
+      if (AIM_DRAG.pid === null) return false;
+      if (e && e.pointerId != null && e.pointerId !== AIM_DRAG.pid) return false;
+      if (e && e.pointerId != null) { try { canvas.releasePointerCapture(e.pointerId); } catch (err) {} }
+      AIM_DRAG.pid = null; AIM_DRAG.active = false;
+      return true;
+    };
     canvas.addEventListener("pointerdown", (e) => {
       if (e && e.preventDefault) e.preventDefault();
       const x = (e && e.clientX != null) ? e.clientX : 0;
@@ -308,6 +344,7 @@ function initInput() {
           return;
         }
       }
+      if (aimDragStart(e, x, y)) return;   // 23차: aim 단계 = 드래그 시작만(탭 점프 없음)
       onFieldTap(x, y);
     });
     canvas.addEventListener("pointermove", (e) => {
@@ -317,10 +354,11 @@ function initInput() {
         rttsCamDragMove(e.pointerId, e.clientX, e.clientY);
         return;
       }
-      if (isPitchCtrl() && S.phase === "aim" && e.buttons > 0) onFieldTap(e.clientX, e.clientY);
+      if (aimDragMove(e)) { if (e.preventDefault) e.preventDefault(); return; }
     });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => canvas.addEventListener(ev, (e) => {
       if (e && rttsCamDrag.pid !== null && e.pointerId === rttsCamDrag.pid) rttsCamDragEnd(e.pointerId);
+      aimDragEnd(e);   // 23차: 손을 떼도 조준점은 그 위치에 그대로 유지
     }));
   }
   const bindTap = (el, fn) => {

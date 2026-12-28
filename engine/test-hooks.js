@@ -317,3 +317,17 @@ if (window.__BB) {
     goalFor: function (hx, hz, tx, tz) { const g = {}; rttsAimCamGoal(hx, hz, tx, tz, g); return g; }
   };
 }
+
+// ── 23차 테스트 훅: 투구 조준 화면 드래그(스크린 터치패드) 상태 · 화면 배율 · 실시간 포수 사인 일치 ──
+if (window.__BB) {
+  window.__BB.pitch23 = {
+    drag: function () {
+      return { pid: AIM_DRAG.pid, active: AIM_DRAG.active, lastX: AIM_DRAG.lastX, lastY: AIM_DRAG.lastY, startX: AIM_DRAG.startX, startY: AIM_DRAG.startY, moved: AIM_DRAG.moved, totalPx: +AIM_DRAG.totalPx.toFixed(2), gain: AIM_DRAG_GAIN };
+    },
+    scale: function () { const k = aimScreenScale(); return k ? { pxX: k.pxX, pxY: k.pxY, pxPerM: k.pxPerM } : null; },
+    dragBy: function (dx, dy) { return setAimByDrag(dx, dy); },
+    live: function () { return aimSignState(); },
+    aimScreen: function () { const sp = projectToScreen(S.aim.x, S.aim.y, PLATE_Z, { x: 0, y: 0 }); return sp ? { x: sp.x, y: sp.y } : null; },
+    endDrag: function () { AIM_DRAG.pid = null; AIM_DRAG.active = false; return true; }
+  };
+}
