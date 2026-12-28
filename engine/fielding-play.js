@@ -1960,6 +1960,7 @@ function updatePlay(dt) {
     // 21차: 악송구로 흘러간 공이 바닥에 튀고 굴러 멈추는 마무리(시각 전용 — 판정·물리 밸런스 불변)
     b.vy += GRAV * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    pushTrail(b, 12);   // 빨간 악송구 트레일이 굴러가는 공을 따라 이어지게
     if (b.y <= 0.12) {
       b.y = 0.12;
       if (Math.abs(b.vy) > 0.75) { b.vy = -b.vy * 0.42; if (typeof playSound === "function") playSound("bounce"); }

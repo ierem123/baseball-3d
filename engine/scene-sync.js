@@ -968,7 +968,7 @@ function syncBallAndTrail(now, dt) {
   if (b.visible && n >= 2) {
     const isHot = S.phase === "play" && S.play && (S.play.hr || S.play.barrel || S.play.exit >= 31);
     const isPitch = S.phase === "pitch";
-    const isRttsThrow = S.mode === "rtts" && S.phase === "play" && S.play && S.play.stage === "throw";
+    const isRttsThrow = S.mode === "rtts" && S.phase === "play" && S.play && (S.play.stage === "throw" || (S.play.stage === "after" && S.play.rttsThrowErr));
     // 21차: 정밀 송구 등급별 트레일 — 완벽=밸은 골드/화이트 레이저 · 벗어남=빨간 악송구 · 보통=시원한 화이트
     const _tGrade = isRttsThrow && S.play ? S.play.throwGrade : null;
     const rgb = isRttsThrow
