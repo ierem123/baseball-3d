@@ -144,6 +144,7 @@ function tick(dt) {
   if (S.paused) return;
   if (!(dt > 0)) return;
   if (dt > 0.05) dt = 0.05;
+  const _rawDt = dt;   // 22차: 정밀 송구 조준 중 카메라 회전은 슬로우 모션에 끌리지 않게 실시간 dt 로 진행
   // 20차: 정밀 송구 조준(실시간 dt)을 먼저 진행 — 슬로우 모션 타임스케일 적용 전에 조준 타이머가 실시간으로 흘러야 한다
   if (S.rttsAim && typeof rttsAimTick === "function") rttsAimTick(dt);
   // 21차: 조준 카메라 줌 복귀·확정 플래시/배지·임팩트 피드백은 실시간 dt 로 진행(슬로우 모션 영향 없음)
@@ -232,6 +233,6 @@ function tick(dt) {
   }
   if (S.phase !== "play") updateFieldersIdle(dt);
   updateParticles(dt);
-  updateCamera(dt);
+  updateCamera(S.rttsAim ? _rawDt : dt);
   updateLiveHUD();
 }

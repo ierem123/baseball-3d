@@ -1207,7 +1207,9 @@ const CAREER_XP_EVENTS = {
   // 투구(투수 커리어)
   pitch_strike: [["ctl", 3]],              // 스트라이크 → 제구↑
   pitch_ball: [["ctl", -1]],
-  pitch_k: [["ctl", 6], ["brk", 8]],       // 삼진 → 제구·구위↑
+  pitch_k: [["ctl", 8], ["brk", 10]],      // 22차: 삼진 → 제구▲▲ · 구위▲▲
+  pitch_sign: [["ctl", 5]],                // 22차: 포수 사인 일치 + 코스 완벽 → 제구↑
+  pitch_course: [["ctl", 3]],              // 22차: 포수 미트에 코스 완벽 → 제구↑
   pitch_walk: [["ctl", -7]],               // 볼넷 → 제구 소폭↓
   pitch_homerun: [["ctl", -8]]             // 피홈런 → 제구 소폭↓
 };

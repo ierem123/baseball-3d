@@ -217,7 +217,9 @@ function buildPitchGrid() {
     const b = document.createElement("button");
     b.className = "pitch-btn";
     b.dataset.pitch = key;
-    b.innerHTML = `<span>${def.name}</span><small>${def.kmh}</small>`;
+    // 22차: 구종명 + 무브먼트 아이콘 + 예상 구속 + 포수 사인 추천 배지
+    b.innerHTML = `<span class="pb-name">${def.name}<i class="pb-mv" style="color:${(typeof PITCH_FX_COL !== "undefined" && PITCH_FX_COL[key]) || def.col}">${PITCH_MOVE_ICON[key] || ""}</i></span><small>${def.kmh}</small><em class="pb-rec">사인</em>`;
+    b.title = `${def.name} · ${PITCH_MOVE_ICON[key] || ""} ${def.kmh}km/h대`;
     b.addEventListener("pointerdown", (e) => {
       if (e && e.stopPropagation) e.stopPropagation();
       if (e && e.preventDefault) e.preventDefault();
@@ -242,12 +244,37 @@ function updatePitchGrid() {
     const has = p.arsenal.includes(key);
     b.style.display = has ? "" : "none";
     b.classList.toggle("active", S.selectedPitch === key);
+    // 22차: 포수 사인 추천 구종 배지 (유저는 무시하고 다른 구종을 던져도 100% 자유)
+    b.classList.toggle("rec", !!(S.catcherSign && S.catcherSign.pitch === key && isPitchCtrl()));
     const def = PITCH_BOOK[key];
     const shown = Math.round((def.kmh + (p.velo || 0)) * (0.955 + 0.045 * stam01));
     const small = b.querySelector ? b.querySelector("small") : null;
     if (small) small.textContent = shown + "";
     b.disabled = !(isPitchCtrl() && S.phase === "aim");
   }
+}
+// 22차: 투구 직후 결과 배지 — 구속 + 구종 + 코너/볼배합 판정(PAINT!·유인구 성공!·포수 미트 정확!)
+let pitchResultTimer = null;
+function showPitchResult(html, tone, ms) {
+  ms = ms || 1450;
+  S.pitchResult = { html: html, tone: tone || "info", t: S.t, until: S.t + ms / 1000 };
+  const el = ui.pitchResult; if (!el) return;
+  el.innerHTML = html;
+  el.className = "pitch-result show tone-" + (tone || "info");
+  try {
+    if (ui.dockPitch && ui.dockPitch.getBoundingClientRect) {
+      const r = ui.dockPitch.getBoundingClientRect();
+      const vh = (typeof window !== "undefined" && window.innerHeight) ? window.innerHeight : H;
+      el.style.bottom = Math.max(8, Math.round(vh - r.top) + 8) + "px";
+    }
+  } catch (e) {}
+  if (pitchResultTimer) clearTimeout(pitchResultTimer);
+  pitchResultTimer = setTimeout(() => { try { el.classList.remove("show"); } catch (e) {} }, ms);
+}
+function hidePitchResult() {
+  if (pitchResultTimer) { clearTimeout(pitchResultTimer); pitchResultTimer = null; }
+  if (ui.pitchResult) ui.pitchResult.classList.remove("show");
+  S.pitchResult = null;
 }
 
 let hudDirty = true;
@@ -316,6 +343,8 @@ function updateHUD() {
   // gauge visibility
   ui.gaugeWrap.classList.toggle("show", isPitchCtrl() && S.phase === "gauge");
   ui.gaugeWrap.classList.toggle("tired", isPitchCtrl() && S.staminaByTeam.home <= 35);
+  // 22차: 게이지(릴리스 미터) 구간에는 구종 버튼을 잠근다(짧은 가로 화면은 버튼을 숨겨 미터·존 공간 확보)
+  if (ui.dockPitch) ui.dockPitch.classList.toggle("gauge-on", isPitchCtrl() && S.phase === "gauge");
   // hint text
   if (S.mode === "bat") {
     // consistent with pitch mode: show the opponent pitcher's pitch number and a low-stamina cue
@@ -329,8 +358,8 @@ function updateHUD() {
   } else {
     const tiredP = S.staminaByTeam.home <= 35;
     const aimN = S.pitchCount.home + 1;
-    ui.pitchHint.textContent = S.phase === "gauge" ? (tiredP ? "체력 저하! 게이지가 빨라지고 PERFECT 구간이 좁아요" : "게이지가 초록 PERFECT 구간에 있을 때 탭!")
-      : S.phase === "aim" ? `${aimN}구째 · 존을 탭해 코스를 지정 → [투구] 타이밍!`
+    ui.pitchHint.textContent = S.phase === "gauge" ? (tiredP ? "체력 저하! 미터가 빨라지고 PERFECT 구간이 좁아요" : "PERFECT 골드-에메랄드 구간에서 탭! 빗나가면 HANGER 실투")
+      : S.phase === "aim" ? `${aimN}구째 · 존을 탭해 코스 지정 (◈ 포수 사인 추천) → [투구]!` 
       : "피치 클락: 구종·코스·타이밍이 구위를 만듭니다";
   }
   // pitch mode · aim: top-right badge shows the AI batter's scouting tendency for this at-bat

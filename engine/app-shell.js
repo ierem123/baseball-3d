@@ -21,7 +21,7 @@ const ui = {
   callout: $("callout"), calloutTitle: $("callout-title"), calloutSub: $("callout-sub"),
   dockBat: $("dock-bat"), dockPitch: $("dock-pitch"),
   guessPad: $("guess-pad"), guessLabel: $("guess-label"), swingType: $("swing-type"),
-  batHint: $("bat-hint"), pitchGrid: $("pitch-grid"), pitchHint: $("pitch-hint"),
+  batHint: $("bat-hint"), pitchGrid: $("pitch-grid"), pitchHint: $("pitch-hint"), pitchResult: $("pitch-result"),
   actionBtn: $("action-btn"), pitchActionBtn: $("pitch-action-btn"),
   gaugeWrap: $("gauge-wrap"), gaugeMarker: $("gauge-marker"),
   modal: $("modal"), modalTitle: $("modal-title"), modalDesc: $("modal-desc"),
@@ -129,6 +129,12 @@ function playSound(name) {
     }
     case "whoosh":
       noiseBurst(0.12, 0.12, 700, 0.9);
+      break;
+    case "snap":
+      // 22차: PERFECT 릴리스 시원한 스냅 — 고음 클릭 + 짧은 가죽 팝
+      noiseBurst(0.018, 0.55, 4200, 1.4);
+      noiseBurst(0.045, 0.34, 1700, 1.0);
+      tone(1850, 0.03, "triangle", 0.18, 900);
       break;
     case "throw":
       noiseBurst(0.09, 0.14, 900, 1.0);

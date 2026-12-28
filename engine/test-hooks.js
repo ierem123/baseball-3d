@@ -251,3 +251,69 @@ if (window.__BB) {
     ofCatch: function () { const p = S.play; return p ? { stage: p.stage, ofCatchYaw: p._ofCatchYaw } : null; }
   };
 }
+
+// ── 22차 테스트 훅: 포수 사인 · 구종 궤적 미리보기 · 릴리스 미터/실투 · 결과 배지 · 삼진 팝 · 정밀 송구 카메라 회전 ──
+if (window.__BB) {
+  window.__BB.pitch22 = {
+    sign: function () { return S.catcherSign ? JSON.parse(JSON.stringify(S.catcherSign)) : null; },
+    makeSign: function () { S.catcherSign = makeCatcherSign(); return JSON.parse(JSON.stringify(S.catcherSign)); },
+    preview: function (key, ax, ay) {
+      const pv = pitchPreviewParams(key || S.selectedPitch);
+      const pts = [];
+      for (let i = 0; i <= 8; i++) pts.push(pitchPreviewPoint(pv, ax != null ? ax : S.aim.x, ay != null ? ay : S.aim.y, i / 8, {}));
+      return { key: pv.key, name: pv.def.name, col: pv.def.col, ax: pv.ax, ay: pv.ay, T: pv.T, breakX: pv.breakX, breakY: pv.breakY, kmh: pv.kmh, pts: pts };
+    },
+    previewAll: function () {
+      const o = {};
+      PITCH_ORDER.forEach(function (k) { const pv = pitchPreviewParams(k); o[k] = { ax: pv.ax, ay: pv.ay, breakX: pv.breakX, breakY: pv.breakY, T: pv.T, kmh: pv.kmh, name: pv.def.name, col: pv.def.col }; });
+      return o;
+    },
+    info: function () {
+      const i = S.pitchInfo;
+      return i ? { by: i.by, key: i.key, grade: i.grade, kmh: i.kmh, px: i.px, py: i.py, sign: i.sign ? JSON.parse(JSON.stringify(i.sign)) : null, paint: !!i.paint, border: !!i.border, chaseOk: !!i.chaseOk, hanger: !!i.hanger, crossed: !!i.crossed, aimX: i.aimX, aimY: i.aimY } : null;
+    },
+    result: function () { return S.pitchResult ? JSON.parse(JSON.stringify(S.pitchResult)) : null; },
+    resultDom: function () { const e = document.getElementById("pitch-result"); return e ? { text: e.innerText.replace(/\s+/g, " ").trim(), cls: e.className, show: e.classList.contains("show") } : null; },
+    kFx: function () { return S.kFx ? JSON.parse(JSON.stringify(S.kFx)) : null; },
+    pitchFx: function () { return S.pitchFx ? JSON.parse(JSON.stringify(S.pitchFx)) : null; },
+    gradeOf: function (pos) { return gradeFromPos(pos); },
+    cam: function () { return { px: cam.px, py: cam.py, pz: cam.pz, tx: cam.tx, ty: cam.ty, tz: cam.tz, fov: cam.fov }; },
+    camGoal: function () { return { px: camGoal.px, py: camGoal.py, pz: camGoal.pz, tx: camGoal.tx, ty: camGoal.ty, tz: camGoal.tz, fov: camGoal.fov }; },
+    btnInfo: function () {
+      const o = {};
+      for (const k of PITCH_ORDER) {
+        if (pitchBtns[k]) o[k] = { display: pitchBtns[k].style.display, active: pitchBtns[k].classList.contains("active"), rec: pitchBtns[k].classList.contains("rec"), html: pitchBtns[k].innerHTML, text: pitchBtns[k].innerText.replace(/\s+/g, " ").trim() };
+      }
+      return o;
+    },
+    setSituation: function (o) {
+      if (o.balls != null) S.balls = o.balls; if (o.strikes != null) S.strikes = o.strikes;
+      if (o.aim) S.aim = { x: o.aim[0], y: o.aim[1] };
+      if (o.pitch) S.selectedPitch = o.pitch;
+      updateHUD(); return true;
+    },
+    hideResult: function () { hidePitchResult(); }
+  };
+  window.__BB.precise22 = {
+    aimCam: function () {
+      const am = S.rttsAim; if (!am) return null;
+      const tb = basePos(am.base);
+      const sp = projectToScreen(tb.x, 1.0, tb.z, { x: 0, y: 0 });
+      const ctr = rttsAimCenter({ x: 0, y: 0 });
+      return {
+        base: am.base, W: W, H: H,
+        proj: sp ? { px: sp.x, py: sp.y, fx: sp.x / W, fy: sp.y / H } : null,
+        center: ctr ? { x: ctr.x, y: ctr.y, fx: ctr.x / W, fy: ctr.y / H, R: ctr.R, clamped: !!ctr.clamped, rawX: ctr.rawX, rawY: ctr.rawY } : null,
+        cam: { px: cam.px, py: cam.py, pz: cam.pz, tx: cam.tx, ty: cam.ty, tz: cam.tz, fov: cam.fov }
+      };
+    },
+    yawErr: function () {
+      const am = S.rttsAim; if (!am) return null;
+      const tb = basePos(am.base);
+      const ax = cam.tx - cam.px, az = cam.tz - cam.pz;
+      const bx = tb.x - cam.px, bz = tb.z - cam.pz;
+      return Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+    },
+    goalFor: function (hx, hz, tx, tz) { const g = {}; rttsAimCamGoal(hx, hz, tx, tz, g); return g; }
+  };
+}

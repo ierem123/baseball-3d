@@ -187,6 +187,30 @@ function setCameraView(snap) {
   if (snap) { camSnapNext = true; }
 }
 function snapPlayCamera() { camSnapNext = true; }
+// ── 22차: 투수 시점 카메라 — 마운드 뒤 센터에서 ABS 존을 화면 42% 높이에 크게 담고,
+//   투구가 날아가는 동안(pr 0→1) 부드럽게 가까워지며 존·궤적을 따라간다 (뷰포트 비율별 화각 보정)
+function pitchCamGoal(pr) {
+  pr = clamp(pr || 0, 0, 1);
+  const aspect = (typeof W === "number" && W && H) ? (W / Math.max(1, H)) : 1.6;
+  const isPort = aspect < 0.8;
+  const fov0 = isPort ? 8.4 : 6.9, fov1 = isPort ? 9.4 : 7.6;
+  const z0 = 45.6, z1 = isPort ? 40.6 : 39.4;
+  const camZ = lerp(z0, z1, pr);
+  const fov = lerp(fov0, fov1, pr);
+  // 존 중앙(y=0.90m)이 화면 42% 높이(짧은 가로 화면은 하단 도크 대비 39%)에 오도록 시선 목표 높이를 계산
+  const yC = (typeof H === "number" && H <= 500 && aspect >= 0.8) ? 0.39 : 0.42;
+  const visH = 2 * Math.abs(camZ - PLATE_Z) * Math.tan(fov * Math.PI / 360);
+  const lookY = 0.90 + (yC - 0.50) * visH;
+  // 카메라 높이: 투수 머리(y≈1.95)가 존 아래(화면 56%)에 오도록 fov·거리에서 역산
+  const halfAtPit = Math.max(0.2, (camZ - MOUND_Z) * Math.tan(fov * Math.PI / 360));
+  const wantB = 1.95 + 0.12 * halfAtPit;
+  const dPlate = camZ - PLATE_Z, dPit = camZ - MOUND_Z;
+  let cy = (lookY * dPit - wantB * dPlate) / (dPit - dPlate);
+  cy = clamp(cy, 3.2, 6.4);
+  camGoal.px = 0; camGoal.py = cy; camGoal.pz = camZ;
+  camGoal.tx = 0.0; camGoal.ty = lookY; camGoal.tz = PLATE_Z;
+  camGoal.fov = fov;
+}
 function computeCameraGoal() {
   if (titleActive) {
     // ── 4차: 타이틀 배경 카메라 — 챔피언스 필드를 천천히 좌우로 패닝(±34°, 약 45초 주기), 높낮이도 미세하게 숨 쉰다 ──
@@ -337,26 +361,11 @@ function computeCameraGoal() {
       camGoal.fov = 57 - w * 1.0;
     }
   } else {
-    // ── pitching mode: centre-field broadcast telephoto behind the pitcher ──
-    // 목표점을 아래(ty -0.94)로 기울이고 화각을 살짝 넓혀(10.6°) 투수 머리부터 발끝까지 하단 도크 위에 들어오게 한다.
-    // 투구가 날아가는 동안에는 카메라가 홈 쪽으로 밀고 들어가며 존을 중앙에 담는다(pr 0→1).
+    // ── 22차 pitching mode: 마운드 뒤 센터에서 ABS 존을 화면 42% 높이에 크게 담는 텔레포토 구도 ──
+    // (pitchCamGoal 공용 — RTTS 투수 카메라도 같은 함수를 쓴다) · 투구 중에는 홈 쪽으로 살짝 밀고 들어간다.
     cat = "pitchmode";
-    if (S.phase === "pitch" && S.pitchInfo) {
-      const pr = clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1);
-      camGoal.px = 0; camGoal.py = 4.55 - pr * 0.45; camGoal.pz = 45.6 - pr * 9.0;
-      camGoal.tx = 0.02; camGoal.ty = -0.94 + pr * 1.57; camGoal.tz = -0.4;
-      camGoal.fov = 10.6 - pr * 2.0;
-    } else if (S.phase === "windup") {
-      const w = clamp((S.pitchAnim || 0) / PITCH_RELEASE_A, 0, 1);
-      camGoal.px = 0; camGoal.py = 4.55 + w * 0.18; camGoal.pz = 45.6 - w * 1.6;
-      camGoal.tx = 0.02; camGoal.ty = -0.94; camGoal.tz = -0.4;
-      camGoal.fov = 10.6 - w * 0.5;
-    } else {
-      const breathe = Math.sin(S.t * 0.9) * 0.04;
-      camGoal.px = 0; camGoal.py = 4.55 + breathe; camGoal.pz = 45.6;
-      camGoal.tx = 0.02; camGoal.ty = -0.94; camGoal.tz = -0.4;
-      camGoal.fov = 10.6;
-    }
+    const pr = (S.phase === "pitch" && S.pitchInfo) ? clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1) : 0;
+    pitchCamGoal(pr);
   }
   if (cat !== camCat) {
     const prevCat = camCat;
@@ -392,7 +401,8 @@ function updateCamera(dt) {
         : 5.5);
   // 스윙 팔로스루 팬(swFollow)이 빠른 스윙 박자 안에서도 제때 따라가도록, 타격 중(bat 모드 mode 카메라)에는 응답을 11/s로 살짝 올린다
   // (스윙 전에는 목표가 그대로라 화면 변화 0 — 컨택 뒤 커진 아크를 따라가는 후반 팬에만 영향)
-  const followSpd = (S.mode === "bat" && camCat === "mode" && (S.batSwing > 0 || S.batRecover > 0)) ? 11.0 : dampSpd;
+  // 22차: 정밀 송구 조준 중에는 실시간 18/s 로 빠르게 타겟 베이스 시선으로 회전(0.14~0.20초 수렴 — tick 이 실시간 rawDt 를 넘김)
+  const followSpd = S.rttsAim ? 18.0 : ((S.mode === "bat" && camCat === "mode" && (S.batSwing > 0 || S.batRecover > 0)) ? 11.0 : dampSpd);
   const k = camSnapNext ? 1 : (1 - Math.exp(-Math.max(0, dt) * followSpd));
   camSnapNext = false;
   cam.px += (camGoal.px - cam.px) * k; cam.py += (camGoal.py - cam.py) * k; cam.pz += (camGoal.pz - cam.pz) * k;

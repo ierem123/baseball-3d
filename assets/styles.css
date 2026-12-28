@@ -2535,3 +2535,94 @@ body.rtts-mode .rtts-toast {
 
 .rtts-precise-chip { align-self: flex-start; pointer-events: auto; font-family: "Pretendard", -apple-system, sans-serif; font-size: 9.5px; font-weight: 900; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,209,102,0.55); background: rgba(255,209,102,0.16); color: #ffe6a6; cursor: pointer; }
 .rtts-precise-chip.off { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); color: #94a3b8; }
+
+/* ═══════════ 22차: 투수 플레이 대개편 — 포수 사인 · 궤적 미리보기 · 릴리스 미터 · 결과 배지 · 삼진 연출 ═══════════ */
+/* 구종 버튼: 구종명 + 무브먼트 아이콘 + 예상 구속 + 포수 사인 추천 배지 */
+.pitch-btn { position: relative; }
+.pitch-btn .pb-name { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.pitch-btn .pb-mv { font-style: normal; font-size: 11px; font-weight: 900; line-height: 1; opacity: .95; }
+.pitch-btn .pb-rec {
+  display: none; position: absolute; top: -7px; right: -3px; font-style: normal; font-size: 7.5px; font-weight: 900;
+  padding: 1px 5px; border-radius: 999px; background: linear-gradient(180deg, #ffe28a, #ffc233); color: #1b1303;
+  box-shadow: 0 1px 4px rgba(0,0,0,.55); letter-spacing: .02em; line-height: 1.35; pointer-events: none;
+}
+.pitch-btn.rec { border-color: rgba(255,209,102,.9); box-shadow: inset 0 0 0 1px rgba(255,209,102,.55), 0 0 12px rgba(255,209,102,.30); }
+.pitch-btn.rec .pb-rec { display: block; }
+
+/* 손맛 릴리스 미터 — 골드-에메랄드 PERFECT · 앰버 GREAT · 옐로우 GOOD · 레드 EARLY/LATE 실투 존 */
+.gauge-wrap { gap: 3px; }
+.gauge-head { display: flex; justify-content: space-between; align-items: center; font-family: "Barlow Condensed", "Pretendard", monospace; font-size: 10px; font-weight: 800; letter-spacing: .06em; line-height: 1.05; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.gauge-head .gh-early { color: #ff8787; }
+.gauge-head .gh-mid { color: #ffe066; text-shadow: 0 0 8px rgba(255,224,102,.65); }
+.gauge-head .gh-late { color: #ff8787; }
+.gauge-track {
+  position: relative; height: 24px; border-radius: 13px; overflow: hidden;
+  background: linear-gradient(180deg, #0d2236 0%, #081524 100%);
+  border: 1px solid rgba(255,255,255,.20);
+  box-shadow: inset 0 2px 7px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.35), 0 3px 10px rgba(0,0,0,.35);
+}
+.gauge-zone { position: absolute; top: 0; bottom: 0; }
+.gauge-zone.miss { background: linear-gradient(180deg, rgba(255,86,86,.62), rgba(170,28,36,.72)); }
+.gauge-zone.miss.left { left: 0; width: calc(50% - var(--gw-good, 60%) / 2); }
+.gauge-zone.miss.right { left: calc(50% + var(--gw-good, 60%) / 2); right: 0; }
+.gauge-zone.good { background: linear-gradient(180deg, rgba(255,224,102,.52), rgba(214,168,38,.60)); }
+.gauge-zone.great { background: linear-gradient(180deg, rgba(255,184,92,.72), rgba(226,132,36,.80)); }
+.gauge-zone.perfect {
+  background: linear-gradient(180deg, #fff3b0 0%, #ffe066 34%, #63e6a8 100%);
+  box-shadow: 0 0 16px rgba(255,224,102,.95), inset 0 0 6px rgba(255,255,255,.85);
+  border-left: 1px solid rgba(255,255,255,.85); border-right: 1px solid rgba(255,255,255,.85);
+}
+.gauge-center-tick { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.82); box-shadow: 0 0 6px rgba(255,255,255,.9); pointer-events: none; }
+.gauge-marker {
+  position: absolute; top: -3px; bottom: -3px; width: 5px; margin-left: -2.5px; left: 0%;
+  background: #ffffff; border-radius: 3px;
+  box-shadow: 0 0 0 1.5px rgba(4,10,18,.85), 0 0 10px #fff, 0 0 18px rgba(255,224,102,.85);
+}
+.gauge-wrap.tired .gauge-marker { box-shadow: 0 0 0 1.5px rgba(4,10,18,.85), 0 0 10px #ffd166, 0 0 18px rgba(255,107,107,.9); }
+.gauge-labels { font-size: 9.5px; }
+.gauge-labels .gl-mid { color: #ffe066; }
+
+/* 투구 직후 결과 배지 — 구속 + 구종 + 판정 태그(하단 도크 바로 위) */
+.pitch-result {
+  position: absolute; left: 50%; bottom: 178px; z-index: 19; pointer-events: none;
+  transform: translate(-50%, 8px) scale(.94); opacity: 0;
+  padding: 5px 12px; border-radius: 999px; max-width: 94vw;
+  background: rgba(4,12,22,.88); border: 1px solid rgba(255,255,255,.24);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+  font-size: 12.5px; font-weight: 800; color: #eaf4ff; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  transition: opacity .14s ease, transform .14s ease;
+}
+.pitch-result.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.pitch-result b { font-family: "Barlow Condensed", monospace; font-size: 16px; font-weight: 800; color: #ffe066; margin-right: 1px; }
+.pitch-result em {
+  font-style: normal; font-weight: 900; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+  font-size: 11px; background: rgba(255,255,255,.09); color: #eaf4ff; border: 1px solid rgba(255,255,255,.18);
+}
+.pitch-result em.gold { background: rgba(255,224,102,.18); color: #ffe680; border-color: rgba(255,224,102,.65); }
+.pitch-result em.emerald { background: rgba(74,222,128,.16); color: #86efac; border-color: rgba(74,222,128,.6); }
+.pitch-result em.cyan { background: rgba(125,211,252,.16); color: #7dd3fc; border-color: rgba(125,211,252,.6); }
+.pitch-result em.amber { background: rgba(251,191,36,.16); color: #fcd34d; border-color: rgba(251,191,36,.6); }
+.pitch-result em.red { background: rgba(255,90,90,.2); color: #ff9f9f; border-color: rgba(255,90,90,.7); }
+.pitch-result.tone-gold { border-color: rgba(255,224,102,.7); }
+.pitch-result.tone-emerald { border-color: rgba(74,222,128,.6); }
+.pitch-result.tone-cyan { border-color: rgba(125,211,252,.6); }
+.pitch-result.tone-amber { border-color: rgba(251,191,36,.65); }
+.pitch-result.tone-red { border-color: rgba(255,90,90,.75); }
+
+@media (max-height: 480px) {
+  .pitch-btn { min-height: 40px; }
+  .pitch-btn .pb-name { font-size: 10px; }
+  .pitch-btn small { font-size: 10.5px; }
+  .pitch-btn .pb-rec { font-size: 6.5px; top: -6px; padding: 0 4px; }
+  .gauge-head { font-size: 8.5px; }
+  .gauge-track { height: 19px; border-radius: 10px; }
+  .gauge-labels { font-size: 8.5px; }
+  .pitch-result { font-size: 10.5px; padding: 3px 9px; }
+  .pitch-result b { font-size: 13px; }
+  .pitch-result em { font-size: 9px; padding: 0 4px; margin-left: 4px; }
+}
+@media (max-height: 480px) {
+  #dock-pitch.gauge-on .pitch-grid { display: none; }
+}

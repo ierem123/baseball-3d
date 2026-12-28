@@ -374,3 +374,53 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `data/patch-notes.js` v0.20 추가(v0.19 latest false) · `index.html` 버튼/부제 v0.20 · `ARCHITECTURE.md` 11장(이 문서).
 - 검증: `python3 /workspace/tmp/task21/verify21.py` **78 OK / 0 FAIL** — 실제 투구 시퀀스(6구: 다음 투구 대기·판정 후·타석 종료 잔상·새 타자 첫 투구 제거) · 마커 픽셀 색/번호/이중 링/잔상/단계별 표시/판정 라벨 · 정밀 송구 aim(×0.27·1.05s·FOV Δ1.80°·비네트 alpha 196·시간 호 축소·등급 색 4단계·pill·플래시/링/LASER! 배지) · 결과(PERFECT 40.1 vs OFF 33.3m/s·트레일 G/R 0.88/B/R 0.46 · MISS 6시드 high/low·트레일 0.30/0.24·실책 · GOOD · 타임아웃 63프레임 · OFF · 앉아서/피벗/도루 즉시 송구) · 토글/패치노트 모달 · 3뷰포트 레이아웃(390×844·844×390·1280×720 겹침/잘림 0). 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · esprima 23파일 ALL OK · pageerrors 0 · consoleErrors 0.
 - 백업: `/workspace/backups/baseball-3d_before_21st/` · git tag `v0.19-before-21st`.
+
+---
+
+## 12. 22차 — 투수 플레이 재미·손맛·연출 대폭 업그레이드 + 정밀 송구 카메라 회전 + 라이브 크래시 수정 (v0.21)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+
+### 0) 라이브 크래시 긴급 수정 (`ReferenceError: play is not defined`)
+- **`engine/rtts-chance-highlight.js` `rttsDiveRecoverTick`** — 다이빙이 끝나고 기상으로 넘어가는 분기에서 `!(play && play.kneelThrow)` 로 써 스코프에 없는 `play` 를 참조하던 것을 **`!(S.play && S.play.kneelThrow)`** 로 수정. RTTS 다이빙→기상 중 게임이 튕기던 원인.
+- 전 `.js` 24파일을 Python esprima AST 스코프 검사(`/workspace/tmp/task22/scope_check.py`)로 전수 확인 → 선언 없는 식별자 0건(수정 전 유일하게 `play` 2건만 검출).
+
+### 1) 포수 사인(미트 리드) 시스템
+- **`engine/gameplay-sim.js`** — `PITCH_MOVE_ICON`(구종별 무브먼트 아이콘) · `PITCH_FX_COL`(구종별 연출 색) · `SIGN_CELL_NAMES`/`SIGN_CHASE_NAMES` · **`makeCatcherSign()`**: 투수의 실제 `arsenal` 안에서 카운트·타자 성향에 맞춘 추천 구종 + 목표 코스(ABS 9분할 셀 0~8 또는 존 밖 유인구 5곳). `S.catcherSign = { pitch, x, y, cell, chase, chaseIdx, name }`. `beginAtBat()` 에서 `isPitchCtrl()` 이면 매 투구(타석)마다 새 사인 생성.
+- **`releaseUserPitch()`** — 사인 판정 `sign = { pitch(구종 일치), course(17cm 반경 안), dist, both }` 을 `S.pitchInfo.sign` 에 저장. 사인 일치+코스 완벽 → 헛스윙/약한 타구 유도 소폭 보정(`decideAiBatter`: `sign.both` 컨택률 ×0.89·타구질 ×0.84, 하나만 ×0.95) · RTTS 투수 커리어 XP `pitch_sign`(+제구 5)/`pitch_course`(+제구 3).
+- **`engine/scene-sync.js` `drawFxOverlay`** — 조준/게이지/윈드업 중 ABS 존 위에 은은한 펄스 **다이아몬드 + 미트 아이콘 타겟 마크**(`포수 사인` 라벨, 일반 코스 `#7cffcb` / 유인구 `#ffb454`, 월드 0.055m ≈ 화면 비례 크기).
+- **`ui/hud-comm.js`** — 구종 버튼에 `<em class="pb-rec">사인</em>` 배지(`.pitch-btn.rec`)로 추천 구종 표시(무시 가능, 100% 자유).
+- **`ui/career-core.js`** — `CAREER_XP_EVENTS` 에 `pitch_sign`(+5 제구) · `pitch_course`(+3 제구) 추가, `pitch_k` 를 `[["ctl", 8], ["brk", 10]]`(제구▲▲·구위▲▲)로 상향.
+
+### 2) 구종별 궤적(무브먼트) 미리보기
+- **`engine/gameplay-sim.js`** — **`pitchPreviewParams(key)`** (실제 구속·브레이크 계수 `0.95×(0.76+0.24·stamina)`·`careerStatMul("brk")` 로 `ax,ay,T`, **`breakX/breakY = 0.125·a·T²`** = 비행 중간 지점 직선 대비 휨) · **`pitchPreviewPoint(pr, aimX, aimY, s)`** (릴리스 `PITCH_PREVIEW {x0:0.30, y0:1.93, z0:MOUND_Z-0.55}` → `S.aim` 곡선).
+- **`engine/scene-sync.js`** — `drawFxOverlay` 에서 **점선 + 화살촉 곡선 화살표** (`PITCH_FX_COL`, 시작점 링, 구종명·횡/종 변화량 cm pill) 렌더 · `syncOverlays` 의 3D `aimDots` 도 같은 물리식·구종 색으로 갱신. 유인구 조준은 기존처럼 볼 존 바깥까지 자유롭게 허용(`setAimFromScreen` 클램프 -0.62~0.62 / 0.10~1.70).
+
+### 3) 손맛 릴리스 미터 대폭 업그레이드
+- **`index.html` · `assets/styles.css`** — 미터를 3색 강조 바(레드 `EARLY/LATE` 실투 존 · 앰버 GREAT · 옐로우 GOOD · **골드-에메랄드 PERFECT** + 발광 마커 · 중앙 틱 · `◀ EARLY / PERFECT / LATE ▶` 헤더)로 개편. 짧은 가로 화면(`max-height:480px`)에서는 게이지 구간에 구종 버튼을 숨겨(`#dock-pitch.gauge-on`) 존과 미터 공간을 확보.
+- **`engine/gameplay-sim.js`** — `finishGauge`: 큰 오차(EARLY/LATE `miss`)는 **`HANGER! 실투 주의`** 콜아웃 + `S.pitchFx { t0,dur,grade,hanger,x,y,key }`. `releaseUserPitch`: **등급 구속 보정** PERFECT +2km/h · GREAT +1 · GOOD 0 · 실투 −2 (기존 1.035 배율 대체) · **실투는 공이 가운데로 몰리는 리스크**(`tx→gauss×0.03`, `ty→0.92+gauss×0.04` 로 42% 수렴) · PERFECT 릴리스 스냅 사운드(`playSound("snap")`, `app-shell.js` 신규) + 4·16ms 바이브.
+- **`engine/scene-sync.js`** — `pitchFx` 플래시/링/배지(PERFECT 골드 pill · HANGER 레드 pill) · **구종별 볼 트레일 색**(`PITCH_TRAIL_RGB`: 포심 화이트-골드 · 투심 그린 · 슬라이더 시안 · 커브 블루 · 체인지업 에메랄드 · 포크 앰버), PERFECT 는 더 밝고 굵게(0.094 vs 0.064, 밝기 ×1.16).
+
+### 4) 타석 볼배합 정보 & 삼진·결과 연출
+- **`engine/gameplay-sim.js` `updatePitchFlight` 통과 지점** — 투수(user) 투구일 때 코너 판정(`edgeFrac ≤ 0.11`): PERFECT 코너 = **`PAINT!`** · 그 외 코너 = **`보더라인!`**, 존 밖 조준 후 타자 스윙(헛스윙·파울·약타구) = **`유인구 성공!`** 콜아웃 + 결과 태그.
+- **`ui/hud-comm.js`** — **`showPitchResult(html, tone, ms)` / `hidePitchResult()`**: `#pitch-result` 배지를 하단 도크 바로 위에 팝업(구속 km/h + 구종 + `PAINT!` · `보더라인!` · `포수 사인 일치!` · `포수 미트 정확!` · `유인구 성공!` · `HANGER!` 태그). `index.html` `#pitch-result` · `app-shell.js` `ui.pitchResult`.
+- **`engine/gameplay-sim.js` `resolveStrike` (3스트라이크)** — 투수 플레이(`isPitchCtrl()`)에서 `S.kFx { t0, dur:1.20, whiff, kind:"K"|"ꓘ" }` + `S.shake 16` + `ENG.fovKick −3.6` + 바이브. `drawFxOverlay` 가 **큰 K(헛스윙 골드)/ꓘ(루킹 블루) 팝 배지 + 슬램 링 + 화면 플래시 + `헛스윙 삼진!`/`루킹 삼진!` 태그** 렌더. 커리어 XP `pitch_k` 팝업(제구▲▲·구위▲▲).
+- **ABS 자국** — 21차 `S.pitchMarks`/`pitchMarksPrev` 가 투수 모드에서도 그대로 누적(무변경), 3구 연속 투구 후 노랑/초록 자국·번호 픽셀 검증.
+
+### 5) 투수 시점 카메라 · 구종 버튼 UX
+- **`engine/objects-camera.js` `pitchCamGoal(pr)`** (공용) — 마운드 뒤 센터에서 ABS 존을 **화면 42% 높이**(짧은 가로 39%)에 크게 담고(뷰포트 비율별 `fov0`: 세로 8.4° / 가로·데스크톱 6.9°), 투구 중 `pr 0→1` 로 부드럽게 푸시인(거리 45.6→39.4/40.6m, fov→7.6/9.4°). 투수 머리가 존 아래(56% 높이)에 오도록 카메라 높이를 fov·거리에서 역산. `computeCameraGoal`(pitch 모드)과 `rttsComputeCameraGoal`(RTTS 투수) 모두 이 함수 사용.
+- **`ui/hud-comm.js` `buildPitchGrid/updatePitchGrid`** — 구종명 + 무브먼트 아이콘(`↑↘→⤵↓⇊`, `PITCH_FX_COL` 색) + 예상 구속 + 추천 `사인` 배지. 15차 KBO 실제 투수 `arsenal` 한정 규칙 유지(양현종 #54: four/slider/change/curve 외 버튼 숨김·추천 0·비보유 구종 선택 시 자동 보정).
+- **`engine/test-hooks.js`** — `__BB.pitch22` (`sign/makeSign/preview/previewAll/info/result/resultDom/kFx/pitchFx/gradeOf/cam/camGoal/btnInfo/setSituation/hideResult`).
+
+### 6) 정밀 송구 카메라 자동 회전 (유진님 추가 요구)
+- **`engine/rtts-defense.js` `rttsAimCamGoal(hx, hz, tx, tz, out)`** — 내 선수 등 뒤 3/4 어깨너머(뒤 5.0~5.4m, 높이 3.05~3.5m, 옆 11~14°)에서 **카메라→타겟 베이스(레티클 기준 y=1.0) 수평 방향을 시선 축**으로 잡아 베이스가 항상 가로 정중앙에 오게 하고, 세로는 상단 HUD·안내 pill 여백(`aimSafeTop` + `rttsAimRmax`)을 피한 화면 46% 높이에 베이스를 둔다.
+- **`rttsComputeCameraGoal`** — `S.rttsAim` 이면 선택한 베이스(`basePos(am.base)`)로, `stage windup/throw` 이고 `holder === 내 선수` 면 실제 송구 목적지(`throwDestPos`, 컷오프 포함)로 같은 시선을 유지(비행 중 추적). `rttsCamDragAllowed` 는 조준 중 수동 드래그를 막는다.
+- **`engine/objects-camera.js` `updateCamera`** — `S.rttsAim` 중 `followSpd = 18/s`, **`engine/game-loop.js` `tick`** 은 조준 중 카메라에 실시간 `_rawDt` 를 넘겨 슬로우 모션(×0.27)과 무관하게 **실시간 0.08~0.10초 만에 수렴**. 검증에서 SS→1B / CF→Home / 2B→1B 모두 베이스가 화면 (0.5, 0.453), `clamped=false`(왼쪽 구석 화살표 없음), 레티클 Δ0px, yawErr <0.3°.
+- **`engine/test-hooks.js`** — `__BB.precise22` (`aimCam/yawErr/goalFor`).
+
+### 7) 패치노트·문서·검증
+- `data/patch-notes.js` v0.21 추가(v0.20 `latest:false`) · `index.html` 버튼/부제 v0.21 · `ARCHITECTURE.md` 12장(이 문서).
+- 검증: `python3 /workspace/tmp/task22/verify22.py` → **100 OK / 0 FAIL** — 사인 표시·배지·일치/불일치/코스 완벽/보너스 통계/XP · 궤적 6구종 변화 벡터 실측(슬라이더 횡 +13cm, 커브 낙차 −25cm, 포심 +1cm) 및 점선 픽셀 · 미터 PERFECT(+2km/h·PAINT!)·GOOD·GREAT(보더라인!)·MISS(HANGER 몰림) 및 구종별 트레일 색 · 유인구 성공! · 3구 ABS 자국 누적(노랑/초록 픽셀) · K/ꓘ 팝 배지 픽셀 + 커리어 XP(제구▲▲·구위▲▲ / 사인 제구▲) · 양현종 arsenal 4종 한정 · 정밀 송구 카메라 회전 3종+모바일 2뷰포트 · 다이빙→기상 pageerrors 0(정적·동적) · 3뷰포트 겹침/잘림 0.
+- 스크린샷 `/workspace/tmp/task22/shots/`: `pitch_aim_1280.png` · `pitch_meter_1280.png` · `pitch_abs_3marks_1280.png` · `pitch_strikeout_1280.png` · `pitch_mobile_land.png` · `pitch_meter_land.png` · `pitch_aim_port.png` · `precise_ss_to_1b_1280.png` · `precise_cf_to_home_1280.png` · `precise_2b_to_1b_1280.png` · `precise_ss_to_1b_land.png` · `precise_cf_to_home_port.png`.
+- 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · esprima 24파일 ALL OK · AST 스코프 unresolved 0 · pageerrors 0 · consoleErrors 0.
+- 백업: `/workspace/backups/baseball-3d_before_22nd/` · git tag `v0.20-before-22nd` (7319fce).

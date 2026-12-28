@@ -1054,6 +1054,46 @@ function rttsAimCommit() {
   rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, aimAcc: ac.acc, aimGrade: ac.grade });
 }
 function rttsAimRmax() { return 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35); }
+// 22차: 정밀 송구 카메라 구도 — 내 선수 등 뒤 3/4 어깨너머에서 타겟 베이스를 화면 중앙~상단에 두는 시점 계산.
+//   카메라→베이스(레티클 기준 높이 y=1.0) 수평 방향을 시선 축으로 잡아 베이스가 항상 가로 중앙에 오게 하고,
+//   세로 위치는 상단 HUD·안내 pill 여백을 피한 뒤(가능하면 화면 46%)에 자동으로 맞춘다.
+function rttsAimCamGoal(hx, hz, tx, tz, out) {
+  const vw = (typeof W !== "undefined" && W) ? W : 960, vh = (typeof H !== "undefined" && H) ? H : 600;
+  const aspect = vw / Math.max(1, vh);
+  const isPort = aspect < 0.8, isShort = vh <= 500;
+  let dx = tx - hx, dz = tz - hz, D = Math.hypot(dx, dz);
+  if (D < 0.6) { dx = -hx; dz = -hz; D = Math.hypot(dx, dz) || 1; }
+  const ux = dx / D, uz = dz / D;
+  const back = isPort ? 5.4 : (isShort ? 5.0 : 5.3);
+  const camY = isPort ? 3.5 : (isShort ? 3.05 : 3.3);
+  const side = isPort ? 0.20 : 0.24;   // 등 뒤 3/4 어깨너머(약 11~14°)
+  const rx = uz, rz = -ux;            // 진행 방향 오른쪽
+  const off = back * Math.tan(side);
+  const eye = { x: hx - ux * back + rx * off, z: hz - uz * back + rz * off };
+  clampToStadium(eye);
+  if (eye.z < -11.5) eye.z = -11.5;
+  // 카메라 → 베이스(레티클 기준점 y=1.0) 수평 방향을 시선 축으로 → 베이스가 가로 정중앙
+  const bx = tx - eye.x, bz = tz - eye.z, Dh = Math.hypot(bx, bz) || 1;
+  const dirX = bx / Dh, dirZ = bz / Dh;
+  const fov = isPort ? 52 : (isShort ? 50 : 48);
+  // 세로: 상단 HUD·안내 pill(위)·하단 pill 여백을 피한 화면 y(px) — 가능하면 46% 높이
+  const R = rttsAimRmax();
+  const topSafe = (typeof aimSafeTop === "function") ? aimSafeTop() : 0;
+  const mT = Math.max(R * 1.27 + 44, topSafe + R * 1.27 + 36);
+  const mB = R * 1.27 + 38;
+  const yPx = clamp(vh * 0.46, mT + 3, Math.max(mT + 3, vh - mB - 3));
+  const yf = yPx / vh;
+  const halfF = Math.tan(fov * Math.PI / 360);
+  const NDCy = 1 - 2 * yf;
+  const depB = Math.atan2(camY - 1.0, Dh);
+  const depA = depB + Math.atan(NDCy * halfF);
+  const L = clamp(Dh * 0.55, 6, 30);
+  const lookY = camY - L * Math.tan(depA);
+  out.px = eye.x; out.py = camY; out.pz = eye.z;
+  out.tx = eye.x + dirX * L; out.ty = lookY; out.tz = eye.z + dirZ * L;
+  out.fov = fov;
+  return out;
+}
 // 21차: 화면 상단 HUD(.top-ui)가 차지하는 높이 — 레티클과 위쪽 안내 텍스트가 HUD 에 가리지 않게 예약(0.3초 캐시)
 let _aimSafeTopKey = "", _aimSafeTopVal = 0, _aimSafeTopAt = 0;
 function aimSafeTop() {
@@ -1268,6 +1308,7 @@ const RTTS_CAM_RETURN = 2.8;      // 자동 추적으로 돌아오는 감쇠 속
 function rttsCamDragReset() { rttsCamDrag.yaw = 0; rttsCamDrag.pitch = 0; rttsCamDrag.pid = null; rttsCamDrag.active = false; rttsCamDrag.holdT = 0; rttsCamDrag.playRef = null; }
 function rttsCamDragAllowed() {
   if (S.mode !== "rtts" || S.paused || titleActive) return false;
+  if (S.rttsAim) return false;   // 22차: 정밀 송구 조준 중에는 카메라가 타겟 베이스를 자동으로 비추므로 수동 드래그 회전을 막는다
   if (typeof document !== "undefined" && document.body && document.body.classList && document.body.classList.contains("hl-skip-on")) return false;
   // RTTS 투수: 조준/게이지 구간의 화면 탭은 기존 투구 입력이라 드래그 회전을 쓰지 않는다
   if (isRttsP() && (S.phase === "aim" || S.phase === "gauge")) return false;
@@ -1341,22 +1382,9 @@ function rttsComputeCameraGoal() {
   const ent = rttsEntity() || { x: 0, z: 0, yaw: 0 };
   const inPlay = S.phase === "play" && p && p.kind === "hit" && !p.ended;
   if (pos === "P" && !inPlay) {
-    if (S.phase === "pitch" && S.pitchInfo) {
-      const pr = clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1);
-      camGoal.px = 0; camGoal.py = 4.55 - pr * 0.45; camGoal.pz = 45.6 - pr * 9.0;
-      camGoal.tx = 0.02; camGoal.ty = -0.94 + pr * 1.57; camGoal.tz = -0.4;
-      camGoal.fov = 10.6 - pr * 2.0;
-    } else if (S.phase === "windup") {
-      const w = clamp((S.pitchAnim || 0) / PITCH_RELEASE_A, 0, 1);
-      camGoal.px = 0; camGoal.py = 4.55 + w * 0.18; camGoal.pz = 45.6 - w * 1.6;
-      camGoal.tx = 0.02; camGoal.ty = -0.94; camGoal.tz = -0.4;
-      camGoal.fov = 10.6 - w * 0.5;
-    } else {
-      const breathe = Math.sin(S.t * 0.9) * 0.04;
-      camGoal.px = 0; camGoal.py = 4.55 + breathe; camGoal.pz = 45.6;
-      camGoal.tx = 0.02; camGoal.ty = -0.94; camGoal.tz = -0.4;
-      camGoal.fov = 10.6;
-    }
+    // 22차: 투수 시점 카메라 공용 함수(화면 42%에 ABS 존 · 투구 중 부드러운 푸시인)
+    const pr = (S.phase === "pitch" && S.pitchInfo) ? clamp((MOUND_Z - b.z) / (MOUND_Z - PLATE_Z), 0, 1) : 0;
+    pitchCamGoal(pr);
     return;
   }
   if (pos === "C" && !inPlay) {
@@ -1483,6 +1511,18 @@ function rttsComputeCameraGoal() {
     camGoal.fov = chFov;
     p._ofLast = { toA: p._ofToA, back: chBack, hgt: chHgt, fov: chFov, lx: camGoal.tx, ly: camGoal.ty, lz: camGoal.tz, side: sideNow };
     return;
+  }
+  // ── 22차: 정밀 송구 조준 — 카메라가 내 선수 등 뒤 3/4에서 타겟 베이스 방향으로 빠르게 회전(베이스 중앙 조준) ──
+  if (inPlay && p && p.kind === "hit" && S.rttsAim) {
+    const tb = basePos(S.rttsAim.base);
+    rttsAimCamGoal(hx, hz, tb.x, tb.z, camGoal);
+    p._ofLast = null; p._ofHand = null;
+    return;
+  }
+  // ── 22차: 송구 확정 후 공이 날아가는 동안(윈드업·비행)도 같은 타겟 베이스 시선으로 부드럽게 추적 ──
+  if (inPlay && p && p.kind === "hit" && !p.foul && !p.foulContact && !p.hr && (p.stage === "windup" || p.stage === "throw") && p.holder === myIdx) {
+    const td = throwDestPos(p);
+    if (td) { rttsAimCamGoal(hx, hz, td.x, td.z, camGoal); p._ofLast = null; p._ofHand = null; return; }
   }
   // 14차: 외야 뜬공을 내가 잡은 직후(caught · after) — 포구 줌아웃의 '등 뒤 3/4' 시선을 그대로 유지한다.
   //   (예전엔 _ofHand 0.62초 오비트가 카메라를 홈 방향 기준 위치로 돌려 — 깊은 타구에서 선수 얼굴이 드러났다)

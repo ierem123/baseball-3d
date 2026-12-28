@@ -163,6 +163,9 @@
     <div class="banner-sub" id="banner-sub"></div>
   </div>
 
+  <!-- 22차: 투구 직후 결과 배지 (구속 + 구종 + PAINT!/유인구 성공!/포수 미트 정확!) -->
+  <div class="pitch-result" id="pitch-result" aria-live="polite"></div>
+
   <div class="dock" id="dock-bat">
     <div class="comm-wrap" id="comm-wrap">
       <div class="comm-ticker" id="comm-ticker">
@@ -187,13 +190,17 @@
   <div class="dock hidden" id="dock-pitch">
     <div class="pitch-grid" id="pitch-grid"></div>
     <div class="gauge-wrap" id="gauge-wrap">
+      <div class="gauge-head"><span class="gh-early">◀ EARLY</span><span class="gh-mid">PERFECT</span><span class="gh-late">LATE ▶</span></div>
       <div class="gauge-track">
+        <div class="gauge-zone miss left"></div>
         <div class="gauge-zone good"></div>
         <div class="gauge-zone great"></div>
         <div class="gauge-zone perfect"></div>
+        <div class="gauge-zone miss right"></div>
+        <div class="gauge-center-tick"></div>
         <div class="gauge-marker" id="gauge-marker"></div>
       </div>
-      <div class="gauge-labels"><span>빠름</span><span class="gl-mid">PERFECT 구간에서 탭!</span><span>느림</span></div>
+      <div class="gauge-labels"><span>빠름</span><span class="gl-mid">골드-에메랄드 PERFECT 구간에서 탭!</span><span>느림</span></div>
     </div>
     <div class="dock-hint" id="pitch-hint">존을 탭해 코스를 정하고 [투구] → 게이지 초록 구간에서 탭!</div>
     <button class="action-btn" id="pitch-action-btn">⚾ 투구!</button>
@@ -339,13 +346,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.20</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.21</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.20</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.21</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
