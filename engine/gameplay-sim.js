@@ -1276,11 +1276,8 @@ function startBattedBall(params) {
   // punchier, differentiated freeze-frame: PERFECT/barrel 0.095s · GREAT/solid 0.055s · GOOD 0.025s · foul 0.015s
   hitStop = tier === "barrel" ? 0.095 : (tier === "great" ? 0.055 : (tier === "good" ? 0.025 : 0.015));
   S.shake = clamp(params.exit * (tier === "barrel" ? 0.30 : (tier === "great" ? 0.22 : 0.14)), 1.8, 13.5);
-  spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffd166", params.barrel ? 30 : 16);
-  if (params.barrel) spawnParticles(b.x, Math.max(0.3, b.y), b.z, "#ffffff", 14);
-  // directional spark streak burst flying along the batted-ball vector
-  if (tier !== "foul") spawnHitSparks(b, params, tier);
-  if (tier === "barrel" || tier === "great") ENG.flashState = { t: 0, x: b.x, y: Math.max(0.45, b.y), z: b.z, size: tier === "barrel" ? 1.28 : 0.72, barrel: tier === "barrel", tier: tier };
+  // 32차: 타격 임팩트 스파크/불꽃/화이트 플래시 제거 (유진님 "스파크 같은거 없애") — 파티클·스파크 선·컴택트 플래시 모두 0
+  // (hitStop·S.shake·사운드·진동·공 궤적 트레일은 그대로 유지)
   // bat at the flush-contact keyframe (swProg 0.42) on impact, then follow through
   S.batSwing = 0.542; S.batRecover = 0; S.swingToContact = 0; S.swingRate = 0;
   onBattedBallFx(params, kmh);

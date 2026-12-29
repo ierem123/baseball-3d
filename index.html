@@ -362,13 +362,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.29</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.30</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.29</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.30</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -554,6 +554,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 <script src="engine/app-shell.js"></script> <!-- 앱 셸 — DOM 참조·사운드·뷰포트/카메라 공유 상태·기본 상수/수식 -->
 <script src="ui/hud-comm.js"></script> <!-- 인게임 HUD — 배너/콜아웃·KBO 문자 중계·추측 패드·구종 버튼·점수판 갱신 -->
 <script src="engine/gameplay-sim.js"></script> <!-- 야구 시뮬레이션 핵심 — 투구·타격·물리·판정 -->
+<script src="engine/throw-styles.js"></script> <!-- 32차: 상황별 송구 모션·물리·리그 성향(고교/KBO/MLB) 테이블 + 선택기 -->
 <script src="engine/fielding-play.js"></script> <!-- 볼 인 플레이 — 수비 AI·송구·포구·주루·플레이 판정 -->
 <script src="engine/game-loop.js"></script> <!-- 이닝/경기 종료 처리 + 메인 tick -->
 <script src="engine/core-scene.js"></script> <!-- Three.js 씬·구장(챔피언스 필드)·절차 텍스처·파티클 -->

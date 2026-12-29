@@ -923,6 +923,23 @@ function rttsStartThrow(idx, base, opts) {
   const tpB = basePos(base);
   const ddx = tpB.x - f.x, ddz = tpB.z - f.z; const td = Math.hypot(ddx, ddz) || 1;
   const assistThrow = !!(S.mode === "rtts" && play.rttsAssist && (base === 3 || base === 4));
+  // 32차: 상황별 송구 스타일 — 거리 · 이동 방향(역동작) · 포지션 · 급함 · 리그 성향
+  {
+    const mvx = f.vx || 0, mvz = f.vz || 0;
+    const toward = (mvx * ddx + mvz * ddz) / td;
+    const moving = Math.hypot(mvx, mvz) > 0.8 || !!f._rttsMove;
+    const dHome = Math.hypot(f.x - (f.hx != null ? f.hx : f.x), f.z - (f.hz != null ? f.hz : f.z));
+    const dpFeed = !!(play.rttsPivot && play.rttsPivot.feeder === idx && !play.rttsPivot.received);
+    play.throwStyle = pickThrowStyle({
+      idx: idx, dist: td, inf: inf,
+      urgent: !!opts.prebuffered || !!opts.fromGetup || !!opts.pivot || dpFeed,
+      pivot: dpFeed, dpFeed: dpFeed,
+      fromGround: !!opts.ground || !!(play.groundScoop && play.groundScoop.owner === idx),
+      chaseDist: dHome, reverse: toward < -1.2 && dHome > 3.0, backhand: toward < -1.2 && dHome > 3.0,
+      close: td <= 5.4, moving: moving && toward > 0.5 && !!opts.ground,
+      forced: opts.kneelThrow ? "threequarter" : null
+    });
+  }
   let windup = 0.36, factor = 0.98;
   if (opts.pivot) {
     // 3차: 병살 피벗 — 2루에서 공을 받자마자(또는 선입력 시 더 빠르게) 1루로 피벗 송구
@@ -1836,7 +1853,7 @@ function syncRttsCatcherActive(now, dtc) {
     cFadeFrom = c._wcSnap; cFadeW = kC * kC * (3 - 2 * kC);
     if (kC >= 1) { c._wcSnap = null; c._wcT = null; }
   }
-  poseFielder(cat, pose, { arm: armVal, dive: diveT, now: now, seed: 5.3, dt: dtc, runPhase: runPhase, stride: stride, infield: infieldThrow, gaze: gaze, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && pl.groundScoop ? pl.groundScoop.tl : null, entry: scoopEntry, hipSep: groundThrow ? 0.85 : 0.20, windupDur: pl.windupDur || 0.36, fadeFrom: cFadeFrom, fadeW: cFadeW });
+  poseFielder(cat, pose, { arm: armVal, dive: diveT, now: now, seed: 5.3, dt: dtc, runPhase: runPhase, stride: stride, infield: infieldThrow, throwStyle: (pose === "throw" || pose === "ground_throw") && pl.throwStyle ? pl.throwStyle : null, gaze: gaze, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && pl.groundScoop ? pl.groundScoop.tl : null, entry: scoopEntry, hipSep: groundThrow ? 0.85 : 0.20, windupDur: pl.windupDur || 0.36, fadeFrom: cFadeFrom, fadeW: cFadeW });
   if (cat.handLocalL) { rigWorld(cat, cat.handLocalL[0], cat.handLocalL[1], cat.handLocalL[2], _V7); c._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; cat._gloveW = c._gloveW; }
   if (cat.handLocalR) { rigWorld(cat, cat.handLocalR[0], cat.handLocalR[1], cat.handLocalR[2], _V7); c._handW = { x: _V7.x, y: _V7.y, z: _V7.z }; cat._handW = c._handW; }
 }

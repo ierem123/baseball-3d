@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────
 let hitStop = 0;
 const particles = [];
+// 32차: 호출부에서 스파크/화이트 글로우 파티클을 쓰지 않도록 인자 방어(흙·잔디 먼지 등 무광 파티클은 기존 그대로)
 function spawnParticles(x, y, z, color, count) {
   count = Math.max(1, Math.round(count * ((typeof perf !== "undefined" && perf.particleK) || 1)));
   for (let i = 0; i < count; i++) {
@@ -76,34 +77,13 @@ function updateParticles(dt) {
     if (p.life <= 0) particles.splice(i, 1);
   }
 }
-// ── contact spark streaks: tight directional burst along the batted-ball vector ──
+// ── contact spark streaks: 32차 제거 — 유진님 "스파크 같은거 없애" ──
+//   타격 임팩트·포구 순간 튀던 흰 스파크 선(LineSegments)을 더 이상 만들지 않는다. 함수는 호환용으로 남기고 항상 빈 목록.
 function spawnHitSparks(b, params, tier) {
-  if (!ENG.sparkList) return;
-  const n = Math.max(3, Math.round((tier === "barrel" ? 30 : (tier === "great" ? 16 : 8)) * ((typeof perf !== "undefined" && perf.particleK) || 1)));
-  const v = Math.hypot(b.vx, b.vy, b.vz) || 30;
-  const dx = b.vx / v, dy = b.vy / v, dz = b.vz / v;
-  for (let i = 0; i < n; i++) {
-    const sp = (tier === "barrel" ? 9 : 5) + Math.random() * 11;
-    const jx = (Math.random() - 0.5) * 0.55, jy = (Math.random() - 0.5) * 0.55, jz = (Math.random() - 0.5) * 0.55;
-    let ux = dx + jx, uy = dy + jy, uz = dz + jz; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    ENG.sparkList.push({
-      x: b.x, y: Math.max(0.25, b.y), z: b.z,
-      vx: ux * sp + b.vx * 0.30, vy: uy * sp + b.vy * 0.30 + 1.4, vz: uz * sp + b.vz * 0.30,
-      life: 0.16 + Math.random() * 0.16,
-      hot: Math.random() < (tier === "barrel" ? 0.55 : 0.3)
-    });
-  }
-  if (ENG.sparkList.length > 120) ENG.sparkList.splice(0, ENG.sparkList.length - 120);
+  if (ENG.sparkList && ENG.sparkList.length) ENG.sparkList.length = 0;   // 나머지가 있어도 즉시 비운다
 }
 function updateHitSparks(dt) {
-  const list = ENG.sparkList; if (!list) return;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const s = list[i];
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-    s.vy -= 6.5 * dt; s.vx *= 1 - 1.6 * dt; s.vz *= 1 - 1.6 * dt;
-    s.life -= dt;
-    if (s.life <= 0) list.splice(i, 1);
-  }
+  const list = ENG.sparkList; if (list && list.length) list.length = 0;   // 스파크 0 — 남은 조각도 즉시 제거
 }
 
 // ═════════════════════════════════════════════════════════════════

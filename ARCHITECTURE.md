@@ -848,3 +848,45 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 
 - `engine/test-hooks.js`: 신규 **`__BB.present31`** (`walkup/walkupSkip/replay/replaySkip/replayTrigger/buf/barText/barOn/uiOn/badgeText/cam/aimZone/precision/kindOf`).
 - `data/patch-notes.js` 최상단 **v0.29**(8항목 · v0.28 `latest:false`) · `index.html` 타이틀 버전/부제 `v0.29` · `index.html` 새 DOM `#walkup-bar`·`#replay-ui` · `assets/styles.css` 31차 스타일 블록 · 새 스크립트 `engine/present.js`.
+
+## 21. 32차 — 상황별 송구 모션·물리 대개편 + 스파크 제거 (v0.30)
+
+> 새 파일 **`engine/throw-styles.js`** (gameplay-sim.js 다음 · fielding-play.js 앞 로드). 새 3D 메시/머티리얼 0 — 순수 리깅 키프레임·파라미터·수치.
+> 작업 전 2중 백업: git 태그 **`v0.29-before-throw-rework`**(bfd1dc9) · 폴더 **`/workspace/backups/baseball-3d_before_32nd`**.
+
+### 1) 송구 스타일 8종 — `engine/throw-styles.js`
+- `THROW_STYLE_INFO` · `THROW_STYLE_IDS` · `THROW_STYLE_TUNE`(aimAdj·bounceFrac) · `pickThrowStyle(ctx)` → `{ id, name, slot, tag, glove, league, bounce, bounceFrac, aimAdj }`.
+  | id | 이름 | 슬롯 | 트리거 |
+  |---|---|---|---|
+  | `overhand` | 오버핸드 | 1.00 | 외야(4~6)·태그업·컷오프 1차 — 크로우홉 장거리 (기존 외야 테이블 그대로) |
+  | `threequarter` | 하이 쓰리쿼터 | 0.72 | 내야 정석·여유 (기존 INF 테이블 그대로) |
+  | `shortarm` | 숏암 퀵 | 0.62 | 급한 내야(`urgent`) — 백스윙 축소·귀 옆 작은 원 |
+  | `sidearm` | 사이드암 | 0.25 | 병살 피드·횡이동 — 로우 슬롯(어깨~허리 높이) |
+  | `running` | 러닝 스로우 | 0.30 | 전진 대시 땅볼(`fromGround && chaseDist≥1.8` 또는 이동) — 사이드암 슬롯+전방 기울기+runPhase 발놀림 |
+  | `jump` | 점프 스로우 | 0.85 | 깊은 역동작(`dist≥22 && reverse/backhand`) — 리그 확률 |
+  | `toss` | 언더핸드 토스 | 0.00 | 근거리 피드(`dist≤10.5` 피벗·커버·땅볼) — 로우→하이 |
+  | `flip` | 글러브 플립 | 0.00 | 초근거리(`dist≤5.4`) — 리그 확률, 글러브째 토스 |
+- 리그 성향 `THROW_LEAGUE`: **hs** special 0.08 · bounce 0.52 · speed 0.95 · flip 0.06 / **kbo** 0.18 · 0.30 · 1.00 · 0.18 / **mlb** 0.40 · 0.08 · 1.06 · 0.34. 비커리어('바로 한 판')는 kbo 기본값(×1.00 → 기존 밸런스 유지).
+- 호출 지점: `fielding-play.js` `beginThrow`(AI 땅볼·담장 직격) · **플라이 태그업 송구**(외야=`overhand`·내야 정석/숏암, 원바운드 후보) · **컷오프 릴레이**(컷오프맨 → 베이스) · **2루 포스 피벗 → 1루 중계**(피벗 확률) · `rtts-defense.js` `rttsStartThrow`(RTTS — 이동 방향·dHome·피드·역동작·kneel 강제 정석).
+
+### 2) 모션 — `engine/poses-anim.js`
+- `throw` 포즈: 기존 INF/외야 테이블 위에 스타일 델타만 적용 — `THROW_SIDE_RELR/EHINTR`(사이드·러닝), `THROW_SHORT_RELR/EHINTR`(숏암), `jump`(0.30~0.55 공중 → prog 1.00 릴리스까지 체공 → 1.04~1.24 착지: hipY +0.30·발 y +0.16/0.24·toe point), torso 코일 축소·러닝 lean +0.11.
+- **`throwSpecialPose(id, sp)`**(신규): `toss`(오른손 로우→하이·글러브 왼쪽 뒤로 빼기) · `flip`(왼손 글러브 채어 올림·오른손 몸 옆) 전용 저자세 포즈(절대 로컬 좌표, 배열 복사 반환).
+- `ground_throw` 포즈(땅볼 scoop→송구): `reachClamp` 뒤 스타일 변형 — toss/flip 은 gather(`TL.xferB`) 이후 경로를 낮은 토스 궤적으로 덮어쓰기, sidearm/running 은 손 높이를 어깨 쪽으로 압축+바깥으로, shortarm 은 백스윙 z 축소, jump 는 공중 lift(+0.28).
+- `scene-sync.js`: `poseFielder` 에 `throwStyle` 전달(필더·투수·RTTS 포수), `running` 은 송구 내내 runPhase 발놀림. `rtts-defense.js` `syncRttsCatcherActive` 도 동일.
+
+### 3) 물리·궤적 — `engine/fielding-play.js`
+- `releaseThrow`: `spd *= league.speed`(beginThrow `throwEtaTo` 도 같은 배율 → ETA·판정 일관). 스타일 `aimAdj` 로 도착 높이 보정(사이드·러닝 −0.09 · 점프 −0.12 · 숏암 −0.05 · 토스 +0.22 · 플립 +0.10).
+- **원바운드 송구**: `overhand`(42m+)·`jump`(26m+) 리그 확률 → `play.throwBounce={frac:0.72/0.76}`. 총 비행시간 `tt` 는 그대로 두고 `t1=tt*frac` 지점에서 `b.y<=0.14` → 반발 0.62·감속 0.90 (updatePlay throw 스테이지) 후 목표로. 도착 시각·아웃/세이프 불변.
+- **글러브 플립**: `placeHeldBall` — `throwStyle.glove` 면 공을 오른손으로 옮기지 않고 `pickupStart → _gloveW` 로 붙여 릴리스(글러브 손에서 실제로 떠남). 땅볼 scoop 경로(`groundScoop.owner`)에서도 flip 이면 attach 이후 줄곧 `_gloveW` 에 고정(오른손 전환 없음). 일반 스타일은 기존처럼 `_handW/_gloveW` 실제 손 위치에서 릴리스.
+- `resolveThrowArrival` 시작에서 `play.throwBounce=null`. `beginThrow` 시작에서 `throwBounce/throwStyle` 초기화.
+
+### 4) 스파크/번쩍임 제거 (유진님 "스파크 같은거 없애")
+- `gameplay-sim.js` 타격 임팩트: 골드/화이트 `spawnParticles`·`spawnHitSparks`·`ENG.flashState` 제거 (hitStop·S.shake·사운드·진동·공 트레일 유지).
+- `core-scene.js`: `spawnHitSparks` no-op · `updateHitSparks` 목록 비움. `scene-sync.js`: `syncSparks` 항상 drawRange 0·visible false, 컴택트 flash 블록 항상 off.
+- `fielding-play.js` 담장 직격: 골드 스파크 파티클·플래시 제거(무광 `spawnWallDust` 유지).
+
+### 5) 테스트 훅 · 패치노트 · 문서 · 검증
+- `engine/test-hooks.js`: **`__BB.throw32`** (`leagues/styles/tune/leagueKey/leagueSpeed/pick/sample/play/ball/pose/poseGround`).
+- `data/patch-notes.js` 최상단 **v0.30**(2026.12.29 · latest · 7항목, v0.29 `latest:false`) · `index.html` 버전/부제 `v0.30` · `index.html` 새 스크립트 `engine/throw-styles.js`.
+- 검증: `python3 /workspace/tmp/task32/verify32.py` · 회귀 `verify17_fly.py` · `verify31_adapted32.py` · 스크린샷 `/workspace/tmp/task32/shots/`.

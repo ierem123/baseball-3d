@@ -182,6 +182,11 @@ function syncFielders(now, dt) {
           f.runPh = (f.runPh || 0) + (dt || 0.016) * 13.0;
           runPhase = f.runPh + i * 1.3;
         }
+        // 32차: 러닝 스로우 — 달리는 발놀림을 송구 내내 유지
+        if (p.throwStyle && p.throwStyle.id === "running" && runPhase == null) {
+          f.runPh = (f.runPh || 0) + (dt || 0.016) * 11.0;
+          runPhase = f.runPh + i * 1.3;
+        }
         pose = "throw";
         infieldThrow = !!p.quickThrow;
         // where the head has to look (relative to the body draw heading) to stay on the throw target while the body pivots
@@ -436,7 +441,7 @@ function syncFielders(now, dt) {
       const closeK = clamp(1 - bdS / 13, 0, 1);
       recvStretch = (f.receiveT > 0) ? closeK * clamp(f.receiveT / 0.40, 0, 1) : closeK * closeK * 0.55;
     }
-    poseFielder(rig, pose, { arm: armVal, dive: diveT, diveReady: diveReady, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, gloveUp: gloveUpRun, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW, fadeLegs: !(pose === "run" && spdNow > 0.20) });   // 17차: 달리기 중엔 cross-fade에서 다리(하체)만 빼고 상체·팔만 블렌드 — 다리 얼어붙은 이동 0
+    poseFielder(rig, pose, { arm: armVal, dive: diveT, diveReady: diveReady, tagUp: pose === "dive" && !!p && !!p.diveTag, now: now, seed: i * 1.7, dt: dt, runPhase: runPhase, stride: stride, infield: infieldThrow, throwStyle: (pose === "throw" || pose === "ground_throw") && p && p.throwStyle ? p.throwStyle : null, holdBlend: holdBlend, holdPose: holdPose, recvRetime: recvRetime, stretch: recvStretch, gaze: ((pose === "throw" && infieldThrow) || pose === "ground_throw") ? gazeOff : runGaze, gazePitch: runGazePitch, gazeLim: runGazeLim, gloveUp: gloveUpRun, tag: tagProg, groundScoop: groundThrow, scoopBall: scoopBall, scoopTl: groundThrow && p && p.groundScoop ? p.groundScoop.tl : null, entry: scoopEntry, prevPose: rig._localPose, hipSep: groundThrow ? 0.85 : 0.20, catchRetime: catchRetime, windupDur: (p && p.windupDur) || 0.42, catchEl0: (p && p._catchEl0) || 0, fadeFrom: fadeFrom, fadeW: fadeW, fadeLegs: !(pose === "run" && spdNow > 0.20) });   // 17차: 달리기 중엔 cross-fade에서 다리(하체)만 빼고 상체·팔만 블렌드 — 다리 얼어붙은 이동 0
     if (ftFollow) f._ftSnap = rig._localPose;
     // cache the rendered glove & throwing-hand world positions (keeps the ball glued to the hand on dive-stop throws)
     if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); f._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -510,7 +515,7 @@ function syncPitcher(now, dt) {
       pFadeFrom = p._wcSnap; pFadeW = kP * kP * (3 - 2 * kP);
       if (kP >= 1) { p._wcSnap = null; p._wcT = null; }
     }
-    poseFielder(rig, pose, { arm: pThrowArm, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null, infield: pose === "throw" && !!(S.play && S.play.quickThrow), fadeFrom: pFadeFrom, fadeW: pFadeW });
+    poseFielder(rig, pose, { arm: pThrowArm, dive: p.diveT > 0 ? 1 - p.diveT / (p.diveDur || 0.62) : 0, now: now, seed: 3.1, dt: dt, runPhase: pose === "run" ? p.runPh : null, infield: pose === "throw" && !!(S.play && S.play.quickThrow), throwStyle: (pose === "throw" && S.play && S.play.holder === 7) ? S.play.throwStyle : null, fadeFrom: pFadeFrom, fadeW: pFadeW });
     if (rig.glove) rig.glove.visible = true;
     // cache the pitcher's posed glove / throwing-hand world positions too (holdBallAtFielder glues the ball to them while he is the throw holder)
     if (rig.handLocalL) { rigWorld(rig, rig.handLocalL[0], rig.handLocalL[1], rig.handLocalL[2], _V7); p._gloveW = { x: _V7.x, y: _V7.y, z: _V7.z }; }
@@ -1197,22 +1202,8 @@ function syncOverlays(now, dt) {
   } else if (ENG.swingTrail) {
     ENG.swingTrail.visible = false;
   }
-  // ── barrel contact flash ──
-  if (ENG.flash && ENG.flashState) {
-    const fs = ENG.flashState;
-    fs.t += dt;
-    const fu = fs.t / 0.24;
-    if (fu >= 1) { ENG.flashState = null; ENG.flash.visible = false; }
-    else {
-      ENG.flash.visible = true;
-      ENG.flash.position.set(fs.x, fs.y, fs.z);
-      ENG.flash.quaternion.copy(camera3.quaternion);
-      const fsc = fs.size * (0.72 + 3.3 * Math.pow(fu, 0.55));
-      ENG.flash.scale.set(fsc, fsc, fsc);
-      ENG.flash.material.opacity = Math.pow(1 - fu, 1.30) * (fs.barrel ? 1.0 : 0.8) * ((typeof perf !== "undefined" && perf.glowK) || 1);
-      ENG.flash.material.color.setHex(fs.barrel ? 0xfff3c8 : 0xffffff);
-    }
-  }
+  // ── barrel contact flash: 32차 완전 꺼짐 — 타격·담장 임팩트 화이트 글로우 플래시 제거 (유진님 "스파크 같은거 없애") ──
+  if (ENG.flash) { ENG.flashState = null; ENG.flash.visible = false; }
 
   // flying bat after a home-run flip OR gentle bat drop beside home plate on regular hits
   const p = S.play, batRig = RIGS.batter;
@@ -1319,25 +1310,11 @@ function syncOverlays(now, dt) {
 }
 
 function syncSparks() {
+  // 32차: 타격·포구 순간의 흰 스파크 선(LineSegments) 완전 제거 (유진님 "스파크 같은거 없애") — 남은 스파크가 있어도 0개로 그린다
   if (!ENG.sparks) return;
-  const list = ENG.sparkList;
-  const pos = ENG.sparkPos, col = ENG.sparkCol;
-  let n = 0;
-  for (let i = 0; i < list.length && n < 64; i++) {
-    const s = list[i];
-    const a = clamp(s.life / 0.20, 0, 1);
-    const len = 0.010 + 0.020 * a; // streak length in seconds of travel (tight, crisp sparks)
-    pos[n * 6] = s.x; pos[n * 6 + 1] = s.y; pos[n * 6 + 2] = s.z;
-    pos[n * 6 + 3] = s.x - s.vx * len; pos[n * 6 + 4] = s.y - s.vy * len; pos[n * 6 + 5] = s.z - s.vz * len;
-    const r = 1.0, g = s.hot ? 0.96 : 0.80, bl = s.hot ? 0.82 : 0.38;
-    col[n * 6] = r * a; col[n * 6 + 1] = g * a; col[n * 6 + 2] = bl * a;
-    col[n * 6 + 3] = r * a * 0.22; col[n * 6 + 4] = g * a * 0.22; col[n * 6 + 5] = bl * a * 0.22;
-    n++;
-  }
-  ENG.sparkGeo.setDrawRange(0, n * 2);
-  ENG.sparkGeo.attributes.position.needsUpdate = true;
-  ENG.sparkGeo.attributes.color.needsUpdate = true;
-  ENG.sparks.visible = n > 0;
+  if (ENG.sparkList && ENG.sparkList.length) ENG.sparkList.length = 0;
+  ENG.sparkGeo.setDrawRange(0, 0);
+  ENG.sparks.visible = false;
 }
 
 // ═════════════════════════════════════════════════════════════

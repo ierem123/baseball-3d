@@ -503,3 +503,62 @@ if (window.__BB) {
     kindOf: function (p) { return replayKindOf(p || S.play); }
   };
 }
+
+// ── 32차 테스트 훅: 상황별 송구 모션(8종) · 송구 물리(원바운드·발사각·릴리스) · 리그 성향(고교/KBO/MLB) ──
+if (window.__BB) {
+  window.__BB.throw32 = {
+    leagues: function () { return JSON.parse(JSON.stringify(THROW_LEAGUE)); },
+    styles: function () { return JSON.parse(JSON.stringify(THROW_STYLE_INFO)); },
+    tune: function () { return JSON.parse(JSON.stringify(THROW_STYLE_TUNE)); },
+    leagueKey: function () { return throwLeagueKey(); },
+    leagueSpeed: function () { return throwLeagueSpeed(); },
+    pick: function (ctx) { return pickThrowStyle(ctx || {}); },
+    sample: function (ctx, n) {
+      // 결정론적 표본 분포(내부 LCG) — ctx.rnd/rnd2 는 무시된다
+      const out = {}; let seed = ((ctx && ctx.seed) || 20261230) >>> 0;
+      const rng = function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < (n || 1000); i++) {
+        const c = Object.assign({}, ctx || {}, { rnd: rng(), rnd2: rng() });
+        const st = pickThrowStyle(c);
+        out[st.id] = (out[st.id] || 0) + 1;
+        if (st.bounce) out._bounce = (out._bounce || 0) + 1;
+      }
+      return out;
+    },
+    play: function () {
+      const p = S.play; if (!p) return null;
+      const st = p.throwStyle || null;
+      return {
+        style: st ? { id: st.id, name: st.name, slot: st.slot, league: st.league, bounce: !!st.bounce, bounceFrac: st.bounceFrac || 0, aimAdj: st.aimAdj || 0, glove: !!st.glove } : null,
+        throwBounce: p.throwBounce ? { frac: p.throwBounce.frac, bounced: !!p.throwBounce.bounced } : null,
+        stage: p.stage, holder: p.holder, throwTarget: p.throwTarget, windupDur: p.windupDur || 0, throwFactor: p.throwFactor || 0,
+        quickThrow: !!p.quickThrow, throwFromInfield: !!p.throwFromInfield, groundScoop: !!p.groundScoop, recvThrow: !!p.recvThrow, rttsHop: !!p.rttsHop
+      };
+    },
+    ball: function () {
+      const b = S.ball; const vh = Math.hypot(b.vx, b.vz);
+      return { x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), vx: +b.vx.toFixed(3), vy: +b.vy.toFixed(3), vz: +b.vz.toFixed(3), spd: +Math.hypot(b.vx, b.vy, b.vz).toFixed(3), launchDeg: +(Math.atan2(b.vy, vh) * 180 / Math.PI).toFixed(2) };
+    },
+    pose: function (styleId, prog, infield) {
+      const rig = RIGS.fielders[0]; if (!rig) return null;
+      const info = throwStyleInfo(styleId);
+      const st = { id: styleId, name: info.name, slot: info.slot, glove: !!info.glove, league: throwLeagueKey(), aimAdj: THROW_STYLE_TUNE[styleId] ? THROW_STYLE_TUNE[styleId].aimAdj : 0 };
+      poseFielder(rig, "throw", { arm: prog, infield: !!infield, throwStyle: st, now: 0 });
+      const P = rig._localPose || {}; const r = rig.handLocalR || [0, 0, 0], l = rig.handLocalL || [0, 0, 0];
+      return { id: styleId, hipY: +(P.hipY || 0).toFixed(3), lean: +(P.lean || 0).toFixed(3), torsoYaw: +(P.torsoYaw || 0).toFixed(3),
+        handR: [+r[0].toFixed(3), +r[1].toFixed(3), +r[2].toFixed(3)], handL: [+l[0].toFixed(3), +l[1].toFixed(3), +l[2].toFixed(3)],
+        footL: P.footL ? P.footL.map(function (v) { return +v.toFixed(3); }) : null, footR: P.footR ? P.footR.map(function (v) { return +v.toFixed(3); }) : null };
+    },
+    poseGround: function (styleId, prog) {
+      const rig = RIGS.fielders[1]; if (!rig) return null;
+      const info = throwStyleInfo(styleId);
+      const st = { id: styleId, name: info.name, slot: info.slot, glove: !!info.glove, league: throwLeagueKey(), aimAdj: THROW_STYLE_TUNE[styleId] ? THROW_STYLE_TUNE[styleId].aimAdj : 0 };
+      const bak = S.play;
+      S.play = { kind: "hit", groundScoop: { owner: 1, scoopY: 0.14, tl: GS_TL.fast } };
+      poseFielder(rig, "ground_throw", { arm: prog, infield: true, throwStyle: st, groundScoop: true, scoopBall: { x: 0.05, y: 0.14, z: 0.44 }, scoopTl: GS_TL.fast, now: 0 });
+      S.play = bak;
+      const P = rig._localPose || {}; const r = rig.handLocalR || [0, 0, 0], l = rig.handLocalL || [0, 0, 0];
+      return { id: styleId, hipY: +(P.hipY || 0).toFixed(3), lean: +(P.lean || 0).toFixed(3), handR: [+r[0].toFixed(3), +r[1].toFixed(3), +r[2].toFixed(3)], handL: [+l[0].toFixed(3), +l[1].toFixed(3), +l[2].toFixed(3)] };
+    }
+  };
+}

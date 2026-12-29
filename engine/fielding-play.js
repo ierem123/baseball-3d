@@ -566,6 +566,7 @@ function beginThrow(idx) {
   if (S.mode === "rtts" && play && play.kind === "hit" && play.rttsNear && !play.rttsTouched && !play.rttsErr && idx !== rttsMyIdx() && !play.rttsPivot && !play.foul && !play.foulContact && !play.caught) rttsRegisterError(play);
   f.groundScoopThrow = false;   // 새 송구 시작 — 땅볼 scoop 시퀀스는 아래에서만 켠다
   play.groundScoop = null; play.relaxedThrow = false;   // 이전 포구/중계 정보 초기화 (이번 송구가 땅볼 포구일 때만 다시 설정)
+  play.throwBounce = null; play.throwStyle = null;      // 32차: 이전 송구의 원바운드/스타일 초기화 (아래에서 다시 선택)
   const _diveWas = f.diveT > 0;
   if (_diveWas && !play.divingStop) f.diveT = 0;   // 공을 잡았으면 남은 다이빙 자세를 끊고 바로 일어서 송구
   const pDepth = Math.hypot(S.ball.x, S.ball.z);
@@ -580,16 +581,17 @@ function beginThrow(idx) {
   // 반대로 잡기 쉬운 타구는 2루타가 아예 없었다. 이제 goOnHit가 적극적으로 2루/3루를 찍어도,
   // 송구가 주자보다 0.32초 이상 빨리 도착하면 무리하지 않고 직전 베이스에 머문다(타자는 1루, 3루 도전 중이면 2루).
   // 송구 ETA는 releaseThrow의 실제 구속모델(아웃필드 32.5×0.85, 담장타 0.84, 인필드 31.5×0.96)과 준비동작 시간을 반영한다.
+  const _leagueSpd = throwLeagueSpeed();   // 32차: 리그별 송구 구속(고교 ×0.95 · KBO ×1.00 · MLB ×1.06) — releaseThrow 와 같은 배율
   const throwEtaTo = (bag) => {
     const tp = basePos(bag);
     const dd = Math.hypot(tp.x - S.ball.x, tp.z - S.ball.z);
-    if (idx <= 3 || idx === 7) return 0.44 + Math.max(0, dd - 1.4) / 30.0;
-    const direct = play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / 27.3) : (0.52 + Math.max(0, dd - 1.4) / 29.5);
+    if (idx <= 3 || idx === 7) return 0.44 + Math.max(0, dd - 1.4) / (30.0 * _leagueSpd);
+    const direct = play.wallHit ? (0.56 + Math.max(0, dd - 1.4) / (27.3 * _leagueSpd)) : (0.52 + Math.max(0, dd - 1.4) / (29.5 * _leagueSpd));
     // 45m 이상 3루·홈 송구는 컷오프 릴레이를 거친다 — 1차 송구 + 회전·송구(CUTOFF_WINDUP) + 2차 송구 시간으로 계산
     if (bag >= 3 && dd >= CUTOFF_MIN_DIST) {
       const cd = cutoffDistFor(bag, dd);
-      const first = (play.wallHit ? 0.56 : 0.52) + Math.max(0, dd - cd - 1.4) / (play.wallHit ? 32.5 * 0.84 : 32.5 * 0.92);
-      const second = CUTOFF_WINDUP + Math.max(0, cd - 1.4) / 31.5;
+      const first = (play.wallHit ? 0.56 : 0.52) + Math.max(0, dd - cd - 1.4) / ((play.wallHit ? 32.5 * 0.84 : 32.5 * 0.92) * _leagueSpd);
+      const second = CUTOFF_WINDUP + Math.max(0, cd - 1.4) / (31.5 * _leagueSpd);
       return first + second;
     }
     return direct;
@@ -737,6 +739,23 @@ function beginThrow(idx) {
 
   // 3차: RTTS 병살 피벗 — 피더의 2루 피드 송구는 반 박자 빠르게(0.34s, 깊게 쫓았으면 0.42s)
   if (S.mode === "rtts" && play.rttsPivot && idx === play.rttsPivot.feeder && !play.divingStop && !wasDiving) { windup = chaseDist > 9.5 ? 0.42 : 0.34; }
+  // ── 32차: 상황별 송구 스타일 선택 — 거리 · 이동(chaseDist·turnAng) · 포지션 · 급함 · 리그 성향 ──
+  //   · 외야(4~6)는 크로우홉 오버핸드, 내야는 정석 하이 쓰리쿼터 / 급하면 숏암 퀵 / 병살 피드는 사이드암 /
+  //     전진 대시 땅볼은 러닝 스로우 / 깊은 역동작(백핸드)은 리그 확률로 점프 스로우 / 근거리 피드는 토스·글러브 플립
+  //   · 타이밍(windup·throwFactor·tt)은 건드리지 않는다 — 모션·궤적 모양만 바꾼다.
+  {
+    const twp = throwDestPos(play);
+    const dThr = Math.hypot(twp.x - f.x, twp.z - f.z);
+    const infThrow = !!play.quickThrow;
+    const dpFeed = !!(S.mode === "rtts" && play.rttsPivot && idx !== rttsMyIdx());
+    play.throwStyle = pickThrowStyle({
+      idx: idx, dist: dThr, inf: infThrow && !play.divingStop && !wasDiving,
+      urgent: !!(infThrow && windup <= 0.42) || dpFeed, pivot: dpFeed, dpFeed: dpFeed,
+      fromGround: fromGroundPick || !!play.wallHit, chaseDist: chaseDist,
+      reverse: turnAng > 1.35 && chaseDist >= 3.5, backhand: turnAng > 1.9,
+      close: dThr <= 5.4, moving: false
+    });
+  }
   play.stage = "windup"; play.holder = idx; play.windupDur = windup; play.throwTimer = windup; play.throwFactor = throwFactor; play.stageT = 0;
   f.catchYaw = play.divingStop ? f.diveYaw : (play.groundScoop ? play.scoopYaw : f.yaw);
   S.ball.vx = 0; S.ball.vy = 0; S.ball.vz = 0; S.ball.trail = [];
@@ -821,6 +840,12 @@ function placeHeldBall(f, prog) {
     const tl = play.groundScoop.tl || GS_TL.fast;
     const s0 = play.pickupStart || { x: b.x, y: Math.max(0.11, b.y), z: b.z };
     const glw = f._gloveW, hdw = f._handW;
+    if (play.throwStyle && play.throwStyle.glove) {
+      // 32차: 글러브 플립(땅볼 scoop) — 공이 글러브에 낀 채 글러브째 토스한다(오른손 전환 없음). attach 전에는 바닥 그대로.
+      if (prog < tl.attach) { b.x = s0.x; b.y = Math.max(0.11, s0.y); b.z = s0.z; }
+      else if (glw) { b.x = glw.x; b.y = glw.y; b.z = glw.z; }
+      return;
+    }
     if (prog < tl.attach) {
       b.x = s0.x; b.y = Math.max(0.11, s0.y); b.z = s0.z;
     } else if (prog < tl.xferA) {
@@ -852,6 +877,15 @@ function placeHeldBall(f, prog) {
   const gx = glw1 ? glw1.x : f.x - rX * 0.24 + fX * 0.30;
   const gy = glw1 ? glw1.y : 1.02;
   const gz = glw1 ? glw1.z : f.z - rZ * 0.24 + fZ * 0.30;
+  if (play.throwStyle && play.throwStyle.glove) {
+    // 32차: 글러브 플립 — 공이 글러브에 낀 채 글러브째 토스(오른손으로 옮기지 않는다). 릴리스도 글러브 손에서.
+    const e = smooth(0, 0.14, prog);
+    const sx = play.pickupStart ? play.pickupStart.x : gx;
+    const sy = play.pickupStart ? play.pickupStart.y : gy;
+    const sz = play.pickupStart ? play.pickupStart.z : gz;
+    b.x = lerp(sx, gx, e); b.y = lerp(sy, gy, e); b.z = lerp(sz, gz, e);
+    return;
+  }
   if (play.recvThrow && !play.catchHold) {
     // ── 컷오프/릴레이 수신 공 경로 (recvWarpPose와 같은 시계) ──
     //   도착 후 0.075초: 비행하던 위치(_recvFrom)에서 지금 글러브로 날아와 담김(흡수)
@@ -963,7 +997,10 @@ function releaseThrow(holderIdx) {
   const tp = throwDestPos(play);
   f.throwFollowT = 0.30;
   f.throwYaw = Math.atan2(tp.x - f.x, tp.z - f.z);
-  let spd = ((holderIdx <= 3 || holderIdx === 7) ? 31.5 : 32.5) * (play.throwFactor || 1);
+  const _st = play.throwStyle || null;                                  // 32차: 이번 송구의 유형
+  const _lg = throwLeague(_st && _st.league);                           // 리그 성향(구속 배율)
+  play.throwBounce = null;
+  let spd = ((holderIdx <= 3 || holderIdx === 7) ? 31.5 : 32.5) * (play.throwFactor || 1) * _lg.speed;
   const dx = tp.x - b.x, dz = tp.z - b.z;
   const dist = Math.max(1, Math.hypot(dx, dz));
   let tt = Math.max(0.12, dist / spd);
@@ -1009,27 +1046,38 @@ function releaseThrow(holderIdx) {
       playSound("throw");
       return;
     }
+    const _aimAdj = _st ? (_st.aimAdj || 0) : 0;   // 32차: 스타일별 도착 높이(사이드·점프 낮게 · 토스/플립 높게)
     if (isInfR || dist < 46) {
       // 내야·근거리: 빠르고 낮은 레이저 직선 송구
       tt = Math.max(0.10, dist / (spd * 1.06));
       b.vx = dx / tt; b.vz = dz / tt;
-      b.vy = (1.02 - b.y - 0.5 * GRAV * tt * tt) / tt;
+      b.vy = ((1.02 + _aimAdj) - b.y - 0.5 * GRAV * tt * tt) / tt;
       play.rttsHop = false; play.rttsHopped = false;
     } else if (dist >= 48) {
-      // 외야 장거리: 중력 포물선 롱토스 + 원바운드(72% 지점 착지 후 0.62 반발·0.90 감속)
+      // 외야 장거리: 중력 포물선 롱토스 + 원바운드(스타일 frac 지점 착지 후 0.62 반발·0.90 감속)
       play.rttsHop = true; play.rttsHopped = false;
-      const t1 = tt * 0.72;
+      const t1 = tt * ((_st && _st.bounceFrac) ? _st.bounceFrac : 0.72);
       const vh = dist / (t1 + 0.90 * (tt - t1));
       b.vx = dx / dist * vh; b.vz = dz / dist * vh;
       b.vy = (0.14 - b.y - 0.5 * GRAV * t1 * t1) / t1;
     } else {
       b.vx = dx / tt; b.vz = dz / tt;
-      b.vy = (1.05 - b.y - 0.5 * GRAV * tt * tt) / tt;
+      b.vy = ((1.05 + _aimAdj) - b.y - 0.5 * GRAV * tt * tt) / tt;
       play.rttsHop = false; play.rttsHopped = false;
     }
+  } else if (_st && _st.bounce) {
+    // 32차: 외야 장거리 · 점프 스로우 원바운드 — 총 비행시간 tt 는 그대로 두고 frac 지점에서 한 번 바운드 후 목표로
+    //   (직송보다 낮은 발사각 → 땅에 닿아 튀어 오르며 받는 사람 가슴 높이로. 도착 시각·아웃/세이프 판정 불변)
+    const t1 = tt * (_st.bounceFrac || 0.72);
+    const vh = dist / (t1 + 0.90 * (tt - t1));
+    b.vx = dx / dist * vh; b.vz = dz / dist * vh;
+    b.vy = (0.14 - b.y - 0.5 * GRAV * t1 * t1) / t1;
+    play.throwBounce = { frac: _st.bounceFrac || 0.72, bounced: false };
+    play.rttsHop = false; play.rttsHopped = false;
   } else {
+    const aimY = 1.15 + (_st ? (_st.aimAdj || 0) : 0);
     b.vx = dx / tt; b.vz = dz / tt;
-    b.vy = (1.15 - b.y - 0.5 * GRAV * tt * tt) / tt;
+    b.vy = (aimY - b.y - 0.5 * GRAV * tt * tt) / tt;
   }
   b.trail = [];
   play.stage = "throw"; play.stageT = 0;
@@ -1037,6 +1085,7 @@ function releaseThrow(holderIdx) {
 }
 function resolveThrowArrival() {
   const play = S.play; if (!play || play.ended) return;
+  play.throwBounce = null;   // 32차: 원바운드 플래그 정리(도착 판정 로직은 그대로)
   if (play.cutoffPending && play.throwTarget === 200) {
     // ── 외야 → 유격수/2루수 컷오프 수신 → 회전 → 3루/홈 송구 ──
     const ci = (play.cutoffIdx != null) ? play.cutoffIdx : 2;
@@ -1074,6 +1123,12 @@ function resolveThrowArrival() {
     play.throwTimer = CUTOFF_WINDUP;
     play.stageT = 0;
     play.throwFromInfield = true; play.quickThrow = true;
+    // 32차: 컷오프 릴레이 송구 스타일 — 컷오프맨(내야) → 베이스 거리·급함 기준
+    {
+      const tpS = throwDestPos(play);
+      const dS = Math.hypot(tpS.x - (cf ? cf.x : 0), tpS.z - (cf ? cf.z : 0));
+      play.throwStyle = pickThrowStyle({ idx: ci, dist: dS, inf: true, urgent: true, fromGround: false, chaseDist: 0, reverse: false });
+    }
     // the cutoff man receives it in the glove: blend receive_glove → infield gather over the first windup frames
     // while the ball rides down in the glove, then hands over to the throwing hand at the chest (no pose snap at
     // the end of receiveT, no 0.6m ball jump at the arrival frame)
@@ -1239,6 +1294,12 @@ function resolveThrowArrival() {
       play.stageT = 0;
       play.throwFromInfield = true; play.quickThrow = true;
       play.recvThrow = true;
+      // 32차: 2루 포스 피벗 → 1루 중계 송구 스타일 (피벗 = 사이드암·숏암·정석 확률)
+      {
+        const tpP = basePos(1);
+        const dP = Math.hypot(tpP.x - fc.x, tpP.z - fc.z);
+        play.throwStyle = pickThrowStyle({ idx: coverIdx, dist: dP, inf: true, urgent: true, pivot: true, dpFeed: true, fromGround: false, chaseDist: 0, reverse: false });
+      }
       play.pickupStart = { x: b.x, y: b.y, z: b.z };
       play.gloveHeld = true;
       S.throwAnim = 0;
@@ -1409,6 +1470,12 @@ function onCatch(idx) {
       play.stage = "windup"; play.holder = idx; play.windupDur = 0.42; play.throwTimer = 0.42; play.stageT = 0;
       play.throwFromInfield = idx <= 3; play.quickThrow = play.throwFromInfield;
       play.throwTarget = assignOutfieldCutoff(play, idx, tagDest);   // 외야 태그업 장거리 송구도 컷오프 릴레이
+      // 32차: 태그업 송구 스타일 — 외야수는 크로우홉 오버핸드(장거리면 원바운드 후보), 내야수는 정석·숏암
+      {
+        const tpT = throwDestPos(play);
+        const dT = Math.hypot(tpT.x - f.x, tpT.z - f.z);
+        play.throwStyle = pickThrowStyle({ idx: idx, dist: dT, inf: idx <= 3, urgent: idx <= 3, fromGround: false, chaseDist: 0, reverse: false });
+      }
       // routine catch: the glove is still up in the wait_catch hold — start the windup from that exact pose and
       // ride the glove down to the chest gather (no 0.78m glove snap on the first windup frame)
       play.catchHold = true;
@@ -1700,10 +1767,8 @@ function updatePlay(dt) {
             play.wallHitT = play.t; play.wallHitPt = { x: b.x, y: b.y, z: b.z };
             play.bouncePos = { x: b.x, z: b.z };
             playSound("crack"); S.shake = Math.max(S.shake, 5.5);
-            spawnParticles(b.x, b.y, b.z, "#ffd166", 18);
-            // 펜스 반동 임팩트: 무광 먼지 퍼프 + 짧은 글로우 플래시(시각 전용, Math.random 흐름 불변)
+            // 32차: 담장 직격 골드 스파크 파티클·글로우 플래시 제거 — 무광 먼지 퍼프(spawnWallDust)만 유지
             spawnWallDust(b.x, b.y, b.z, nx, nz, 12);
-            if (typeof ENG !== "undefined" && ENG.flash && !ENG.flashState) ENG.flashState = { t: 0, x: b.x - nx * 0.25, y: b.y, z: b.z - nz * 0.25, size: 0.7, barrel: false, tier: "wall" };
             showCallout("펜스 직격!", "담장 맞고 튕겨 나옵니다!", "#ffd166", 900);
             commSay(`펜스 직격! ${commBatter()}의 타구가 담장을 맞고 튕겨 나옵니다!`, "hit");
             goOnHit(b.x, b.z);
@@ -1770,9 +1835,8 @@ function updatePlay(dt) {
         if (!play.foul && !play.wallHit) {
           play.wallHit = true; play.wallHitT = play.t; play.wallHitPt = { x: b.x, y: b.y, z: b.z };
           playSound("bounce");
-          spawnParticles(b.x, Math.max(0.25, b.y), b.z, "#ffd166", 14);
+          // 32차: 담장 맞은 공의 골드 스파크 파티클·글로우 플래시 제거 — 무광 먼지 퍼프만 유지
           spawnWallDust(b.x, Math.max(0.25, b.y), b.z, nx, nz, 10);
-          if (typeof ENG !== "undefined" && ENG.flash && !ENG.flashState) ENG.flashState = { t: 0, x: b.x - nx * 0.25, y: Math.max(0.35, b.y), z: b.z - nz * 0.25, size: 0.55, barrel: false, tier: "wall" };
           goOnHit(b.x, b.z);
         }
       }
@@ -1959,6 +2023,7 @@ function updatePlay(dt) {
       play.stage = "windup"; play.holder = tidx; play.windupDur = tagWind; play.throwTimer = tagWind; play.stageT = 0;
       play.throwFromInfield = tidx <= 3; play.quickThrow = play.throwFromInfield;
       play.throwTarget = assignOutfieldCutoff(play, tidx, td);   // 외야 태그업 장거리 송구도 컷오프 릴레이
+      play.throwStyle = pickThrowStyle({ idx: tidx, dist: td, inf: tidx <= 3, urgent: tidx <= 3, fromGround: false, chaseDist: 0, reverse: false });   // 32차: 태그업 송구 스타일(외야=오버핸드)
       showCallout("태그업!", baseName(td) + " 송구", "#ff8b93", 700);
       playSound("mitt");
     }
@@ -1974,6 +2039,11 @@ function updatePlay(dt) {
     pushTrail(b, 12);
     if (play.rttsHop && !play.rttsHopped && b.y <= 0.14) {
       b.y = 0.14; b.vy = -b.vy * 0.62; b.vx *= 0.90; b.vz *= 0.90; play.rttsHopped = true;
+      playSound("bounce"); spawnParticles(b.x, 0.16, b.z, "#c9a06a", 5);
+    }
+    if (play.throwBounce && !play.throwBounce.bounced && b.y <= 0.14) {
+      // 32차: 원바운드 송구(AI) — frac 지점에서 한 번 튀어 오른다
+      b.y = 0.14; b.vy = -b.vy * 0.62; b.vx *= 0.90; b.vz *= 0.90; play.throwBounce.bounced = true;
       playSound("bounce"); spawnParticles(b.x, 0.16, b.z, "#c9a06a", 5);
     }
     const tp = throwDestPos(play);
