@@ -615,3 +615,46 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task27/regress26/verify26.py` **37 OK / 0 FAIL**(초록 +1·2×2 그리드) · esprima 24파일 + 인라인 스크립트 ALL OK.
 - 스크린샷 `/workspace/tmp/task27/shots/`: `roster_samsung_1280.png`(구자욱 삼성 86·김재윤 84) · `roster_lg_1280.png`(홍창기·박동원 LG·오스틴 89) · `hub_standings_1280.png` · `hub_home_1280.png` · `roster_lg_390.png` · `hub_standings_390.png` · `hub_home_390.png` · `roster_lg_land.png` · `hub_standings_land.png` · `hub_home_land.png`.
 - 백업: `/workspace/backups/baseball-3d_before_27th/` · git tag `v0.24-before-27th` (bbd65aa).
+
+---
+
+## 17. 28차 — 내야(SS/2B/3B) 플라잉 아웃 축소 & 땅볼·병살·직선타 강화 (v0.26)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0. 수정 파일: `engine/rtts-chance-highlight.js` · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md` (그 외 코드 0줄 변경).
+
+### 1) `rttsRollChance()` 내야 찬스 분포 재편 — `engine/rtts-chance-highlight.js`
+유진님 원문: **"그리고 유격수 같은거 수비할때 플라잉 아웃 조금만 나오게 해줘 계속 나오니까 재미없어 이건 28차로 같이 돌려"**
+24차에서 텍사스 42% + 팝플라이 4% = **46%**까지 올려 둔 SS·2B·3B 뜬공을 **13%**로 크게 줄이고, 남은 87%를 땅볼·강습·병살/피벗·직선타로 재배분했다. `chasePos = pos !== "1B"` (SS·2B·3B만) 분기만 바꿨고 **1루수는 기존 임계값 그대로**(`tDp 0.34 · tPiv 0.26 · tGround 0.54 · tHard 0.68 · tLiner 0.83` · texas 없음).
+
+| kind | 24차 (SS/2B/3B) | 28차 (SS/2B/3B) | r 구간 (28차) |
+|---|---:|---:|---|
+| `texas` (달려가 잡는 원거리 뜬공) | 42% | **10%** | `r < 0.10` |
+| `pivot` (SS/2B 피벗) · 1루주자 + 0/1사 | 7% | **9%** | `r < 0.19` |
+| `dp` (병살 땅볼) · 1루주자 + 0/1사 | 6% | **8%** (3루수는 `pivot` 없이 17%) | `r < 0.27` |
+| `ground` (땅볼) — 병살 조건이 아니면 병살 밴드를 흡수 | 13% | **43%** (무주자 60%) | `r < 0.70` |
+| `hard` (강습·하드 원바운드) | 14% | **15%** | `r < 0.85` |
+| `liner` (직선타) | 14% | **12%** | `r < 0.97` |
+| `pop` (제자리 팝플라이) | 4% | **3%** | `r ≥ 0.97` |
+| **뜬공 합계 (texas + pop)** | **46%** | **13%** | |
+| **비뜬공 합계 (ground · hard · dp · pivot · liner)** | 54% | **87%** | |
+
+- 2사 또는 1루 주자가 없을 땐 `pivot`/`dp` 밴드(10~27%)가 `ground`로 흡수 → 무주자 기준 ground 60% · hard 15% · liner 12% · texas 10% · pop 3%.
+- `weak`(느린 내야안타성 약한 땅볼) 확률 `0.06` 그대로 — 24차와 동일하게 ground/dp/hard에만 실린다.
+- `rttsChanceAccept()`의 texas 거리 제한(**출발 위치에서 4.6~11.5m**)과 `rttsChanceBall()`의 texas 280회 시도·리그 파워 보정(`c.exit /= _pm`)도 손대지 않았다 — 10%로 줄었어도 나올 때는 여전히 달려가야 닿는 뜬공만.
+- `rttsAssistTarget()` 유령 자동 끌어당김 `null` · 다이빙 효율 상향/기상 **0.96초** · `rttsDefenseTuning()` 리그별 난이도(고교/KBO/MLB) · 외야(LF/CF/RF) 찬스 분포 전부 100% 보존 (`engine/rtts-defense.js` diff 0줄).
+
+### 2) 패치노트 · 타이틀 버전
+- `data/patch-notes.js` 최상단 **v0.26**(2026.12.29 · latest · 7개 항목): 내야 플라잉 아웃 46%→13% · 텍사스 10%(4.6~11.5m) · 땅볼 43%+강습 15% · 병살/피벗 17%(피벗 9%·병살 8%) · 직선타 12% · 1루수/외야 보존 · 기존 기능 보존. v0.25는 `latest:false`·`newLabel:""`.
+- `index.html` 타이틀 패치노트 버튼 `v0.26` · 부제 `전체 개발 히스토리 v0.1 → v0.26`.
+
+### 3) 검증 · 배포
+- `python3 /workspace/tmp/task28/verify28.py` → **69 OK / 0 FAIL**:
+  - **분포(500회 표본 + 12000회 정밀)**: SS·2B·3B 모두 뜬공(texas+pop) **13.1~13.6%**(무주자·1루주자·2사 전부, 기준 10~17%) · 비뜬공 83~88%. 12000회 정밀 texas 10.0% · pop 3.0~3.2% · 무주자 ground 60.2% · hard 15.4% · liner 11.3% · 1루주자 0사 피벗 8.8~9.1% · 병살 7.9~8.2%(합 17%) · 3루수 병살 17.2% · 2사엔 병살/피벗 0%.
+  - **백업(`/workspace/backups/baseball-3d_before_28th`, v0.25) 대비**: SS/2B/3B 뜬공 46.0%(texas 42%+pop 4%) → 13.2% · 1루주자 병살/피벗 13% → 17%. **1B·LF·CF·RF는 같은 seed에서 카운트 100% 동일**(1B: texas 0% · pop 17% · 1루주자 dp 34%; CF: fly 55% · 2루주자 assist 30%).
+  - **타구 생성**: 텍사스 3리그×3포지션×20회 전부 채움(null 0) · 낙하 거리 4.70~11.48m(4.6~11.5m 안) · ground 발사각 -15.7~-2.3° · hard -17.9~-8.4° · liner 3.0~14.9° · pop 47.3~60.9° · dp -16.0~-2.0° · texas 34.3~46.0° · 피벗(SS←2B, 2B←SS/3B) 40/40 채움 · 발사각 최대 1.9°(<8° 땅볼).
+  - **실제 플레이 스모크**: SS·2B·3B 텍사스 뜬공을 조이스틱으로 뒤로 달려가 포구 완료(낙하 9.3m/7.4m/5.8m · 157/168/158프레임 · 뒤로 8.5/7.2/2.5m).
+  - 보존: hs 1.55 / kbo 1.20 / mlb 1.00 · quick=kbo · 기상 0.96초 · `rttsAssistTarget()===null` · 수정 파일 3개(engine/data/index) · pageerrors 0 · consoleErrors 0(benign shader 제외).
+- 회귀: `python3 /workspace/tmp/task17/verify17_fly.py` → **FAILS 0** · pageerrors 0.
+- `esprima`: 저장소 `.js` 24파일 + `index.html` 인라인 스크립트 2블록(오류 표시·회전) OK.
+- 스크린샷 `/workspace/tmp/task28/shots/`: `title_1280.png` · `patchnote_v026_1280.png` · `patchnote_v026_390.png` (v0.26 최신 항목 렌더 확인).
+- 백업: `/workspace/backups/baseball-3d_before_28th/` · git tag `v0.25-before-28th` (2ccd7af).

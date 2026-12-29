@@ -130,15 +130,18 @@ function rttsRollChance() {
   if (pos === "SS" || pos === "2B" || pos === "3B" || pos === "1B") {
     // 8차 후속: 느린 내야안타성 약한 땅볼은 전체 찬스의 ~6%만 남긴다 (나머지는 바닥을 강하게 때리는 하드 찹퍼·원바운드 땅볼)
     const weak = Math.random() < 0.06;
-    // 24차(유진님 "유격수 같은 데서 플라잉 아웃이 너무 쉬운걸 많이 주진 않았으면 … 뛰어가야 잡을 수 있는 어려운 플라잉 아웃만"):
-    //   SS·2B·3B는 제자리 근처 쉬운 팝플라이를 17% → 4%로 대폭 축소하고, 내야수 뒤·옆으로 달려가 잡는
-    //   텍사스 블룹·원거리 뜬공을 19% → 42%로 강화(낙하점은 출발 위치에서 4.6~11.5m — rttsChanceAccept 의 texas 거리 제한).
-    //   1루수는 기존 분포 그대로(1루 뒤는 파울 지역에 가깝다).
+    // 28차(유진님 "유격수 같은거 수비할때 플라잉 아웃 조금만 나오게 해줘 계속 나오니까 재미없어"):
+    //   24차에서 텍사스 42% + 팝플라이 4% = 46%까지 올려 둔 내야 뜬공을 13%로 대폭 축소하고,
+    //   남은 87%를 땅볼·강습 땅볼·병살/피벗·직선타에 고르게 재배분한다(SS·2B·3B 공통).
+    //   · 텍사스 10% (낙하점은 출발 위치에서 4.6~11.5m — rttsChanceAccept 의 texas 거리 제한 유지, 달려가야 잡는 뜬공만)
+    //   · 병살/피벗 17% (1루 주자 + 0/1사일 때만: SS/2B 피벗 9%[r<0.19] · 병살 8%[r<0.27], 조건이 아니면 땅볼로 흡수)
+    //   · 땅볼 43% (r<0.70) · 강습/하드 원바운드 15% (r<0.85) · 직선타 12% (r<0.97) · 팝플라이 3%
+    //   1루수는 기존 분포 그대로(텍사스 없음 · 병살 34% · 땅볼 20~54% · 강습 14% · 직선타 15% · 팝플라이 17%) — 1루 뒤는 파울 지역에 가깝다.
     const chasePos = pos !== "1B";
-    if (chasePos && r < 0.42) return { pos: pos, kind: "texas" };
+    if (chasePos && r < 0.10) return { pos: pos, kind: "texas" };
     // 3차: 병살 피벗(릴레이) 찬스 — 1루 주자 + 0/1사에서 옆 내야수가 땅볼을 잡아 2루 커버한 나에게 송구
     //   · SS ← 2B(4-6-3) · 2B ← SS(6-4-3) 또는 3B(5-4-3)
-    const tDp = chasePos ? 0.55 : 0.34, tPiv = chasePos ? 0.49 : 0.26;
+    const tDp = chasePos ? 0.27 : 0.34, tPiv = chasePos ? 0.19 : 0.26;
     if (S.bases[0] && S.outs < 2 && r < tDp) {
       if ((pos === "SS" || pos === "2B") && r < tPiv) {
         const feeder = pos === "SS" ? 1 : (Math.random() < 0.5 ? 2 : 3);
@@ -146,7 +149,7 @@ function rttsRollChance() {
       }
       return { pos: pos, kind: "dp", weak: weak };
     }
-    const tGround = chasePos ? 0.68 : 0.54, tHard = chasePos ? 0.82 : 0.68, tLiner = chasePos ? 0.96 : 0.83;
+    const tGround = chasePos ? 0.70 : 0.54, tHard = chasePos ? 0.85 : 0.68, tLiner = chasePos ? 0.97 : 0.83;
     if (r < tGround) return { pos: pos, kind: "ground", weak: weak };
     if (r < tHard) return { pos: pos, kind: "hard", weak: weak };
     if (r < tLiner) return { pos: pos, kind: "liner" };
