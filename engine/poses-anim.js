@@ -953,6 +953,45 @@ function posePitcher(rig, a, opts) {
     armElevDeg: armElevDeg, armSlotDeg: armSlotDeg, handR: [handRx, handRy, handRz], handL: [handLx, handLy, handLz], releaseY: 0.265 + handRy };
 }
 
+// ── 34차: 릴리스(a = PITCH_RELEASE_A) 순간 던지는 손의 몸통-로컬 좌표 — 순수 계산(리그 노드를 건드리지 않는다) ──
+//   posePitcher 와 같은 키·시그니처 델타·순서로 계산만 한다. 33차에는 공 시작점 계산(pitcherReleasePoint)이
+//   라이브 RIGS.pitcher 를 posePitcher(rig, PITCH_RELEASE_A) 로 덮어써서, 렌더 중 불리는 투구 미리보기
+//   (syncOverlays·drawFxOverlay)가 매 프레임 투수 자세를 릴리스 자세로 고정 → 투구 모션이 멈춰 보였다.
+function pitcherReleaseHand(form) {
+  const a = PITCH_RELEASE_A;
+  const farm = (form && form.active) ? form : null;
+  const hipX = kf(a, PITCH_HIP_X);
+  let hipY = kf(a, PITCH_HIP_Y);
+  const hipZ = kf(a, PITCH_HIP_Z);
+  const torsoYaw = kf(a, PITCH_TORSO_YAW);
+  let lean = kf(a, PITCH_LEAN);
+  const roll = kf(a, PITCH_ROLL);
+  let armKeyR = null;
+  if (farm) {
+    const wBody = smooth(0.30, 0.62, a) * (1 - smooth(0.90, 1.18, a));
+    const wRel = smooth(0.72, 0.78, a) * (1 - smooth(0.80, 0.84, a));
+    const wArm = smooth(0.46, 0.72, a) * (1 - smooth(0.88, 1.06, a));
+    hipY += farm.hipDeltaM * wBody;
+    lean += farm.leanDeltaRad * wRel;
+    if (wArm > 0) {
+      armKeyR = sigPitchShapeArm(kf(a, PITCH_ARM_R), 0.170, 0.462, 0.0, farm, wArm);
+      if (wRel > 0.001) {
+        pitcherArm(armKeyR, 0.170, 0.462, 0);
+        _SE.set(lean, torsoYaw, roll, "YXZ"); _SQ.setFromEuler(_SE);
+        _SV.set(0.170 + _PIT_ARM[0], 0.462 + _PIT_ARM[1], _PIT_ARM[2]).applyQuaternion(_SQ);
+        hipY += (farm.targetReleaseY - (hipY + _SV.y)) * wRel;
+      }
+    }
+  }
+  // torso 쿼터니언 = Euler(lean, torsoYaw, roll · YXZ), 어깨(0.170, 0.462, 0) + 팔 벡터를 여기에 회전 — poseTorso·posePitcher 와 동일
+  _SE.set(lean, torsoYaw, roll, "YXZ"); _SQ.setFromEuler(_SE);
+  _SV.set(0.170, 0.462, 0).applyQuaternion(_SQ);
+  const sx = hipX + _SV.x, sy = hipY + _SV.y, sz = hipZ + _SV.z;
+  pitcherArm(armKeyR || kf(a, PITCH_ARM_R), 0.170, 0.462, 0);
+  _SV.set(_PIT_ARM[0], _PIT_ARM[1], _PIT_ARM[2]).applyQuaternion(_SQ);
+  return { x: sx + _SV.x, y: sy + _SV.y, z: sz + _SV.z };
+}
+
 // ── CATCHER / UMPIRE crouch ──
 function poseCrouch(rig, kind, opts) {
   opts = opts || {};

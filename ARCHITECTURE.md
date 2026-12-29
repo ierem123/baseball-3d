@@ -948,3 +948,30 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
   - 결과: `ground_throw` jump 스타일 gp 0.30~1.40 팔꿈치 내각 73.0°~139.6° · `throw` jump(내야/외야) 73.0°~134.4° (전 구간 70°~145° 이내). 기본(비점프) 송구 포즈는 손대지 않음.
 
 - 검증: `python3 /workspace/tmp/task33/verify33.py` (기본 폼 0.000 백업 비교 · 타격 6종/투구 5종 관절·릴리스 높이 실측 · 스타 자동 매칭 · 선택 저장·적용·적용 확인 · 3뷰포트 · pageerrors 0) · 회귀 `verify17_fly.py` 0 FAIL · `verify32` 스모크 · 스크린샷 `/workspace/tmp/task33/shots/`.
+
+## 23. 34차 — 긴급 핫픽스: 매 투구 등장 연출 재실행 · 투수 투구 모션 정지 · 수비 REPLAY 차단 (v0.32)
+
+> 작업 전 백업: git 태그 **`v0.31-before-34th`**(e8acb6e). 수정 범위: `engine/gameplay-sim.js` · `engine/fielding-play.js` · `engine/present.js` · `engine/poses-anim.js` · `engine/scene-sync.js` · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+### 1) 매 투구마다 타자 등장 연출(walkup) 재실행 — 근본 원인·수정
+- 31차 `walkupOnAtBat()` 이 `beginAtBat()` 끝에서 무조건 등장 연출을 시작한다. 그런데 `beginAtBat()` 은 **새 타석**(`afterPlay` — `game-loop.js:85~106` · `beginHalf` — `gameplay-sim.js:493~520` · RTTS 하이라이트 진입 — `rtts-chance-highlight.js:105/107/255/524`) 뿐 아니라 **같은 타석의 다음 투구**(볼 `resolveBall` — `gameplay-sim.js:1713` · 스트라이크 `resolveStrike` — `gameplay-sim.js:1677` · 파울 `resolveFoulBallInPlay` — `fielding-play.js:1558`)에서도 호출돼서, 투구 1개마다 `walkup`(in 1.55s)이 다시 떴다(S.phase="walkup" → 시뮬 정지 → 같은 타자가 다시 더그아웃에서 걸어옴).
+- 수정:
+  - `beginAtBat(sameAtBat)` — 같은 타석 재개 호출 3곳을 `beginAtBat(true)` 로 변경(볼·스트라이크·파울). `beginAtBat` 끝의 `walkupOnAtBat()` 호출은 `!sameAtBat` 일 때만.
+  - `walkupOnAtBat()` 방어 가드: `S.balls !== 0 || S.strikes !== 0` 이면 `return false` (새 타석은 항상 0-0 — `afterPlay`/`endPlay`/`startWalk`/삼진/`beginHalf` 모두 0-0 리셋).
+  - 새 타석(아웃·안타·볼넷·삼진·이닝 교대, 투수 모드 아웃 시 퇴장→등장)에서는 기존과 똑같이 등장 연출 1회.
+
+### 2) 투수 투구 모션 정지 — 근본 원인·수정
+- 33차 `pitchPreviewParams()` (`engine/gameplay-sim.js:75~93`) 이 홈 투수의 시그니처 투구폼이 활성(기본 아님)이면 `pitcherReleasePoint()` 를 불렀고, `pitcherReleasePoint()` (`engine/scene-sync.js:453~470`) 는 **라이브 `RIGS.pitcher` 에 `posePitcher(rig, PITCH_RELEASE_A)` 를 실행**(자세 덮어쓰기)한 뒤 `rig.pitchHand` 를 읽었다.
+- 그런데 `pitchPreviewParams()` 는 렌더 경로에서 매 프레임 불린다 — `syncOverlays` (`scene-sync.js:1110`, `syncEngine` 안에서 `syncPitcher` **뒤** · 모든 모드·단계) 와 `drawFxOverlay` (`scene-sync.js:1614`, `render()` 의 `syncEngine` 뒤 · aim/gauge/windup). 그래서 투수 리그의 마지막 자세는 항상 릴리스(a=0.80)로 덮여 `S.pitchAnim` 이 0→0.8→1.3 으로 흘러도 화면은 릴리스 자세로 고정(와인드업·레그리프트·릴리스·팔로우스루 0).
+- 활성 폼을 가진 홈 투수가 있을 때만 발생(커리어 KBO 구단 투수 — 곽빈/안우진/신민혁/조병현/원태인/김택연/네일/올러/박영현/구창모/김재윤/고영표 — 또는 허브에서 폼을 고른 내 커리어 투수). 고교·MLB·'바로 한 판' 가상 투수는 기본 폼(active:false)이라 무영향.
+- 수정:
+  - `engine/poses-anim.js`: **`pitcherReleaseHand(form)`** 추가 — `posePitcher` 와 같은 키·시그니처 델타·순서(Euler(lean, torsoYaw, roll, "YXZ") × (어깨 0.170,0.462,0 + 팔 벡터))로 릴리스 순간 손의 로컬 좌표만 순수 계산(리그 노드 무변경).
+  - `engine/scene-sync.js` `pitcherReleasePoint(form?)`: `pitcherReleaseHand` 로 계산. 인자를 생략하면 현재 마운드 투수(수비팀) 폼. `posePitcher` 호출 제거(부작용 0).
+  - `engine/gameplay-sim.js` `pitchPreviewParams`: `pitcherReleasePoint(hf)` 로 홈 투수 폼을 직접 넘김.
+  - `engine/scene-sync.js` `syncOverlays`: `pitchPreviewParams` 호출을 `aimOn` 일 때만(사용하지 않을 때 호출 0).
+  - 검증: 5종 폼 + 대표 선수(신민혁·곽빈·원태인·고영표·류현진) 릴리스 좌표가 수정 전 `signature33.releaseOf` 와 소수점 4자리까지 동일.
+
+### 3) 수비(RTTS)에서 REPLAY 차단
+- `engine/present.js` `replayTrigger`: `S.mode === "rtts"` 이면 `return false` · `replayCaptureHR`: `S.mode === "rtts"` 이면 클립 보관 안 함. → 수비 플레이에서 홈런·다이빙·접전이 나와도 ● REPLAY 0회. 타자 모드(`bat`)·투수 모드(`pitch`)·커리어 내 타석 하이라이트(`hlEnterBatting` 이 `S.mode="bat"` 전환)는 기존 그대로.
+
+- 검증: `python3 /workspace/tmp/task34/verify34.py` (같은 타석 볼·스트라이크·파울 3구 연속 walkup 재발 0 · 새 타석 walkup 1회 · bat/pitch 모드 × default/top/overhand/low3q/submarine 투구 프레임별 anim·관절 변위 · RTTS 수비 replay 0회 · 회귀 verify17_fly 0 FAIL · 3뷰포트 · pageerrors 0) · 스크린샷 `/workspace/tmp/task34/shots/`.

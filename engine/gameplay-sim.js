@@ -84,7 +84,7 @@ function pitchPreviewParams(key) {
   // 33차: 내 커리어 투수의 시그니처 투구폼(잠수함 등)이면 실제 그 폼의 릴리스 포인트에서 미리보기를 시작한다(기본 폼은 기존 상수 그대로).
   let x0 = PITCH_PREVIEW.x0, y0 = PITCH_PREVIEW.y0, z0 = PITCH_PREVIEW.z0;
   if (typeof sigPitcherFormFor === "function") {
-    try { const hf = sigPitcherFormFor(p.name); if (hf && hf.active) { const rp = pitcherReleasePoint(); x0 = rp.x; y0 = rp.y; z0 = rp.z; } } catch (e) {}
+    try { const hf = sigPitcherFormFor(p.name); if (hf && hf.active) { const rp = pitcherReleasePoint(hf); x0 = rp.x; y0 = rp.y; z0 = rp.z; } } catch (e) {}   // 34차: 홈 투수 폼을 바로 넘긴다(순수 계산 — 리그 자세 무변경)
   }
   const T = (z0 - PLATE_Z) / mps;
   const bk = careerStatMul("brk");
@@ -522,7 +522,8 @@ function beginHalf(firstHalf) {
   commSay(`${S.inning}회${S.half === "bottom" ? "말" : "초"} ${TEAMS[battingTeam()].kor} 공격 시작! 선두 타자 #${_cb0.num} ${_cb0.name}`, "info");
 }
 
-function beginAtBat() {
+// sameAtBat = 같은 타석의 다음 투구 준비(볼·스트라이크·파울 뒤) — true 면 타석 등장 연출(walkup)을 다시 켜지 않는다.
+function beginAtBat(sameAtBat) {
   if (S.mode === "rtts" && !isRttsP() && !rttsAtBatPlan()) return;
   hlCoverHide();   // 8차 후속: 실제 하이라이트(내 타석·내 수비 찬스)가 시작되는 순간에만 스킵 오버레이를 거둔다
   S.phase = (S.mode === "pitch" || isRttsP()) ? "aim" : "pre";
@@ -581,7 +582,8 @@ function beginAtBat() {
   updatePitchGrid();
   updateHUD();
   // 31차: 투수/타자 모드 타석 등장(+직전 아웃이면 퇴장) 연출 — 클릭/탭/Space 즉시 스킵, 자동 1.4~2.2초
-  if (typeof walkupOnAtBat === "function") walkupOnAtBat();
+  // 34차: 실제로 새 타석이 시작될 때만(같은 타석의 다음 투구 재개 sameAtBat 아님) — 매 투구 등장 연출 재실행 버그 수정
+  if (typeof walkupOnAtBat === "function" && !sameAtBat) walkupOnAtBat();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1674,7 +1676,7 @@ function resolveStrike(title, sub) {
         commSay(commPick([`스트라이크! ${commJosa(_pn2, "이", "가")} 존을 꿰뚫습니다. ${commCountPhrase()}`, `스트라이크! ${_bn2}, 지켜봅니다. ${commCountPhrase()}`]), "strike");
       }
     }
-    after(1.40, () => { if (S.phase === "dead") beginAtBat(); });
+    after(1.40, () => { if (S.phase === "dead") beginAtBat(true); });   // 34차: 같은 타석 다음 투구 — walkup 재실행 금지
   }
 }
 
@@ -1710,7 +1712,7 @@ function resolveBall() {
       const _where = (_pi && _pi.py > ZONE.yT) ? "높게" : ((_pi && _pi.py < ZONE.yB) ? "낮게" : "존을 벗어나");
       commSay(commPick([`볼! ${commPitcher()}의 ${commPitchName()}, ${_where} 빠집니다. ${commCountPhrase()}`, `볼! ${commJosa(commPitchName(), "이", "가")} ${_where} 빠집니다. ${commCountPhrase()}`]), "ball");
     }
-    after(1.31, () => { if (S.phase === "dead") beginAtBat(); });
+    after(1.31, () => { if (S.phase === "dead") beginAtBat(true); });   // 34차: 같은 타석 다음 투구 — walkup 재실행 금지
   }
 }
 

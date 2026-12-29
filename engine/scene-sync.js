@@ -450,23 +450,18 @@ function syncFielders(now, dt) {
 }
 
 // world-space release point of the posed delivery (the ball leaves the throwing hand at PITCH_RELEASE_A)
-function pitcherReleasePoint() {
-  const rig = RIGS.pitcher, p = S.pitcher;
-  let rx = 0.10, ry = 1.95, rz = p.z - 0.60;
-  try {
-    if (rig) {
-      // 33차: 현재 마운드 투수의 시그니처 투구폼(팔 각도·릴리스 높이)으로 같은 릴리스 자세를 풀어 공 시작점을 얻는다
-      const pe = (typeof pitcherOf === "function") ? pitcherOf(fieldingTeam()) : null;
-      const pf = (typeof sigPitcherFormFor === "function" && pe) ? sigPitcherFormFor(pe.name) : null;
-      posePitcher(rig, PITCH_RELEASE_A, { now: 0, form: pf });
-      if (rig.pitchHand) {
-        const ph = rig.pitchHand;
-        // root sits at (p.x, 0.265, p.z) rotated yaw π → local +x maps to world −x, local +z to world −z
-        rx = p.x - ph.x; ry = 0.265 + ph.y; rz = p.z - ph.z;
-      }
-    }
-  } catch (e) {}
-  return { x: rx, y: ry, z: rz };
+// 34차: 손 좌표를 포즈 수식만으로 계산한다(순수 함수 pitcherReleaseHand) — 라이브 RIGS.pitcher 자세를 덮어쓰지 않는다.
+//   form 을 넘기면 그 폼(예: 미리보기는 홈 투수의 폼)으로, 생략하면 현재 마운드 투수(수비팀)의 시그니처 폼으로 계산한다.
+function pitcherReleasePoint(form) {
+  const p = S.pitcher;
+  let pf = form;
+  if (pf === undefined) {
+    const pe = (typeof pitcherOf === "function") ? pitcherOf(fieldingTeam()) : null;
+    pf = (typeof sigPitcherFormFor === "function" && pe) ? sigPitcherFormFor(pe.name) : null;
+  }
+  const ph = (typeof pitcherReleaseHand === "function") ? pitcherReleaseHand(pf) : { x: 0.13, y: 1.7276, z: 0.76 };
+  // root sits at (p.x, 0.265, p.z) rotated yaw π → local +x maps to world −x, local +z to world −z
+  return { x: p.x - ph.x, y: 0.265 + ph.y, z: p.z - ph.z };
 }
 
 function syncPitcher(now, dt) {
@@ -1107,7 +1102,7 @@ function syncOverlays(now, dt) {
   ENG.zonePitch.visible = zoneOn && S.mode === "pitch";
   // aim trajectory preview (pitch mode) — 22차: 현재 구종의 실제 무브먼트(가속도·구속)로 곡선을 그린다
   const aimOn = isPitchCtrl() && (S.phase === "aim" || S.phase === "gauge" || S.phase === "windup");
-  const pvDot = (typeof pitchPreviewParams === "function") ? pitchPreviewParams(S.selectedPitch) : null;
+  const pvDot = (aimOn && typeof pitchPreviewParams === "function") ? pitchPreviewParams(S.selectedPitch) : null;   // 34차: 조준 중에만 계산(사용하지 않을 때 호출 0)
   const def = pvDot ? pvDot.def : (PITCH_BOOK[S.selectedPitch] || PITCH_BOOK.four);
   const dotCol = (typeof PITCH_FX_COL !== "undefined" && PITCH_FX_COL[S.selectedPitch]) || def.col;
   const col = _colCache[dotCol] || (_colCache[dotCol] = new T3.Color(dotCol));

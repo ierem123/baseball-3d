@@ -1555,7 +1555,7 @@ function resolveFoulBallInPlay() {
   commSay(`파울! ${commBatter()}의 타구가 파울 라인 밖으로 벗어납니다. ${S.strikes >= 2 ? "2스트라이크 파울." : "스트라이크 " + S.strikes + "."}`, "foul");
   playSound("foul");
   updateHUD();
-  after(1.47, () => { if (S.phase === "dead") beginAtBat(); });
+  after(1.47, () => { if (S.phase === "dead") beginAtBat(true); });   // 34차: 같은 타석 파울 뒤 다음 투구 — walkup 재실행 금지
 }
 
 function hardResolvePlay() {

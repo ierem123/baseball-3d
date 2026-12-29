@@ -55,6 +55,8 @@ function walkupBegin(spec) {
 function walkupOnAtBat() {
   if (S.mode !== "pitch" && S.mode !== "bat") return false;
   if (typeof hlSkip !== "undefined" && hlSkip && hlSkip.active) return false;
+  // 34차: 같은 타석의 볼·스트라이크·파울 뒤에는 등장 연출을 다시 켜지 않는다 — 새 타석(0-0)일 때만
+  if (S.balls !== 0 || S.strikes !== 0) return false;
   const team = battingTeam();
   const b = currentBatter();
   if (!b) return false;
@@ -153,6 +155,7 @@ function replayRecordFrame() {
 }
 // 홈런 순간(담장 넘어감) — 공이 빠질 때까지의 궤적을 클립으로 보관(트롯이 끝난 뒤 endPlay 에서 재생)
 function replayCaptureHR() {
+  if (S.mode === "rtts") return;   // 34차: 수비(RTTS) 플레이에서는 리플레이를 준비하지 않는다
   if (!REPLAY.buf.length) return;
   const tEnd = REPLAY.buf[REPLAY.buf.length - 1].t;
   const win = 1.4;
@@ -170,6 +173,7 @@ function replayKindOf(play) {
 // endPlay 끝에서 호출 — 조건에 맞으면 슬로우 리플레이 시작(시뮬레이션은 리플레이 동안 정지)
 function replayTrigger(kind, play) {
   if (S.replay || titleActive) return false;
+  if (S.mode === "rtts") return false;   // 34차: 수비(RTTS) 플레이에서는 TV 중계 REPLAY를 켜지 않는다(타자·투수 모드만)
   if (typeof engineOK !== "undefined" && !engineOK) return false;
   let frames = null, dur = 1.9;
   if (kind === "hr" && S.pendingReplay && S.pendingReplay.kind === "hr") { frames = S.pendingReplay.frames; dur = 2.0; }
