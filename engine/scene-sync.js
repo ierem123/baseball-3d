@@ -455,7 +455,10 @@ function pitcherReleasePoint() {
   let rx = 0.10, ry = 1.95, rz = p.z - 0.60;
   try {
     if (rig) {
-      posePitcher(rig, PITCH_RELEASE_A, { now: 0 });
+      // 33차: 현재 마운드 투수의 시그니처 투구폼(팔 각도·릴리스 높이)으로 같은 릴리스 자세를 풀어 공 시작점을 얻는다
+      const pe = (typeof pitcherOf === "function") ? pitcherOf(fieldingTeam()) : null;
+      const pf = (typeof sigPitcherFormFor === "function" && pe) ? sigPitcherFormFor(pe.name) : null;
+      posePitcher(rig, PITCH_RELEASE_A, { now: 0, form: pf });
       if (rig.pitchHand) {
         const ph = rig.pitchHand;
         // root sits at (p.x, 0.265, p.z) rotated yaw π → local +x maps to world −x, local +z to world −z
@@ -497,7 +500,7 @@ function syncPitcher(now, dt) {
   rig.root.position.set(p.x, gy, p.z);
   rig.root.rotation.set(0, yaw, 0);
   if (mode === "pitch") {
-    posePitcher(rig, anim, { now: now });
+    posePitcher(rig, anim, { now: now, form: (typeof sigPitcherFormFor === "function") ? sigPitcherFormFor(pe.name) : null });
   } else {
     if (pose === "run") p.runPh = (p.runPh || 0) + (dt || 0.016) * 9.6;
     const pThrowArm = (pose === "throw")
@@ -715,7 +718,7 @@ function syncBatter(now, dt) {
   rig.root.position.set(wx, 0, wz);
   rig.root.rotation.set(0, wyaw, 0);
   rig.root.scale.setScalar(1);
-  poseBatter(rig, { now: now, dt: dt });
+  poseBatter(rig, { now: now, dt: dt, form: (typeof sigBatterFormFor === "function") ? sigBatterFormFor(bat.name) : null });
 }
 
 // 슬라이딩으로 들어가는 베이스(2·3·홈)별 주루 방향(yaw) — 터치 후 유지·기립 자세에서도 같은 방향을 쓴다

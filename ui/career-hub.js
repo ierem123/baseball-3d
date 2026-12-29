@@ -511,7 +511,33 @@ function careerHubHomeHtml(c) {
     `<div class="hb-bars">${bars}</div>` +
     `<div class="hb-lines"><span>${totTxt}</span></div></div>`;
   out += careerTeamStatusHtml(c);
+  out += careerFormCardHtml(c);   // 33차: 내 선수 시그니처 타격폼 6종 / 투구폼 5종 셀렉터(컴팩트 · 맨 아래)
   return out;
+}
+
+// ── 33차: 내 선수 시그니처 폼 선택 카드 — 타격폼 6종 / 투구폼 5종 (컴팩트 칩 2줄 · localStorage 자동 저장) ──
+function careerFormCardHtml(c) {
+  if (typeof SIG_BATTER_FORMS === "undefined" || typeof SIG_PITCHER_FORMS === "undefined") return "";
+  const bId = SIG_BATTER_FORMS[c.batForm] ? c.batForm : "default";
+  const pId = SIG_PITCHER_FORMS[c.pitchForm] ? c.pitchForm : "default";
+  const bChips = SIG_BATTER_ORDER.map(function (id) { const f = SIG_BATTER_FORMS[id]; return `<button class="hbf-chip${id === bId ? " on" : ""}" data-bat-form="${id}" type="button" aria-pressed="${id === bId}">${commEsc(f.chip)}</button>`; }).join("");
+  const pChips = SIG_PITCHER_ORDER.map(function (id) { const f = SIG_PITCHER_FORMS[id]; return `<button class="hbf-chip${id === pId ? " on" : ""}" data-pitch-form="${id}" type="button" aria-pressed="${id === pId}">${commEsc(f.chip)}</button>`; }).join("");
+  const bf = SIG_BATTER_FORMS[bId], pf = SIG_PITCHER_FORMS[pId];
+  return `<div class="hub-card wide hb-form" id="hub-form-card">` +
+    `<div class="hub-card-title"><span>🎯 내 선수 폼 — KBO 시그니처 타격폼·투구폼</span><small>실측 기반 델타 · 자동 저장</small></div>` +
+    `<div class="hbf-row"><span class="hbf-k">타격폼</span><div class="hbf-chips">${bChips}</div></div>` +
+    `<div class="hbf-row"><span class="hbf-k">투구폼</span><div class="hbf-chips">${pChips}</div></div>` +
+    `<div class="hbf-desc" id="hub-form-desc"><span><b>타격 · ${commEsc(bf.chip)}</b> ${commEsc(bf.ref)}</span><span><b>투구 · ${commEsc(pf.chip)}</b> ${commEsc(pf.ref)}</span></div>` +
+    `<div class="cs-note">탭하면 바로 저장되고 다음 내 타석·내 투구부터 이 자세로 봅니다. 기본은 기존 <b>타자 폼 마크 3</b> · <b>투수 폼 704b38e</b> 그대로(좌표 0.000). KBO 상대 선수는 실제 실측 폼으로 자동 매칭됩니다.</div>` +
+  `</div>`;
+}
+function careerSetForm(kind, id) {
+  const c = career; if (!c) return null;
+  if (kind === "bat") { if (typeof SIG_BATTER_FORMS === "undefined" || !SIG_BATTER_FORMS[id]) return null; c.batForm = id; }
+  else if (kind === "pitch") { if (typeof SIG_PITCHER_FORMS === "undefined" || !SIG_PITCHER_FORMS[id]) return null; c.pitchForm = id; }
+  else return null;
+  if (typeof saveCareer === "function") saveCareer();
+  return (kind === "bat") ? c.batForm : c.pitchForm;
 }
 
 // ── 29차: 커리어 투수 구종 한정·해금 카드 — 보유 구종 + 미보유 구종(투심·커브·포크) 습득 버튼 ──
@@ -850,6 +876,12 @@ function renderCareerHub() {
   if (cr) cr.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerCommMore(career); renderCareerHub(); });
   const kt = document.getElementById("hb-kneel-train");
   if (kt) kt.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); if (kt.disabled) return; const r = careerKneelTrain(career); if (r && r.ok) { if (typeof playSound === "function") playSound(r.unlocked ? "nice" : "tick"); } renderCareerHub(); });
+  // 33차: 내 선수 시그니처 폼 칩(타격폼 6종 · 투구폼 5종) → 저장 후 허브 다시 그리기
+  const fc = document.getElementById("hub-form-card");
+  if (fc) {
+    fc.querySelectorAll(".hbf-chip[data-bat-form]").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); const r = careerSetForm("bat", b.dataset.batForm); if (r && typeof playSound === "function") playSound("ui"); renderCareerHub(); }); });
+    fc.querySelectorAll(".hbf-chip[data-pitch-form]").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); const r = careerSetForm("pitch", b.dataset.pitchForm); if (r && typeof playSound === "function") playSound("ui"); renderCareerHub(); }); });
+  }
 }
 
 

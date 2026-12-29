@@ -182,6 +182,12 @@ function kf(t, keys) {
   return keys[keys.length - 1][1];
 }
 function norm3(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+// ── 33차 시그니처 폼 헬퍼: 배트 방향(bd)의 고도만 dRad 만큼 돌린 단위벡터(방위각 유지) — 기본 폼은 호출 0 ──
+function sigBdElev(bd, dRad) {
+  const e = clamp(Math.asin(clamp(bd[1], -1, 1)) + dRad, -1.15, 1.35);
+  const hl = Math.hypot(bd[0], bd[2]) || 1e-6, ch = Math.cos(e);
+  return norm3([bd[0] / hl * ch, Math.sin(e), bd[2] / hl * ch]);
+}
 
 // ── HOME RUN swagger walk from the box toward 1B (local offset + world yaw) ──
 const BAT_WALK_DX = Math.SQRT1_2, BAT_WALK_DZ = Math.SQRT1_2;
@@ -387,25 +393,26 @@ const SWING_HR_K = [
 ];
 
 // 스윙 자세(장전→슬롯→런치→컨택→익스텐션→피니시)를 swProg 하나로 계산한다. 손·배트·폴은 몸통 로컬 값 그대로.
-function batterPoseAt(sw, loadAmt) {
+function batterPoseAt(sw, loadAmt, F) {
   const la = clamp(loadAmt, 0, 1);
+  const farm = (F && F.active) ? F : null;   // 33차 시그니처 타격폼 델타(기본 폼이면 null → 아래 어떤 값도 더하지 않는다: 마크 3 좌표 0.000)
   // ── 컴프야 V26 스탠스(load 0 = 대기 → load 1 = 프리로드): 양발 착지·무릎 굽힘·힙 힌지 위에서 살짝 앉아 코일하고 손이 뒤·안으로 당겨진다 ──
   //    스탠스 보정(READY − LOADED)은 첫 구간 Hermite basis(h00)로 감쇠시켜 스윙이 시작되면 스플라인에 매끄럽게 합류한다
   const anchor = (1 - la) * anchorW(sw, 0.14);
   // 키네틱 체인(sw 0.00~0.42): 골반(명목)이 먼저 돌고 → 상체 → 손 → 배트가 가볍게 늦게 따라오는 채찍 시차 (양 끝 0·0.42는 명목과 정확히 일치 → 컨택 자세 불변)
   const chW = (sw > 0 && sw < 0.42) ? Math.pow(Math.sin(Math.PI * sw / 0.42), 2) : 0;
   const swTorso = sw - 0.024 * chW, swHand = sw - 0.046 * chW, swBat = sw - 0.066 * chW;
-  const torsoYaw = kfS(swTorso, TORSO_YAW_K) + STANCE.torso * anchor;
+  let torsoYaw = kfS(swTorso, TORSO_YAW_K) + STANCE.torso * anchor;
   let hipsYaw = kfS(sw, HIPS_YAW_K) + STANCE.hips * anchor;
   const lean = kfS(sw, LEAN_K) + STANCE.lean * anchor;
   const roll = kfS(sw, ROLL_K) + STANCE.roll * anchor;
   const hipX = kfS(sw, HIPX_K);
-  const hipY = kfS(sw, HIPY_K) + STANCE.hipY * anchor;
+  let hipY = kfS(sw, HIPY_K) + STANCE.hipY * anchor;
   const hipZ = kfS(sw, HIPZ_K) + STANCE.hipZ * anchor;
   // 양발 착지 스탠스 → 스트라이드(0.09)로 앞발만 살짝 들어 0.435에 착지 → 컨택 0.38 고정
   const footL = [kfS(sw, FOOTL_X_K), kfS(sw, FOOTL_Y_K) + STANCE.footLY * anchor, kfS(sw, FOOTL_Z_K)];
   const footR = [0.02, 0.085, -0.32];
-  const footYawL = kfS(sw, FOOTYAWL_K);
+  let footYawL = kfS(sw, FOOTYAWL_K);
   const footYawR = kfS(sw, FOOTYAWR_K);
   const footPitchR = kfS(sw, FOOTPITCHR_K);
   const knLX = kfS(sw, KNLX_K) + STANCE.knLX * anchor;
@@ -414,6 +421,18 @@ function batterPoseAt(sw, loadAmt) {
   const knRZ = kfS(sw, KNRZ_K);
   const headYaw = kfS(sw, HEADYAW_K);
   const headPitch = kfS(sw, HEADPITCH_K) + STANCE.headPitch * anchor;
+  if (farm) {
+    // ── 33차 시그니처 타격폼 델타: 스탠스 개폐·폭·크라우치·레그리프트 정점·스트라이드 착지·팔로우스루 회전량 ──
+    //    모든 항목이 0.16(셋업→로드) / 0.09(레그리프트 정점) / 0.55~1.0(팔로우스루) 창에서만 작동하고 컨택(0.42) 자세는 건드리지 않는다.
+    const wSt = anchorW(sw, 0.16) * (1 - 0.35 * la);
+    torsoYaw -= farm.openRad * wSt; hipsYaw -= farm.openRad * wSt; footYawL -= farm.openRad * 0.8 * wSt;   // +오픈 = 몸통·골반·앞발을 투수 쪽으로 연다
+    footL[2] += farm.widthHalf; footR[2] -= farm.widthHalf;
+    hipY += farm.crouch * anchorW(sw, 0.30);
+    footL[1] += farm.liftDelta * Math.exp(-Math.pow((sw - 0.055) / 0.045, 2));   // 레그리프트 정점(0.03~0.06) 가우시안
+    if (sw > 0) footL[2] += farm.strideDelta * smooth(0.05, 0.20, sw);
+    const wHip = smooth(0.55, 1.0, sw);
+    torsoYaw += farm.turnBack * wHip; hipsYaw += farm.turnBack * wHip;
+  }
   let hcT, bdT, hlT, hrT;
   if (sw <= 0) {
     hcT = [lerp(TL_READY_HC[0], SWING_HC_K[0][1][0], la), lerp(TL_READY_HC[1], SWING_HC_K[0][1][1], la), lerp(TL_READY_HC[2], SWING_HC_K[0][1][2], la)];
@@ -423,6 +442,14 @@ function batterPoseAt(sw, loadAmt) {
   } else {
     hcT = kfS(swHand, SWING_HC_K); bdT = norm3(kfS(swBat, SWING_BD_K));
     hlT = norm3(kfS(swHand, SWING_HL_K)); hrT = norm3(kfS(swHand, SWING_HR_K));
+  }
+  if (farm) {
+    // 손 높이·배트 틸트(셋업~로드) · 팔로우스루 배트 고도(0.52~1.0) — 컨택(0.42)에선 두 창 모두 0
+    const wH = anchorW(sw, 0.20) * (1 - 0.25 * la);
+    hcT = [hcT[0], hcT[1] + farm.handDelta * wH, hcT[2]];
+    if (wH > 0) bdT = sigBdElev(bdT, farm.tiltRad * wH);
+    const wLoft = smooth(0.52, 0.64, sw) * (1 - 0.5 * smooth(0.90, 1.0, sw));
+    if (wLoft > 0) bdT = sigBdElev(bdT, farm.followLoftRad * wLoft);
   }
   return { torsoYaw: torsoYaw, hipsYaw: hipsYaw, lean: lean, roll: roll, hipX: hipX, hipY: hipY, hipZ: hipZ,
     footL: footL, footR: footR, footYawL: footYawL, footYawR: footYawR, footPitchR: footPitchR,
@@ -463,9 +490,14 @@ const BAT_FIN_HC = _finRootPose.hc, BAT_FIN_BD = _finRootPose.bd;
 const _BV1 = T3 ? new T3.Vector3() : null;
 const _WQ = T3 ? new T3.Quaternion() : null;
 const _WE = T3 ? new T3.Euler() : null;
+const _SQ = T3 ? new T3.Quaternion() : null;
+const _SE = T3 ? new T3.Euler() : null;
+const _SV = T3 ? new T3.Vector3() : null;
 
 function poseBatter(rig, opts) {
   opts = opts || {};
+  const BF = opts.form || null;                       // 33차 시그니처 타격폼(정규화 델타). null/기본이면 마크 3 그대로
+  const FIN = (BF && BF.active) ? (BF._finPose || (BF._finPose = batterPoseAt(1.0, 0.0, BF))) : BAT_FIN_POSE;
   const bfT = (S.play && S.play.batFlip) ? S.play.batFlipT : -1;
   const isFlip = bfT >= 0.28;
   const ft = isFlip ? (bfT - 0.28) : 0;
@@ -498,9 +530,9 @@ function poseBatter(rig, opts) {
     // 회수 = 방금 친 스윙을 그대로 역재생: 피니시(sw 1.00) → 컨택(0.42) → 장전·대기(0.00)
     //   몸통·골반·하체·hip·손·배트·엘보 폴 모두 스윙 키를 그대로 되감아 스윙과 한 몸으로 이어진다
     const sw = Math.pow(1 - rec, 2.5);
-    P = batterPoseAt(sw, loadAmt);
+    P = batterPoseAt(sw, loadAmt, BF);
   } else {
-    P = batterPoseAt(swProg, loadAmt);
+    P = batterPoseAt(swProg, loadAmt, BF);
   }
   let torsoYaw = P.torsoYaw, hipsYaw = P.hipsYaw, lean = P.lean, roll = P.roll;
   let hipX = P.hipX, hipY = P.hipY, hipZ = P.hipZ;
@@ -544,13 +576,13 @@ function poseBatter(rig, opts) {
     const sw = Math.sin(stepPhase), cw = Math.cos(stepPhase);
     const wBlend = smooth(0.34, 0.70, bfT);
     flipStepPhase = stepPhase; flipWBlend = wBlend; flipSw = sw;
-    torsoYaw = lerp(BAT_FIN_POSE.torsoYaw, 0.12, open) + sw * 0.10 * wBlend + Math.sin(ft * 4.2) * 0.05 * (1 - wBlend) * open;
-    hipsYaw = lerp(BAT_FIN_POSE.hipsYaw, 0.0, open) + sw * 0.10 * wBlend;
-    lean = lerp(BAT_FIN_POSE.lean, -0.03, open) - 0.07 * arch;
-    roll = lerp(BAT_FIN_POSE.roll, 0.0, open) + Math.sin(stepPhase) * 0.045 * wBlend;
-    hipX = lerp(BAT_FIN_POSE.hipX, 0.02, open);
-    hipY = lerp(BAT_FIN_POSE.hipY, 0.885 + Math.abs(sw) * 0.014, wBlend);
-    hipZ = lerp(BAT_FIN_POSE.hipZ, 0.03 * cw * wBlend, open);
+    torsoYaw = lerp(FIN.torsoYaw, 0.12, open) + sw * 0.10 * wBlend + Math.sin(ft * 4.2) * 0.05 * (1 - wBlend) * open;
+    hipsYaw = lerp(FIN.hipsYaw, 0.0, open) + sw * 0.10 * wBlend;
+    lean = lerp(FIN.lean, -0.03, open) - 0.07 * arch;
+    roll = lerp(FIN.roll, 0.0, open) + Math.sin(stepPhase) * 0.045 * wBlend;
+    hipX = lerp(FIN.hipX, 0.02, open);
+    hipY = lerp(FIN.hipY, 0.885 + Math.abs(sw) * 0.014, wBlend);
+    hipZ = lerp(FIN.hipZ, 0.03 * cw * wBlend, open);
     const stepL = [-0.10, 0.085 + Math.max(0, cw) * 0.075, 0.17 * sw];
     const stepR = [0.10, 0.085 + Math.max(0, -cw) * 0.075, -0.17 * sw];
     footL = [lerp(footL[0], stepL[0], wBlend), lerp(footL[1], stepL[1], wBlend), lerp(footL[2], stepL[2], wBlend)];
@@ -747,6 +779,10 @@ function poseBatter(rig, opts) {
   poseArm(rig, -1, rig.shL.x, rig.shL.y, rig.shL.z, hl[0], hl[1], hl[2], eHintL[0], eHintL[1], eHintL[2], bd[0], bd[1], bd[2]);
   poseArm(rig, 1, rig.shR.x, rig.shR.y, rig.shR.z, hr[0], hr[1], hr[2], eHintR[0], eHintR[1], eHintR[2], bd[0], bd[1], bd[2]);
   rig.handLocalL = hl; rig.handLocalR = hr;
+  // 33차: 검증용 로컬 포즈 스냅샷(렌더·판정 영향 0)
+  rig._batFormId = BF ? BF.id : "default";
+  rig._batPose = { sw: swProg, load: loadAmt, hipY: hipY, hipZ: hipZ, torsoYaw: torsoYaw, hipsYaw: hipsYaw, lean: lean, roll: roll,
+    footL: footL.slice(), footR: footR.slice(), footYawL: footYawL, footYawR: footYawR, handL: hl.slice(), handR: hr.slice(), batKnob: knob.slice(), batDir: bd.slice() };
 }
 
 // ── PITCHER: side-on set → leg lift → stride → cock → whip → release (0.80) → follow-through → recover (2.20 ≡ 0.00) ──
@@ -807,15 +843,69 @@ function pitcherArm(k, sx, sy, sz) {
   _PIT_ARM[3] = px / pl; _PIT_ARM[4] = py / pl; _PIT_ARM[5] = pz / pl;
 }
 
+// ── 33차 시그니처 투구폼: 어깨→손 고도(몸통 로컬)를 farm.armAngleDeg 로 돌리고 reach·좌우 이동을 적용한 [E,H] 키 ──
+const _SIG_ARM0K = (function () { for (let i = 0; i < PITCH_ARM_R.length; i++) if (Math.abs(PITCH_ARM_R[i][0] - 0.80) < 1e-6) return PITCH_ARM_R[i][1]; return PITCH_ARM_R[0][1]; })();
+const _SIG_ARM0HX = (_SIG_ARM0K[3] - 0.170) / Math.hypot(_SIG_ARM0K[3] - 0.170, _SIG_ARM0K[5]);
+const _SIG_ARM0HZ = _SIG_ARM0K[5] / Math.hypot(_SIG_ARM0K[3] - 0.170, _SIG_ARM0K[5]);
+function sigPitchShapeArm(k, sx, sy, sz, farm, w) {
+  const dx = k[3] - sx, dy = k[4] - sy, dz = k[5] - sz;
+  const L = Math.hypot(dx, dy, dz) || 1e-6;
+  const e0 = Math.atan2(dy, Math.hypot(dx, dz));
+  const az = Math.atan2(dz, dx);
+  const e1 = e0 + (farm.armAngleDeg - SIG_ARM0_ELEV_DEG) * SIG_DEG * w;
+  const hl = Math.hypot(dx, dz) || 1e-6, ux = dx / hl, uz = dz / hl;
+  const d1 = [Math.cos(e1) * ux, Math.sin(e1), Math.cos(e1) * uz];
+  const d0 = [dx / L, dy / L, dz / L];
+  // 회전축 = d0 × d1, 회전각 = atan2(|cross|, dot) — 막대 회전(Rodrigues)으로 팔꿈치 벡터까지 통째로 돌린다
+  const cx = d0[1] * d1[2] - d0[2] * d1[1], cy = d0[2] * d1[0] - d0[0] * d1[2], cz = d0[0] * d1[1] - d0[1] * d1[0];
+  const sn = Math.hypot(cx, cy, cz);
+  const ang = Math.atan2(sn, clamp(d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2], -1, 1));
+  const ev = [k[0] - sx, k[1] - sy, k[2] - sz];
+  let er = ev;
+  if (sn > 1e-8) {
+    const kx = cx / sn, ky = cy / sn, kz = cz / sn, s = Math.sin(ang), omc = 1 - Math.cos(ang), cs = Math.cos(ang);
+    const dot = kx * ev[0] + ky * ev[1] + kz * ev[2];
+    const vx = ky * ev[2] - kz * ev[1], vy = kz * ev[0] - kx * ev[2], vz = kx * ev[1] - ky * ev[0];
+    er = [ev[0] * cs + vx * s + kx * dot * omc, ev[1] * cs + vy * s + ky * dot * omc, ev[2] * cs + vz * s + kz * dot * omc];
+  }
+  const len = L * (1 + (farm.reachScale - 1) * w);
+  const side = (farm.sideShiftM || 0) * w;
+  return [sx + er[0] + side, sy + er[1], sz + er[2], sx + d1[0] * len + side, sy + d1[1] * len, sz + d1[2] * len];
+}
+
 function posePitcher(rig, a, opts) {
   opts = opts || {};
   a = clamp(a == null ? 0 : a, 0, PITCH_RECOVER_END);
+  const PF = opts.form || null;                 // 33차 시그니처 투구폼 델타(정규화). null/기본이면 704b38e 그대로
+  const farm = (PF && PF.active) ? PF : null;
 
   // ── pelvis + trunk: hips lead the turn, chest follows (coil to 3B → fire open through home to the 1B side) ──
-  const hipX = kf(a, PITCH_HIP_X), hipY = kf(a, PITCH_HIP_Y), hipZ = kf(a, PITCH_HIP_Z);
+  const hipX = kf(a, PITCH_HIP_X);
+  let hipY = kf(a, PITCH_HIP_Y);
+  const hipZ = kf(a, PITCH_HIP_Z);
   const hipsYaw = kf(a, PITCH_HIPS_YAW);
   const torsoYaw = kf(a, PITCH_TORSO_YAW);
-  const lean = kf(a, PITCH_LEAN), roll = kf(a, PITCH_ROLL);
+  let lean = kf(a, PITCH_LEAN);
+  const roll = kf(a, PITCH_ROLL);
+  let armKeyR = null;
+  if (farm) {
+    // ── 33차 시그니처 투구폼 델타: 상체 기울기·hip 높이·팔 슬롯(어깨→손 고도)·릴리스 높이 보정 ──
+    const wBody = smooth(0.30, 0.62, a) * (1 - smooth(0.90, 1.18, a));
+    const wRel = smooth(0.72, 0.78, a) * (1 - smooth(0.80, 0.84, a));   // 릴리스 직전~직후(0.80 정점)에만: 팔 슬롯이 거의 다 돌아간 뒤 높이 보정·상체 기울기 — 팔로우스루(0.84~)에서 hip 이 떠오르지 않게
+    const wArm = smooth(0.46, 0.72, a) * (1 - smooth(0.88, 1.06, a));
+    hipY += farm.hipDeltaM * wBody;
+    lean += farm.leanDeltaRad * wRel;
+    if (wArm > 0) {
+      armKeyR = sigPitchShapeArm(kf(a, PITCH_ARM_R), 0.170, 0.462, 0.0, farm, wArm);
+      if (wRel > 0.001) {
+        // 실측 릴리스 높이 보정: 지금 상체 기울기·팔 슬롯으로 실제 렌더될 손 높이를 미리 계산 → 남는 차이만 hip 을 올리고 내린다
+        pitcherArm(armKeyR, 0.170, 0.462, 0);
+        _SE.set(lean, torsoYaw, roll, "YXZ"); _SQ.setFromEuler(_SE);
+        _SV.set(0.170 + _PIT_ARM[0], 0.462 + _PIT_ARM[1], _PIT_ARM[2]).applyQuaternion(_SQ);
+        hipY += (farm.targetReleaseY - (hipY + _SV.y)) * wRel;
+      }
+    }
+  }
   poseTorso(rig, hipX, hipY, hipZ, torsoYaw, lean, roll, hipsYaw);
 
   // ── head: looks to the 3B side (~+60°) in the set → turns to home plate by 0.50 and stares 0–3° through release → slight drift (−13°) with the fold → returns to the 3B side (2.20 ≡ 0.00) ──
@@ -825,6 +915,11 @@ function posePitcher(rig, a, opts) {
 
   // ── legs: front (left) foot lifts, strides and plants; back (right) foot pivots off the rubber, kicks up, lands, steps back ──
   const footL = kf(a, PITCH_FOOT_L), footR = kf(a, PITCH_FOOT_R);
+  if (farm) {
+    // 33차: 레그리프트 정점(0.28~0.40) · 스트라이드 앞발 거리(0.40~0.64 착지) — 기본 폼은 적용 0
+    footL[1] += farm.liftDeltaM * smooth(0.14, 0.28, a) * (1 - smooth(0.40, 0.58, a));
+    footL[2] += farm.strideDeltaM * smooth(0.40, 0.64, a) * (1 - smooth(1.38, 1.90, a));
+  }
   const hintL = kf(a, PITCH_HINT_L), hintR = kf(a, PITCH_HINT_R);
   const footYawL = kf(a, PITCH_FOOT_YAW_L), footYawR = kf(a, PITCH_FOOT_YAW_R);
   const footPitchL = kf(a, PITCH_FOOT_PITCH_L), footPitchR = kf(a, PITCH_FOOT_PITCH_R);
@@ -834,7 +929,9 @@ function posePitcher(rig, a, opts) {
 
   // ── arms: forward kinematics in the torso frame (hand offsets + elbow poles rotated by the torso quaternion) ──
   const tq = rig.torsoGroup.quaternion;
-  pitcherArm(kf(a, PITCH_ARM_R), 0.170, 0.462, 0);
+  pitcherArm(armKeyR || kf(a, PITCH_ARM_R), 0.170, 0.462, 0);
+  const armElevDeg = Math.atan2(_PIT_ARM[1], Math.hypot(_PIT_ARM[0], _PIT_ARM[2])) * 180 / Math.PI;   // 접힌 고도(0~90°)
+  const armSlotDeg = Math.atan2(_PIT_ARM[1], _PIT_ARM[0] * _SIG_ARM0HX + _PIT_ARM[2] * _SIG_ARM0HZ) * 180 / Math.PI;   // 부호 있는 팔 각도(실측 팔 각도와 같은 정의 — 90° 넘으면 탑)
   _BV1.set(_PIT_ARM[0], _PIT_ARM[1], _PIT_ARM[2]).applyQuaternion(tq);
   const handRx = rig.shR.x + _BV1.x, handRy = rig.shR.y + _BV1.y, handRz = rig.shR.z + _BV1.z;
   _BV1.set(_PIT_ARM[3], _PIT_ARM[4], _PIT_ARM[5]).applyQuaternion(tq);
@@ -850,6 +947,10 @@ function posePitcher(rig, a, opts) {
   if (rig.glove) placeGlove(rig, handLx, handLy - 0.01, handLz + 0.03, gloveRot[0] + torsoYaw, gloveRot[1], gloveRot[2]);
   rig.pitchHand = { x: handRx, y: handRy, z: handRz };
   rig.handLocalL = [handLx, handLy, handLz]; rig.handLocalR = [handRx, handRy, handRz];
+  // 33차: 검증용 투구 포즈 스냅샷(렌더·판정 영향 0) — releaseY 는 마운드(0.265) 포함 실제 공 시작 높이
+  rig._pitchFormId = farm ? farm.id : "default";
+  rig._pitchPose = { a: a, form: rig._pitchFormId, hipY: hipY, hipZ: hipZ, torsoYaw: torsoYaw, hipsYaw: hipsYaw, lean: lean, roll: roll,
+    armElevDeg: armElevDeg, armSlotDeg: armSlotDeg, handR: [handRx, handRy, handRz], handL: [handLx, handLy, handLz], releaseY: 0.265 + handRy };
 }
 
 // ── CATCHER / UMPIRE crouch ──
@@ -1388,7 +1489,7 @@ function poseFielder(rig, pose, opts) {
           } else if (TID === "jump") {
             // 공중 릴리스: 0.42~0.62 뜨고 1.02~1.24 착지
             const jk = smooth(0.42, 0.62, gp) * (1 - smooth(1.02, 1.24, gp));
-            hipY += 0.28 * jk; handR[1] += 0.28 * jk; handL[1] += 0.28 * jk;
+            hipY += 0.28 * jk; handL[1] += 0.28 * jk;
             footL[1] += 0.18 * jk; footR[1] += 0.24 * jk;
             footPitchL += 0.40 * jk; footPitchR += 0.48 * jk;
           }
@@ -1396,6 +1497,26 @@ function poseFielder(rig, pose, opts) {
       }
       reachClamp(handL, sLx, sLy, sLz);
       reachClamp(handR, sRx, sRy, sRz);
+      // ── 33차 긴급 수정: 땅볼 점프 스로우(ground_throw) 투구 팔 — 유진님 "팔이 부러진거 같은데" ──
+      //   공중에서 hip 이 +0.28m 올라간 어깨 기준으로 손을 다시 잡는다. 기존에는 손이 어깨보다 아래(어깨→손 0.15m)라
+      //   팔꿈치가 30°로 접힌 채 옆으로 튀어나와 부러진 팔처럼 보였다 → 전용 오버핸드 코킹→릴리스 궤적으로 덮어쓴다.
+      //   어깨→손 거리 0.34~0.535m 클램프로 모든 프레임 팔꿈치 내각 약 73°~140° 유지(접힘·역꺾임 0).
+      if (_tsG.id === "jump" && gp >= 0.42) {
+        const wj = smooth(0.42, 0.62, gp) * (1 - smooth(1.02, 1.24, gp));
+        const qJt = _Q2.setFromEuler(_WE.set(lean, torsoYaw, roll, "YXZ"));
+        const sJg = _V6.set(0.170, 0.462, 0).applyQuaternion(qJt);
+        const sJx = sJg.x, sJy = hipY + sJg.y, sJz = hipZ + sJg.z;
+        let jRel = [handR[0] - sJx, handR[1] - sJy, handR[2] - sJz];
+        if (wj > 0.001) {
+          const jR = kf(gp, [[0.42, [-0.020, -0.180, 0.300]], [0.52, [0.160, 0.120, -0.160]], [0.62, [0.140, 0.320, -0.150]], [0.74, [0.120, 0.340, -0.050]], [0.84, [0.160, 0.340, 0.160]], [0.92, [0.140, 0.300, 0.340]], [1.00, [0.080, 0.240, 0.460]], [1.08, [-0.020, 0.100, 0.470]], [1.18, [-0.160, -0.120, 0.360]], [1.30, [-0.060, -0.260, 0.240]], [1.35, [-0.030, -0.280, 0.200]]]);
+          jRel = [lerp(jRel[0], jR[0], wj), lerp(jRel[1], jR[1], wj), lerp(jRel[2], jR[2], wj)];
+          const jh = kf(gp, [[0.42, [0.80, -0.20, 0.10]], [0.52, [0.70, -0.25, -0.45]], [0.62, [0.55, -0.35, -0.55]], [0.74, [0.55, -0.35, -0.55]], [0.86, [0.70, -0.05, -0.25]], [1.00, [0.85, 0.15, -0.10]], [1.18, [0.80, 0.05, 0.05]], [1.35, [0.70, -0.15, 0.20]]]);
+          eHintR = [lerp(eHintR[0], jh[0], wj), lerp(eHintR[1], jh[1], wj), lerp(eHintR[2], jh[2], wj)];
+        }
+        const jd = Math.hypot(jRel[0], jRel[1], jRel[2]) || 1e-6;
+        const jc = clamp(jd, 0.34, 0.535) / jd;   // 점프 스타일 전 구간 팔꿈치 내각 73°~140° 보장
+        handR = [sJx + jRel[0] * jc, sJy + jRel[1] * jc, sJz + jRel[2] * jc];
+      }
     }
 
     // 시선: 포구 순간엔 공을 내려다보고(0), 목표 베이스로 시선이 옮겨간다(고개가 몸 회전을 먼저 리드)
@@ -1507,6 +1628,21 @@ function poseFielder(rig, pose, opts) {
     eHintR = (TSID === "sidearm" || TSID === "running") ? kf(prog, THROW_SIDE_EHINTR).slice()
       : (TSID === "shortarm") ? kf(prog, THROW_SHORT_EHINTR).slice()
       : INF ? kf(prog, [[0.00, [0.8, -0.2, 0.1]], [0.30, [0.85, 0.15, -0.3]], [0.50, [0.85, 0.25, -0.3]], [0.72, [0.8, 0.35, -0.2]], [0.86, [0.78, 0.3, 0.0]], [1.00, [0.75, 0.25, 0.05]], [1.10, [0.7, 0.05, 0.3]], [1.35, [0.65, -0.15, 0.3]]]) : kf(prog, [[0.00, [0.8, -0.2, 0.1]], [0.30, [0.85, 0.35, -0.3]], [0.56, [0.85, 0.45, -0.35]], [0.82, [0.8, 0.4, -0.2]], [1.00, [0.75, 0.3, 0.0]], [1.15, [0.7, 0.05, 0.35]], [1.35, [0.65, -0.15, 0.4]]]);
+
+
+    // ── 33차 긴급 수정: 점프 스로우 전용 투구 팔 궤적 ──
+    //   유진님 "팔이 부러진거 같은데": 공중에서 어깨→손 거리가 0.16~0.25m 로 접히거나(팔꿈치 32~50°) 0.57m 로 최대 신전(173°)되고,
+    //   팔꿈치 힌트(+y)가 어깨 높이 옆으로 날개처럼 들려 부러진 팔처럼 보이던 문제를 전용 오버핸드 코킹→릴리스 키로 교체.
+    //   · 어깨→손 거리 0.34~0.535m 로 클램프 → 팔꿈치 내각이 모든 프레임에서 약 73°~140° (접힘·역꺾임 0)
+    //   · 팔꿈치 폴: 코킹 구간 아래·뒤(어깨 아래로 접힌 자연스러운 팔) → 릴리스에서 위·앞(하이 쓰리쿼터)
+    if (TSID === "jump") {
+      let jr = kf(prog, [[0.00, [-0.050, -0.260, 0.200]], [0.22, [-0.040, -0.240, 0.210]], [0.36, [0.190, 0.130, -0.230]], [0.50, [0.170, 0.280, -0.200]], [0.62, [0.140, 0.320, -0.150]], [0.74, [0.110, 0.320, -0.030]], [0.86, [0.140, 0.340, 0.200]], [0.95, [0.110, 0.300, 0.380]], [1.00, [0.080, 0.240, 0.460]], [1.08, [-0.020, 0.100, 0.470]], [1.18, [-0.170, -0.130, 0.360]], [1.35, [-0.030, -0.280, 0.200]]]);
+      const jd = Math.hypot(jr[0], jr[1], jr[2]) || 1e-6;
+      const jc = clamp(jd, 0.34, 0.535) / jd;   // 팔꿈치 내각 73°~140° 보장
+      jr = [jr[0] * jc, jr[1] * jc, jr[2] * jc];
+      handR = [sR1.x + jr[0], hipY + sR1.y + jr[1], hipZ + sR1.z + jr[2]];
+      eHintR = kf(prog, [[0.00, [0.80, -0.20, 0.10]], [0.36, [0.70, -0.25, -0.45]], [0.62, [0.55, -0.35, -0.55]], [0.86, [0.70, -0.05, -0.25]], [1.00, [0.85, 0.15, -0.10]], [1.18, [0.80, 0.05, 0.05]], [1.35, [0.70, -0.15, 0.20]]]);
+    }
     gloveRot = INF ? kf(prog, [[0.00, [-0.35, 0.15, 0.1]], [0.34, [-0.35, 0.1, 0.1]], [0.72, [-0.3, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]) : kf(prog, [[0.00, [-0.35, 0.15, 0.1]], [0.30, [-0.35, 0.1, 0.1]], [0.72, [-0.3, 0.15, 0.1]], [1.35, [-0.3, 0.15, 0.1]]]);
     headYaw = -torsoYaw * 0.75;
     // infield quick throw: the head leads the body turn toward the throw target (clamped to a natural neck turn) so the

@@ -97,12 +97,16 @@ function newCareer(name, pos, club) {
     kboLeague: null, messages: [],   // 30차: KBO 연승·연패 분위기 기록(kboLeague.streaks) · 카톡/메시지 이벤트(messages)
     xp: {},   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
     trainPts: CAREER_TRAIN_START,   // 25차: 집중 훈련 직접 실행 횟수(시작 2 · 경기 1판마다 +1 · 최대 5)
-    arsenal: (p === "P") ? CAREER_PITCH_START_ARSENAL.slice() : null };   // 29차: 투수 보유 구종 — 신인은 3구종으로 한정(나머지는 허브 훈련 탭에서 해금)
+    arsenal: (p === "P") ? CAREER_PITCH_START_ARSENAL.slice() : null,   // 29차: 투수 보유 구종 — 신인은 3구종으로 한정(나머지는 허브 훈련 탭에서 해금)
+    batForm: "default", pitchForm: "default" };   // 33차: 내 선수 시그니처 타격폼(6종)·투구폼(5종) 선택 — 커리어 localStorage(CAREER_KEY)에 저장
 }
 function careerSanitize(c) {
   if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
   if (CAREER_POS.indexOf(c.pos) < 0) c.pos = "SS";
   c.name = String(c.name == null ? "박선우" : c.name).replace(/[<>"&]/g, "").trim().slice(0, 8) || "박선우";
+  // 33차: 시그니처 폼 선택 마이그레이션 — 옛 세이브는 기본 폼(default = 마크 3 · 704b38e 0.000)
+  if (typeof SIG_BATTER_FORMS === "undefined" || !SIG_BATTER_FORMS[c.batForm]) c.batForm = "default";
+  if (typeof SIG_PITCHER_FORMS === "undefined" || !SIG_PITCHER_FORMS[c.pitchForm]) c.pitchForm = "default";
   const fill = (dst, src) => { const z = zeroCareerStats(); for (const k in z) dst[k] = Math.max(0, Math.floor(Number(src && src[k]) || 0)); dst.games = Math.min(dst.games, 999); return dst; };
   c.season = fill(c.season || {}, c.season); c.total = fill(c.total || {}, c.total);
   c.games = Math.max(0, Math.min(999, Math.floor(Number(c.games) || 0)));   // 18차: KBO 144경기 대비 상한 999

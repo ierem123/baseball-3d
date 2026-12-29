@@ -562,3 +562,55 @@ if (window.__BB) {
     }
   };
 }
+
+// ── 33차 테스트 훅: KBO 시그니처 타격폼 6종 · 투구폼 5종 (경량 델타 오버레이) ──
+if (window.__BB) {
+  window.__BB.signature33 = {
+    version: function () { return SIG_FORMS_VERSION; },
+    batterIds: function () { return SIG_BATTER_ORDER.slice(); },
+    pitcherIds: function () { return SIG_PITCHER_ORDER.slice(); },
+    batterMeta: function () {
+      const o = {};
+      SIG_BATTER_ORDER.forEach(function (id) { const f = SIG_BATTER_FORMS[id]; o[id] = { id: id, chip: f.chip, name: f.name, arch: f.arch, players: f.players, ref: f.ref, note: f.note, delta: f.delta ? JSON.parse(JSON.stringify(f.delta)) : null }; });
+      return o;
+    },
+    pitcherMeta: function () {
+      const o = {};
+      SIG_PITCHER_ORDER.forEach(function (id) { const f = SIG_PITCHER_FORMS[id]; o[id] = { id: id, chip: f.chip, name: f.name, arch: f.arch, players: f.players, ref: f.ref, note: f.note, params: f.params ? JSON.parse(JSON.stringify(f.params)) : null }; });
+      return o;
+    },
+    batterOf: function (name) { return sigBatterFormIdFor(name); },
+    pitcherOf: function (name) { return sigPitcherFormIdFor(name); },
+    pitcherLine: function (name) { return sigPitcherLine(name); },
+    playerTables: function () { return { batterCount: Object.keys(SIG_BATTER_BY_PLAYER).length, pitcherCount: Object.keys(SIG_PITCHER_BY_PLAYER).length, batters: Object.keys(SIG_BATTER_BY_PLAYER), pitchers: Object.keys(SIG_PITCHER_BY_PLAYER) }; },
+    batterParams: function (ref) { return JSON.parse(JSON.stringify(sigBatterFormByRef(ref))); },
+    pitcherParams: function (ref) { return JSON.parse(JSON.stringify(sigPitcherFormByRef(ref))); },
+    batterPose: function (ref, sw, la) {
+      const F = sigBatterFormByRef(ref); const P = batterPoseAt(sw, la == null ? 0 : la, F);
+      const r3 = function (a) { return [+a[0].toFixed(4), +a[1].toFixed(4), +a[2].toFixed(4)]; };
+      return { form: F.id, active: !!F.active, sw: sw, load: la == null ? 0 : la, torsoYaw: +P.torsoYaw.toFixed(4), hipsYaw: +P.hipsYaw.toFixed(4), lean: +P.lean.toFixed(4), roll: +P.roll.toFixed(4), hipX: +P.hipX.toFixed(4), hipY: +P.hipY.toFixed(4), hipZ: +P.hipZ.toFixed(4),
+        footL: r3(P.footL), footR: r3(P.footR), footYawL: +P.footYawL.toFixed(4), footYawR: +P.footYawR.toFixed(4), hc: r3(P.hc), bd: r3(P.bd), hl: r3(P.hl), hr: r3(P.hr), batElevDeg: +(Math.asin(Math.max(-1, Math.min(1, P.bd[1]))) * 180 / Math.PI).toFixed(3) };
+    },
+    poseBatterNow: function (ref, opts) {
+      const F = sigBatterFormByRef(ref); const rig = RIGS.batter;
+      poseBatter(rig, Object.assign({ now: 0, dt: 1 }, opts || {}, { form: F }));
+      const bp = rig._batPose || {};
+      const r3 = function (a) { return [+a[0].toFixed(4), +a[1].toFixed(4), +a[2].toFixed(4)]; };
+      return { form: rig._batFormId, handL: r3(rig.handLocalL || [0, 0, 0]), handR: r3(rig.handLocalR || [0, 0, 0]), batKnob: bp.batKnob ? r3(bp.batKnob) : null, batDir: bp.batDir ? r3(bp.batDir) : null, hipY: bp.hipY != null ? +bp.hipY.toFixed(4) : null, torsoYaw: bp.torsoYaw != null ? +bp.torsoYaw.toFixed(4) : null, footL: bp.footL ? r3(bp.footL) : null };
+    },
+    pitcherPose: function (ref, a) {
+      const F = sigPitcherFormByRef(ref); const rig = RIGS.pitcher;
+      posePitcher(rig, a == null ? 0.80 : a, { now: 0, form: F });
+      const pp = rig._pitchPose;
+      return { form: pp.form, a: +pp.a.toFixed(3), hipY: +pp.hipY.toFixed(4), hipZ: +pp.hipZ.toFixed(4), torsoYaw: +pp.torsoYaw.toFixed(4), lean: +pp.lean.toFixed(4), roll: +pp.roll.toFixed(4), armElevDeg: +pp.armElevDeg.toFixed(2), armSlotDeg: +pp.armSlotDeg.toFixed(2), handR: pp.handR.map(function (v) { return +v.toFixed(4); }), handL: pp.handL.map(function (v) { return +v.toFixed(4); }), releaseY: +pp.releaseY.toFixed(4), releaseAboveMoundCm: +((pp.releaseY - 0.265) * 100).toFixed(1) };
+    },
+    releaseOf: function (ref) {
+      const F = sigPitcherFormByRef(ref); const rig = RIGS.pitcher; const p = S.pitcher;
+      posePitcher(rig, PITCH_RELEASE_A, { now: 0, form: F });
+      const ph = rig.pitchHand;
+      return { form: F.id, x: +(p.x - ph.x).toFixed(4), y: +(0.265 + ph.y).toFixed(4), z: +(p.z - ph.z).toFixed(4), releaseAboveMoundCm: +(ph.y * 100).toFixed(1) };
+    },
+    setForm: function (kind, id) { return careerSetForm(kind, id); },
+    careerForm: function () { const c = career || (S && S.career) || null; return c ? { batForm: c.batForm || "default", pitchForm: c.pitchForm || "default" } : null; }
+  };
+}

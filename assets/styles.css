@@ -3080,3 +3080,30 @@ body.rtts-mode .rtts-toast {
   .replay-badge { font-size: 11px; padding: 4px 8px; }
   .replay-skip { font-size: 10px; padding: 4px 8px; }
 }
+
+
+/* ════════════════════════════════════════════════════════════
+   33차: 커리어 허브 — 내 선수 시그니처 폼 셀렉터 (타격폼 6종 · 투구폼 5종, 컴팩트 칩 2줄)
+   ════════════════════════════════════════════════════════════ */
+.hb-form { border-color: rgba(255,209,102,0.28); }
+.hbf-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; min-width: 0; }
+.hbf-k { flex: none; width: 34px; padding-top: 4px; font-size: 9.5px; font-weight: 900; color: #9db3c8; letter-spacing: 0.01em; white-space: nowrap; }
+.hbf-chips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.hbf-chip { min-height: 22px; padding: 0 7px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); color: #cfe3f3; font-family: inherit; font-size: 9.5px; font-weight: 800; cursor: pointer; white-space: nowrap; touch-action: manipulation; line-height: 1; }
+.hbf-chip:active { transform: translateY(1px); }
+.hbf-chip.on { background: linear-gradient(180deg, #ffe28a, #ffc233); color: #1b1303; border-color: #ffd166; box-shadow: 0 0 8px rgba(255,209,102,0.35); }
+.hbf-desc { display: flex; flex-direction: column; gap: 1px; margin-top: 5px; font-size: 8.5px; font-weight: 700; color: #9db3c8; line-height: 1.35; word-break: keep-all; text-align: left; }
+.hbf-desc b { color: #ffe6a6; font-weight: 800; }
+.hb-form .cs-note { margin-top: 4px; font-size: 8.5px; line-height: 1.35; color: #8fb0cb; word-break: keep-all; text-align: left; }
+@media (min-width: 900px) and (min-height: 481px) {
+  #hub-pane-home.active:has(.hb-form) { grid-template-rows: auto minmax(0, 1fr) auto; }
+}
+@media (max-height: 480px) {
+  #hub-pane-home.active:has(.hb-form) { grid-template-rows: min-content minmax(0, 1fr) auto; overflow-y: auto; }
+  .hb-form .hub-card-title small { display: none; }
+  .hbf-chip { min-height: 18px; font-size: 8px; padding: 0 5px; }
+  .hbf-desc, .hb-form .cs-note { font-size: 7px; }
+}
+@media (max-width: 520px) {
+  .hbf-chip { min-height: 24px; font-size: 10px; padding: 0 7px; }
+}

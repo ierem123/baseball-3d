@@ -81,20 +81,26 @@ function pitchPreviewParams(key) {
   const mps = Math.max(20, kmh / 3.6);
   // 29차: 실제 릴리스는 마운드(18.44m)에서 0.76m 앞(실측 pitcherReleasePoint z = 17.68) → 미리보기 시작점 z0 도 같게 맞춰
   //   비행 시간 T 를 실제 공과 동일하게 쓰면 미리보기 break(cm)가 실제 꺾임과 정확히 일치한다(예: 커브 -49.8cm).
-  const T = (PITCH_PREVIEW.z0 - PLATE_Z) / mps;
+  // 33차: 내 커리어 투수의 시그니처 투구폼(잠수함 등)이면 실제 그 폼의 릴리스 포인트에서 미리보기를 시작한다(기본 폼은 기존 상수 그대로).
+  let x0 = PITCH_PREVIEW.x0, y0 = PITCH_PREVIEW.y0, z0 = PITCH_PREVIEW.z0;
+  if (typeof sigPitcherFormFor === "function") {
+    try { const hf = sigPitcherFormFor(p.name); if (hf && hf.active) { const rp = pitcherReleasePoint(); x0 = rp.x; y0 = rp.y; z0 = rp.z; } } catch (e) {}
+  }
+  const T = (z0 - PLATE_Z) / mps;
   const bk = careerStatMul("brk");
   const ax = def.ax * brk * bk, ay = def.ay * brk * bk;
   const breakX = 0.125 * ax * T * T, breakY = 0.125 * ay * T * T;
-  return { def: def, key: def.key, kmh: kmh, T: T, ax: ax, ay: ay, breakX: breakX, breakY: breakY };
+  return { def: def, key: def.key, kmh: kmh, T: T, ax: ax, ay: ay, breakX: breakX, breakY: breakY, x0: x0, y0: y0, z0: z0 };
 }
 const PITCH_PREVIEW = { x0: -0.13, y0: 1.99, z0: 17.68 };   // 29차: 실측 릴리스 지점(pitcherReleasePoint() ≈ -0.13, 1.99, 17.68)과 일치 — 미리보기 점선이 실제 공 궤도 위에 그려진다
 function pitchPreviewPoint(pr, aimX, aimY, s, out) {
   const pv = (pr && typeof pr === "object") ? pr : pitchPreviewParams(pr);
   const T = pv.T, ax = pv.ax, ay = pv.ay;
+  const X0 = (pv.x0 != null) ? pv.x0 : PITCH_PREVIEW.x0, Y0 = (pv.y0 != null) ? pv.y0 : PITCH_PREVIEW.y0, Z0 = (pv.z0 != null) ? pv.z0 : PITCH_PREVIEW.z0;
   const o = out || { x: 0, y: 0, z: 0 };
-  o.x = lerp(PITCH_PREVIEW.x0, aimX, s) - 0.5 * ax * T * T * s * (1 - s);
-  o.y = lerp(PITCH_PREVIEW.y0, aimY, s) - 0.5 * ay * T * T * s * (1 - s);
-  o.z = lerp(PITCH_PREVIEW.z0, PLATE_Z, s);
+  o.x = lerp(X0, aimX, s) - 0.5 * ax * T * T * s * (1 - s);
+  o.y = lerp(Y0, aimY, s) - 0.5 * ay * T * T * s * (1 - s);
+  o.z = lerp(Z0, PLATE_Z, s);
   return o;
 }
 // Pitching delivery timing: the windup drives the pose 0 → PITCH_RELEASE_A (the ball leaves the hand there);

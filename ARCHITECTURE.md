@@ -23,6 +23,7 @@ baseball-3d/
 │   ├── kbo-rosters.js              21.1 KB  KBO_KITS + KBO_ROSTERS (10구단 140명 실제 2026 로스터)
 │   ├── kbo-full-roster.js          51.7 KB  KBO_FULL_ROSTER (10구단 전체 선수단 1,037명) — 18차
 │   └── kbo-stadiums.js             15 KB    KBO_STADIUMS (10개 홈구장 프리셋) · KBO_CLUB_STADIUM · kboStadiumById/OfClub — 19차
+│   └── signature-forms.js          18 KB    시그니처 타격폼 6종·투구폼 5종 델타(SIG_*) · KBO 실명 자동 매칭 · sigBatterFormFor/sigPitcherFormFor — 33차
 ├── engine/                         게임 엔진 (로드 순서 = 아래 표 순서)
 │   ├── app-shell.js                12.5 KB  DOM 참조(canvas/$/ui) · WebAudio · 뷰포트/카메라 공유 상태 · 기본 상수/수식
 │   ├── gameplay-sim.js             83.1 KB  시뮬 핵심: 상태 S · 투구 · 타격 · 물리 · 판정 · 볼넷
@@ -58,6 +59,7 @@ baseball-3d/
 | 4 | `data/kbo-rosters.js` | KBO 키트·140명 로스터 (+ 로드 직후 `lineupObj` 후처리) | — |
 | 4b | `data/kbo-full-roster.js` | KBO 10구단 전체 선수단 1,037명 경량 배열 (18차) | — |
 | 4c | `data/kbo-stadiums.js` | `KBO_STADIUMS` 10개 홈구장 프리셋 · `KBO_CLUB_STADIUM` 구단→홈구장 · `kboStadiumById/OfClub` (19차) | — |
+| 4d | `data/signature-forms.js` | KBO 시그니처 타격폼 6종·투구폼 5종 경량 델타 + 선수 자동 매칭 `SIG_BATTER_FORMS/SIG_PITCHER_FORMS/sigBatterFormFor/sigPitcherFormFor` (33차) | — |
 | 5 | `engine/app-shell.js` | `canvas`·`$`·`ui`·사운드·`cam`·`W/H/DPR`·`GRAV`·`clamp/lerp/gauss` | — |
 | 6 | `ui/hud-comm.js` | HUD·중계·구종 버튼 | app-shell (`ui`,`$`) |
 | 7 | `engine/gameplay-sim.js` | `S`, 투구·타격·물리·판정 | teams-world, app-shell |
@@ -890,3 +892,59 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `engine/test-hooks.js`: **`__BB.throw32`** (`leagues/styles/tune/leagueKey/leagueSpeed/pick/sample/play/ball/pose/poseGround`).
 - `data/patch-notes.js` 최상단 **v0.30**(2026.12.29 · latest · 7항목, v0.29 `latest:false`) · `index.html` 버전/부제 `v0.30` · `index.html` 새 스크립트 `engine/throw-styles.js`.
 - 검증: `python3 /workspace/tmp/task32/verify32.py` · 회귀 `verify17_fly.py` · `verify31_adapted32.py` · 스크린샷 `/workspace/tmp/task32/shots/`.
+
+## 22. 33차 — KBO 시그니처 타격폼 6종 · 투구폼 5종 델타 오버레이 (v0.31)
+
+> 새 파일 **`data/signature-forms.js`** (data/kbo-stadiums.js 다음 · engine/ 첫 스크립트 앞 로드, 약 18KB — 순수 숫자 파라미터·해석 함수).
+> 새 3D 메쉬/머티리얼/지오메트리 **0** · 기본 폼(마크 3 · 704b38e)은 델타 전부 0 → 좌표 **0.000**.
+> 작업 전 2중 백업: git 태그 **`v0.30-before-signature-forms`**(da7bbe2) · 폴더 **`/workspace/backups/baseball-3d_before_33rd`**.
+> 근거: `/workspace/tmp/kbo-forms-research.md` — 봄데연구소 2026 실측(투수 23명 팔 각도·릴리스 높이·좌우) + 기사·분석 기반 타격폼 22명 → 아키타입 6/5종.
+
+### 1) 데이터 — `data/signature-forms.js`
+- **타격폼 6종** `SIG_BATTER_ORDER = default, slugger, closed, line_drive, crouch, spray`
+  | id | 아키타입 (대표) | 델타(기본 마크 3 대비): openDeg·widthM·handM·tiltDeg·liftM·strideM·crouchM·turnDeg·loftDeg |
+  |---|---|---|
+  | `default` | A. 하이레그킥·폭발 힙턴형 (김도영·허인서) = **기본 마크 3** | 전부 0 |
+  | `slugger` | B. 오픈·어퍼컷 거포형 (노시환·강백호·디아즈·힐리어드·카스트로·데이비슨) | +23°·+0.04·+0.25·−16°·−0.0195·−0.02·0·+4°·+8° |
+  | `closed` | C. 클로즈드·풀스윙형 (최정) | −11°·−0.02·+0.05·−8°·−0.024·−0.05·0·+4°·+9° |
+  | `line_drive` | D. 레벨 라인드라이브 컨택형 (구자욱·오스틴·박성한·최원준·나성범) | +9°·+0.07·−0.04·−6°·−0.033·−0.08·0·+8°·−8° |
+  | `crouch` | E. 오픈·크라우치 출루형 (박해민·홍창기·양의지·박동원) | +21°·+0.02·−0.18·−11°·−0.0465·−0.11·−0.06·+12.8°·−12° |
+  | `spray` | F. 스위치·배드볼 스프레이형 (레이예스·김주원·박민우·문현빈) | +8°·+0.02·−0.10·−4°·−0.0435·−0.10·0·+11.2°·−6° |
+- **투구폼 5종** `SIG_PITCHER_ORDER = default, top, overhand, low3q, submarine`
+  | id | 아키타입 (대표·실측) | armAngleDeg | releaseHeightCm | releaseSideCm | leanDeltaRad·hipDeltaM·reachScale·liftDeltaM·strideDeltaM |
+  |---|---|---|---|---|---|
+  | `default` | ② 정석 하이 쓰리쿼터 = **기본 704b38e** (류현진·양현종·문동주·후라도·아빌라·전상현·이영하·손주영·알칸타라·임찬규) | — (모델 71.6°) | 173 (모델 172.8) | 30 | 델타 0 |
+  | `top` | ⑤ 탑 오버핸드 (신민혁 105°/177 · 조병현 92°/193) | 105 | 180 | 15 | −0.30·+0.08·1.02·+0.05·+0.06 |
+  | `overhand` | ① 정통 오버핸드 (곽빈 72°/184 · 안우진 72°/176 · 최민석 72°/176) | 72 | 178 | 30 | −0.05·+0.03·1.0·+0.05·+0.05 |
+  | `low3q` | ③ 로우 쓰리쿼터/사이드암 (원태인 28°/165 · 김택연 41°/171 · 네일 30°/179 · 올러 26°/179 · 박영현 30°/159 · 구창모 28°/175 · 김재윤 26°/171) | 28 | 164 | 52 | +0.06·+0.06·1.05·−0.03·−0.06 |
+  | `submarine` | ④ 언더핸드 잠수함 (고영표 −42°/97/82) | −42 | 97 | 82 | 0·−0.05·1.0·−0.10·−0.12 |
+- **자동 매칭**: `SIG_BATTER_BY_PLAYER`(KBO_ROSTERS 실제 이름 22명 + 기사 표기 풀네임 별칭) · `SIG_PITCHER_BY_PLAYER`(23명 실측값, `default` 그룹은 측정값만 기록하고 델타 0). 미등록·고교·MLB 가상 선수 → `default`.
+- **해석**: `sigBatterForm(id)` → 정규화 캐시(`active:false` 는 기본). `sigPitcherForm(id, arm, relH, side)` → 정규화 캐시. `sigCareerSelf(name)` = `S.careerOn && S.career.name === name` 이면 **허브에서 고른 내 선택**(`c.batForm`/`c.pitchForm`)이 최우선. `sigBatterFormFor(name)` / `sigPitcherFormFor(name)` / `sigPitcherLine(name)`.
+
+### 2) 포즈 적용 — `engine/poses-anim.js`
+- **타자** `batterPoseAt(sw, loadAmt, F)` (F 없으면 기존과 완전 동일):
+  - 스탠스 개폐 `openRad` — 셋업~로드(`anchorW(sw,0.16)*(1−0.35*la)`)에서 torsoYaw·hipsYaw·footYawL 을 함께 회전(+오픈 = 투수 쪽으로 연다).
+  - 스탠스 폭 `widthHalf`(footL.z +, footR.z −) · 크라우치 `crouch`(hipY, `anchorW(sw,0.30)`) · 레그리프트 정점 `liftDelta`(sw 0.055 가우시안) · 스트라이드 착지 `strideDelta`(sw 0.05→0.20 smooth) · 팔로우스루 회전 `turnBack`(sw 0.55→1.0, torsoYaw·hipsYaw 함께) · 팔로우스루 배트 고도 `followLoftRad`(sw 0.52→0.64, `sigBdElev`) · 손 높이 `handDelta`·배트 틸트 `tiltRad`(셋업~로드 `anchorW(sw,0.20)*(1−0.25*la)`).
+  - **컨택(0.42)에서는 모든 델타 창이 0** → 컨택 자세·`aimW` 조준 워프·타격 판정 완전 불변. `poseBatter(rig, opts)` 는 `opts.form`(scene-sync 가 `sigBatterFormFor(bat.name)` 전달)과 `rig._batPose` 스냅샷(검증용). 배트플립 시작 자세는 폼별 `_finPose` 캐시.
+- **투수** `posePitcher(rig, a, opts)` (`opts.form` = `sigPitcherFormFor(pitcherOf(fieldingTeam()).name)`):
+  - `sigPitchShapeArm(k, sx, sy, sz, farm, w)` — 어깨→손 고도(e0)를 `armAngleDeg−71.6°`만큼 w 동안 Rodrigues 회전(팔꿈치 벡터까지 통째로), `reachScale` 로 팔 신전, `sideShiftM=(releaseSideCm−30)×0.12/100` 로 좌우 이동.
+  - 창: `wBody=smooth(.30,.62)*(1−smooth(.90,1.18))` hipDelta·레그리프트·스트라이드 / `wArm=smooth(.46,.72)*(1−smooth(.88,1.06))` 팔 슬롯 / `wRel=smooth(.70,.79)*(1−smooth(.84,1.02))` 상체 기울기·릴리스 높이 보정.
+  - **실측 릴리스 높이 보정**: `wRel>0` 이면 수정된 팔 키로 `pitcherArm` 을 미리 풀어 `(hipY + (q·hand)_y)` 를 계산 → `targetReleaseY = releaseHeightCm/100` 에 닿도록 hip 을 올리고 내린다(마운드 위 높이). 그래서 `rig.pitchHand`·`pitcherReleasePoint()`·실제 공 시작점이 폼을 따라간다 — 예: 고영표 0.97m(기본 1.728m, 월드 1.9926m) · 신민혁 1.77m · 조병현 1.93m · 곽빈 1.84m · 원태인 1.65m. `rig._pitchPose` 스냅샷(armSlotDeg · armElevDeg · releaseY)은 검증용.
+  - `scene-sync.js`: `syncPitcher`·`pitcherReleasePoint` 가 `sigPitcherFormFor(pe.name)` 전달, `syncBatter` 가 `sigBatterFormFor(bat.name)` 전달.
+  - `gameplay-sim.js` `pitchPreviewParams/pitchPreviewPoint`: 내 커리어 투수의 폼이 활성(기본 아님)이면 미리보기 시작점을 그 폼의 `pitcherReleasePoint()` 로(T 도 그 z0 기준). 기본 폼은 기존 상수 그대로.
+
+### 3) 커리어 저장·UI — `ui/career-core.js` · `ui/career-hub.js` · `assets/styles.css` · `index.html`
+- `newCareer` → `batForm:"default", pitchForm:"default"` · `careerSanitize` → 알 수 없는 id 는 `default` 로 마이그레이션(옛 세이브 호환). 저장은 기존 `saveCareer()` → `localStorage[CAREER_KEY]`.
+- 홈 탭 맨 아래 **`#hub-form-card`**(`.hb-form`, wide): 타격폼 6칩(`data-bat-form`) · 투구폼 5칩(`data-pitch-form`) + 선택 아키타입 요약(`#hub-form-desc`). 칩 클릭 → `careerSetForm('bat'|'pitch', id)` → `saveCareer()` → `renderCareerHub()`.
+- 홈 그리드: `@media (min-width:900px) and (min-height:481px)` 에서 `#hub-pane-home.active:has(.hb-form)` = `auto minmax(0,1fr) auto`(매치업 → 내 스텟|팀 현황 → 내 선수 폼). 3뷰포트(1280×720 · 390×844 · 844×390) 가로 넘침 0 · 칩 잘림 0.
+- `index.html`: `<script src="data/signature-forms.js">` 추가 · 타이틀/부제 `v0.31`.
+- `engine/test-hooks.js`: **`__BB.signature33`** (`version/batterIds/pitcherIds/batterMeta/pitcherMeta/batterOf/pitcherOf/pitcherLine/playerTables/batterParams/pitcherParams/batterPose/poseBatterNow/pitcherPose/releaseOf/setForm/careerForm`).
+- `data/patch-notes.js` 최상단 **v0.31**(2026.12.29 · latest · 8항목, v0.30 `latest:false`).
+### 4) 33차 긴급 수정 — 점프 스로우 팔 자세 (`jump_throw_fixed_1280.png`)
+- 증상: 유진님이 `throw32_jump_throw_1280.png` 를 보고 "팔이 부러진거 같은데". `ground_throw`(땅볼 scoop→송구) 경로와 `throw` 경로 모두에서 jump 변형이 `hipY += 0.28`/`handR[1] += 0.28` 만 더하고 팔 힌트는 그대로 써서, 공중에서 어깨→손 거리가 0.15m(팔꿈치 내각 32°)~0.57m(173° 신전)로 왜곡되고 팔꿈치가 어깨 높이 바깥으로 들려 부러진 팔처럼 보였다.
+- 수정(`engine/poses-anim.js`):
+  - `throw` 분기 `TSID === "jump"`: 전용 `relR`(어깨 기준 손 오프셋) 키 — 0.42 gather → 0.62 cock(손이 어깨 위·뒤) → 1.00 release(앞·위 신전) → 1.35 팔로스루, `eHintR`(팔꿈치 폴) 키는 코킹에서 아래·뒤 → 릴리스에서 위·앞. 최종 `|relR|` 을 0.34~0.535m 로 클램프 → 팔꿈치 내각 73°~140° 보장.
+  - `ground_throw` 분기 `TID === "jump"`: 공중에서 올라간 hip 기준으로 어깨를 다시 계산(`sJx/sJy/sJz`)해 손을 다시 잡고, `wj = smooth(0.42,0.62)*(1-smooth(1.02,1.24))` 블렌드로 0.42~1.40 전 구간에서 `|handR − shoulder|` 를 0.34~0.535m 로 클램프. 손 궤적·팔꿈치 힌트는 `throw` 점프와 같은 오버핸드 코킹→릴리스 계열 키.
+  - 결과: `ground_throw` jump 스타일 gp 0.30~1.40 팔꿈치 내각 73.0°~139.6° · `throw` jump(내야/외야) 73.0°~134.4° (전 구간 70°~145° 이내). 기본(비점프) 송구 포즈는 손대지 않음.
+
+- 검증: `python3 /workspace/tmp/task33/verify33.py` (기본 폼 0.000 백업 비교 · 타격 6종/투구 5종 관절·릴리스 높이 실측 · 스타 자동 매칭 · 선택 저장·적용·적용 확인 · 3뷰포트 · pageerrors 0) · 회귀 `verify17_fly.py` 0 FAIL · `verify32` 스모크 · 스크린샷 `/workspace/tmp/task33/shots/`.
