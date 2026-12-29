@@ -9,13 +9,14 @@
 "use strict";
 
 // Pitch arsenal: speed (km/h), acceleration (m/s²) applied along the flight
+// 29차: 전 구종 꺾임(무브먼트) 대폭 강화 — 커브는 12-to-6 폭포수 낙차(중간 낙차 ~-53cm), 슬라이더는 날카로운 횡+종, 포크는 수직 급낙하
 const PITCH_BOOK = {
-  four:   { key: "four",   name: "포심",     kmh: 151, ax: 0.0,  ay: 0.5,  col: "#ff6b6b" },
-  two:    { key: "two",    name: "투심",     kmh: 147, ax: -3.6, ay: -1.2, col: "#fb923c" },
-  slider: { key: "slider", name: "슬라이더", kmh: 136, ax: 4.6,  ay: -2.6, col: "#ffd166" },
-  curve:  { key: "curve",  name: "커브",     kmh: 121, ax: 2.4,  ay: -7.2, col: "#38bdf8" },
-  change: { key: "change", name: "체인지업", kmh: 131, ax: -3.0, ay: -3.4, col: "#34d399" },
-  fork:   { key: "fork",   name: "포크",     kmh: 134, ax: 0.4,  ay: -8.0, col: "#a78bfa" }
+  four:   { key: "four",   name: "포심",     kmh: 151, ax: 0.0,  ay: 1.0,   col: "#ff6b6b" },   // 약간 라이징(대비감 ↑)
+  two:    { key: "two",    name: "투심",     kmh: 147, ax: -6.4, ay: -2.6,  col: "#fb923c" },   // 싱킹 · 암사이드 런
+  slider: { key: "slider", name: "슬라이더", kmh: 136, ax: 9.4,  ay: -4.2,  col: "#ffd166" },   // 채찍처럼 횡+종으로 꺾임
+  curve:  { key: "curve",  name: "커브",     kmh: 121, ax: 3.6,  ay: -15.6, col: "#38bdf8" },   // 12-to-6 / 11-to-5 폭포수
+  change: { key: "change", name: "체인지업", kmh: 131, ax: -5.8, ay: -6.8,  col: "#34d399" },   // 타자 손앞에서 가라앉는 암사이드 페이드
+  fork:   { key: "fork",   name: "포크",     kmh: 134, ax: 0.6,  ay: -14.8, col: "#a78bfa" }    // 직구 궤도 → 수직 급낙하
 };
 const PITCH_ORDER = ["four", "two", "slider", "curve", "change", "fork"];
 // ── 22차: 구종별 무브먼트 아이콘(구종 버튼) · 포수 사인(미트 리드) · 궤적 미리보기 ──
@@ -69,20 +70,24 @@ function aimSignState() {
 }
 // 22차: 구종별 궤적(무브먼트) 미리보기 파라미터 — 실제 릴리스와 같은 물리식(가속도·구속·T)으로
 //   시작점(릴리스) → 예상 도착점(S.aim) 곡선을 그린다. breakX/breakY = 비행 중간 지점의 직선 대비 휨(m).
+// 29차: 미리보기 파라미터를 굿(GOOD) 릴리스와 정확히 같은 식으로 맞춘다 — 구속 반올림·체력 변화구 이중 보정까지 동일
+//   (실제 릴리스: brk = gradeBreak(0.95) × (0.76 + 0.24·stam) × (0.75 + 0.25·stam) × careerStatMul("brk"))
 function pitchPreviewParams(key) {
   const def = PITCH_BOOK[key] || PITCH_BOOK.four;
   const p = pitcherOf("home");
   const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
-  const brk = 0.95 * (0.76 + 0.24 * stam01);
-  const kmh = pitchBaseKmh(p, key, def) * leaguePitchMul() * (0.91 + 0.09 * stam01) * careerStatMul("vel");
+  const brk = 0.95 * (0.76 + 0.24 * stam01) * (0.75 + 0.25 * stam01);
+  const kmh = Math.round(pitchBaseKmh(p, key, def) * leaguePitchMul() * (0.91 + 0.09 * stam01) * careerStatMul("vel"));
   const mps = Math.max(20, kmh / 3.6);
-  const T = (MOUND_Z - PLATE_Z) / mps;
+  // 29차: 실제 릴리스는 마운드(18.44m)에서 0.76m 앞(실측 pitcherReleasePoint z = 17.68) → 미리보기 시작점 z0 도 같게 맞춰
+  //   비행 시간 T 를 실제 공과 동일하게 쓰면 미리보기 break(cm)가 실제 꺾임과 정확히 일치한다(예: 커브 -49.8cm).
+  const T = (PITCH_PREVIEW.z0 - PLATE_Z) / mps;
   const bk = careerStatMul("brk");
   const ax = def.ax * brk * bk, ay = def.ay * brk * bk;
   const breakX = 0.125 * ax * T * T, breakY = 0.125 * ay * T * T;
   return { def: def, key: def.key, kmh: kmh, T: T, ax: ax, ay: ay, breakX: breakX, breakY: breakY };
 }
-const PITCH_PREVIEW = { x0: 0.30, y0: 1.93, z0: MOUND_Z - 0.55 };
+const PITCH_PREVIEW = { x0: -0.13, y0: 1.99, z0: 17.68 };   // 29차: 실측 릴리스 지점(pitcherReleasePoint() ≈ -0.13, 1.99, 17.68)과 일치 — 미리보기 점선이 실제 공 궤도 위에 그려진다
 function pitchPreviewPoint(pr, aimX, aimY, s, out) {
   const pv = (pr && typeof pr === "object") ? pr : pitchPreviewParams(pr);
   const T = pv.T, ax = pv.ax, ay = pv.ay;
@@ -463,7 +468,7 @@ function startMode(m) {
   S.hitStreak = 0; S.kStreak = 0;
   S.gameOver = false;
   S.st = { kBat: 0, kPitch: 0, kBatSwing: 0, kBatLook: 0, kPitchSwing: 0, kPitchLook: 0, bbBat: 0, bbPitch: 0, hardResolve: 0, batted: 0, foulContact: 0, hr: 0, caught: 0, sacFly: 0, batterOut: 0, single: 0, double: 0, triple: 0, infieldSingle: 0, runnerOut: 0, maxExitKmh: 0, maxHrDist: 0, grades: { PERFECT: 0, GREAT: 0, GOOD: 0, EARLY: 0, LATE: 0, MISS: 0 }, swings: 0, swingIn: 0, swingOut: 0, barrel: 0, barrelHR: 0, battedByAI: 0, relays: 0, relayHome: 0, relayThird: 0 };
-  S.selectedPitch = pitcherOf("home").arsenal[0];
+  S.selectedPitch = ((pitcherOf("home").arsenal && pitcherOf("home").arsenal.length) ? pitcherOf("home").arsenal : ["four"])[0];
   S.paused = false; perf.paused = false; perf.frameAcc = 0;
   if (ui.pauseOverlay) ui.pauseOverlay.classList.remove("show");
   if (ui.pauseBtn) { ui.pauseBtn.textContent = "⏸️"; ui.pauseBtn.setAttribute("aria-label", "일시정지"); }
@@ -553,8 +558,8 @@ function beginAtBat() {
       else { ui.pitchBadge.textContent = "투수 와인드업"; ui.pitchBadge.style.color = ""; }
     }
   } else if (isPitchCtrl()) {
-    const arsenal = pitcherOf("home").arsenal;
-    if (!arsenal.includes(S.selectedPitch)) S.selectedPitch = arsenal[0];
+    const arsenal = (pitcherOf("home").arsenal && pitcherOf("home").arsenal.length) ? pitcherOf("home").arsenal : ["four"];
+    if (arsenal.indexOf(S.selectedPitch) < 0) S.selectedPitch = arsenal[0];
     // 22차: 매 투구(타석) 시작 시 포수 사인 — 추천 구종 + 목표 코스(ABS 9분할 / 유인구)
     S.catcherSign = makeCatcherSign();
     if (typeof hidePitchResult === "function") hidePitchResult();
@@ -727,7 +732,8 @@ function finishGauge(grade, pos) {
 
 function releaseUserPitch() {
   const p = pitcherOf("home");
-  const key = (p.arsenal.indexOf(S.selectedPitch) >= 0) ? S.selectedPitch : p.arsenal[0];
+  const _arU = (p && p.arsenal && p.arsenal.length) ? p.arsenal : ["four"];   // 29차: 보유 구종(arsenal) 밖 선택은 보유 구종으로 자동 보정
+  const key = (_arU.indexOf(S.selectedPitch) >= 0) ? S.selectedPitch : _arU[0];
   const def = PITCH_BOOK[key];
   const grade = S.gaugeGrade || "good";
   const stam01 = clamp(S.staminaByTeam.home / 100, 0, 1);
@@ -914,6 +920,12 @@ function predictCross() {
   const px = b.x + b.vx * t + 0.5 * b.ax * t * t, py = b.y + b.vy * t + 0.5 * b.ay * t * t;
   if (info && S.phase === "pitch") { info.crossX = px; info.crossY = py; }
   return { px: px, py: py, t: t };
+}
+// 29차: ABS 판정용 정확한 플레이트 통과점 — 프레임 스텝이 플레이트를 지나친 뒤(최대 0.6m)라도
+//   일정 가속도 궤적을 그 시간만큼 되돌려 계산한다(커브·포크처럼 낙차가 큰 구종도 조준점을 정확히 통과).
+function pitchCrossPointAt(b) {
+  const back = (PLATE_Z - b.z) / ((b.vz < -0.1) ? b.vz : -0.1);   // 음수 = 지금 위치에서 플레이트까지 되돌아가는 시간
+  return { x: b.x + b.vx * back + 0.5 * b.ax * back * back, y: b.y + b.vy * back + 0.5 * b.ay * back * back };
 }
 // shared timing windows — the visual ring and the swing judgment read the exact same numbers
 function swingWindows(guessHit, inZ) {
@@ -1481,7 +1493,8 @@ function updatePitchFlight(dt) {
     }
     if (b.z <= PLATE_Z && !info.crossed) {
       info.crossed = true;
-      const px = b.x, py = b.y, inZ = inZone(px, py);
+      const _cp = pitchCrossPointAt(b);
+      const px = _cp.x, py = _cp.y, inZ = inZone(px, py);   // 29차: 서브프레임 보정 통과점
       S.zoneMark = { x: px, y: py, strike: inZ, until: S.t + 0.95 };
       pushPitchMark(px, py, inZ);
       // 22차: 투구 직후 판정 — 코너 PAINT!/보더라인! · 유인구 성공! · 포수 사인/미트 배지 + 콜아웃
@@ -1556,7 +1569,8 @@ function updatePitchFlight(dt) {
   }
   if (b.z <= PLATE_Z && !info.crossed) {
     info.crossed = true;
-    const px = b.x, py = b.y, inZ = inZone(px, py);
+    const _cp = pitchCrossPointAt(b);
+    const px = _cp.x, py = _cp.y, inZ = inZone(px, py);   // 29차: 서브프레임 보정 통과점
     S.zoneMark = { x: px, y: py, strike: inZ, until: S.t + 0.95 };
     pushPitchMark(px, py, inZ);
     const mt = S.mitt || mittBegin(b, info, -0.04, 0.84);

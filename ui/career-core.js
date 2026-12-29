@@ -53,6 +53,10 @@ const CAREER_MAX_HISTORY = 12;
 // ── 25차: 훈련 포인트(집중 훈련 직접 실행 횟수) — 새 커리어 2 · 직접 뛴 경기 1판마다 +1 · 최대 5 보유 ──
 const CAREER_TRAIN_START = 2, CAREER_TRAIN_MAX = 5;
 const CAREER_TRAIN_XP_MAIN = 60, CAREER_TRAIN_XP_SUB = 35;   // 특화 주 스텟 +60 · 부 스텟 +35 (26차: 균형 성장 제거)
+// ── 29차: 커리어 투수 구종 한정·해금 — 신인은 3구종(포심·슬라이더·체인지업)으로 시작, 나머지 3구종은 집중 훈련 탭에서 훈련 기회 2회로 영구 습득 ──
+const CAREER_PITCH_ORDER = ["four", "two", "slider", "curve", "change", "fork"];
+const CAREER_PITCH_START_ARSENAL = ["four", "slider", "change"];
+const CAREER_PITCH_UNLOCK_COST = 2;   // 구종 1종 습득에 드는 훈련 기회(trainPts) — 훈련 1회 실행(-1회)의 두 배
 
 
 function careerClub(id) {
@@ -91,7 +95,8 @@ function newCareer(name, pos, club) {
     popularity: 50, chemistry: 50, rings: [], postHistory: [], postStats: zeroCareerStats(), postseason: null, interviews: {},
     community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null,
     xp: {},   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
-    trainPts: CAREER_TRAIN_START };   // 25차: 집중 훈련 직접 실행 횟수(시작 2 · 경기 1판마다 +1 · 최대 5)
+    trainPts: CAREER_TRAIN_START,   // 25차: 집중 훈련 직접 실행 횟수(시작 2 · 경기 1판마다 +1 · 최대 5)
+    arsenal: (p === "P") ? CAREER_PITCH_START_ARSENAL.slice() : null };   // 29차: 투수 보유 구종 — 신인은 3구종으로 한정(나머지는 허브 훈련 탭에서 해금)
 }
 function careerSanitize(c) {
   if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
@@ -185,6 +190,13 @@ function careerSanitize(c) {
   // 25차: 훈련 포인트 마이그레이션 — 옛 세이브에도 시작 2회 지급
   if (c.trainPts == null || !isFinite(Number(c.trainPts))) c.trainPts = CAREER_TRAIN_START;
   c.trainPts = clamp(Math.floor(Number(c.trainPts) || 0), 0, CAREER_TRAIN_MAX);
+  // 29차: 커리어 투수 구종 마이그레이션 — 옛 세이브(arsenal 없음)는 기본 3구종으로 시작, 이미 습득한 구종은 유지
+  if (c.pos === "P") {
+    let ar0 = Array.isArray(c.arsenal) ? c.arsenal.filter(function (k) { return CAREER_PITCH_ORDER.indexOf(k) >= 0; }) : [];
+    if (!ar0.length) ar0 = CAREER_PITCH_START_ARSENAL.slice();
+    if (ar0.indexOf("four") < 0) ar0.push("four");   // 포심은 항상 보유
+    c.arsenal = CAREER_PITCH_ORDER.filter(function (k) { return ar0.indexOf(k) >= 0; });
+  } else c.arsenal = null;
   c.v = 2;
   return c;
 }
@@ -890,6 +902,33 @@ function careerTrainEarnPt(c, n) {
   return { before: before, after: after, gained: after - before, capped: after >= CAREER_TRAIN_MAX };
 }
 function careerTrainPtsNote(pts) { return pts > 0 ? "핵심 경기 1판마다 +1 충전" : "다음 핵심 경기를 뛰면 +1 충전돼요"; }
+// ── 29차: 커리어 투수 구종(arsenal) — 보유 목록 · 습득(훈련 기회 소모 → 영구 보유 · localStorage 즉시 저장) ──
+const CAREER_PITCH_NAME = { four: "포심", two: "투심", slider: "슬라이더", curve: "커브", change: "체인지업", fork: "포크" };
+let careerPitchUnlockLast = null;   // 마지막 구종 습득 결과(허브 인라인 배너용 — 세션 메모리)
+function careerPitchArsenal(c) {
+  c = c || career;
+  if (!c || c.pos !== "P") return [];
+  const ar = Array.isArray(c.arsenal) && c.arsenal.length ? c.arsenal : CAREER_PITCH_START_ARSENAL.slice();
+  return CAREER_PITCH_ORDER.filter(function (k) { return ar.indexOf(k) >= 0; });
+}
+function careerPitchOwned(c, key) { return careerPitchArsenal(c).indexOf(key) >= 0; }
+function careerPitchUnlock(c, key) {
+  c = c || career;
+  if (!c) return { ok: false, reason: "커리어가 없습니다" };
+  if (c.pos !== "P") return { ok: false, reason: "투수만 새 구종을 습득할 수 있습니다" };
+  if (CAREER_PITCH_ORDER.indexOf(key) < 0) return { ok: false, reason: "알 수 없는 구종" };
+  if (!Array.isArray(c.arsenal) || !c.arsenal.length) c.arsenal = CAREER_PITCH_START_ARSENAL.slice();
+  if (c.arsenal.indexOf(key) >= 0) return { ok: false, reason: "이미 보유한 구종", owned: true, key: key, pts: careerTrainPts(c) };
+  const pts = careerTrainPts(c);
+  if (pts < CAREER_PITCH_UNLOCK_COST) return { ok: false, reason: "훈련 기회가 부족해요 — " + CAREER_PITCH_UNLOCK_COST + "회 필요 (현재 " + pts + "회)", pts: pts, need: CAREER_PITCH_UNLOCK_COST, key: key };
+  c.trainPts = pts - CAREER_PITCH_UNLOCK_COST;
+  c.arsenal.push(key);
+  c.arsenal = CAREER_PITCH_ORDER.filter(function (k) { return c.arsenal.indexOf(k) >= 0; });
+  const res = { ok: true, key: key, name: CAREER_PITCH_NAME[key] || key, pts: c.trainPts, cost: CAREER_PITCH_UNLOCK_COST, arsenal: c.arsenal.slice(), t: Date.now() };
+  careerPitchUnlockLast = res;
+  if (typeof saveCareer === "function") saveCareer();
+  return res;
+}
 function careerKneelTrain(c) {
   c = c || career; if (!c) return { ok: false, reason: "커리어 없음" };
   const k = careerKneelState(c);

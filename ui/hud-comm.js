@@ -224,8 +224,8 @@ function buildPitchGrid() {
       if (e && e.stopPropagation) e.stopPropagation();
       if (e && e.preventDefault) e.preventDefault();
       if (!isPitchCtrl() || S.phase !== "aim") return;
-      const arsenal = pitcherOf("home").arsenal;
-      if (!arsenal.includes(key)) return;
+      const arsenal = (pitcherOf("home").arsenal && pitcherOf("home").arsenal.length) ? pitcherOf("home").arsenal : ["four"];
+      if (arsenal.indexOf(key) < 0) return;   // 29차: 보유 구종(커리어 투수는 해금한 구종)만 선택 가능
       S.selectedPitch = key;
       playSound("tick");
       updatePitchGrid();
@@ -237,11 +237,13 @@ function buildPitchGrid() {
 }
 function updatePitchGrid() {
   const p = pitcherOf("home");
+  const ar = (p && p.arsenal && p.arsenal.length) ? p.arsenal : ["four"];   // 29차: arsenal 없음 안전 기본값
+  if (isPitchCtrl() && ar.indexOf(S.selectedPitch) < 0) S.selectedPitch = ar[0];   // 보유 구종으로 자동 보정
   const stam01 = clamp(S.staminaByTeam.home / 100, 0.3, 1);
   for (let i = 0; i < PITCH_ORDER.length; i++) {
     const key = PITCH_ORDER[i];
     const b = pitchBtns[key]; if (!b) continue;
-    const has = p.arsenal.includes(key);
+    const has = ar.indexOf(key) >= 0;
     b.style.display = has ? "" : "none";
     b.classList.toggle("active", S.selectedPitch === key);
     // 22차: 포수 사인 추천 구종 배지 (유저는 무시하고 다른 구종을 던져도 100% 자유)

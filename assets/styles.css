@@ -2771,3 +2771,60 @@ body.rtts-mode .rtts-toast {
   .hbn-team .hbn-ovr { padding: 0 3px; margin-left: 1px; gap: 1px; }
   .hbn-team { gap: 3px; }
 }
+
+/* ═══════════ 29차: 커리어 투수 구종 한정·해금 카드 (집중 훈련 탭 하단) ═══════════ */
+.hb-arsenal { border-color: rgba(56,189,248,0.5); background: linear-gradient(180deg, rgba(12,38,64,0.94), rgba(8,20,36,0.96)); }
+.hba-count { font-family: "Barlow Condensed", sans-serif; font-size: 14px; color: #7dd3fc; }
+.hb-unlock-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0 0 6px; padding: 5px 7px; border-radius: 9px; border: 1px solid rgba(74,222,128,0.55); background: rgba(74,222,128,0.14); box-shadow: 0 0 12px rgba(74,222,128,0.22); animation: htr-pop 0.34s ease; }
+.hb-unlock-result b { font-size: 11px; font-weight: 900; color: #86efac; white-space: nowrap; }
+.hb-unlock-result span { font-size: 9.5px; font-weight: 800; color: #e7f0f7; }
+.hb-unlock-result .hur-pts { margin-left: auto; font-style: normal; font-size: 9px; font-weight: 800; color: #9db3c8; white-space: nowrap; }
+.hba-owned { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.hba-own { display: inline-flex; align-items: baseline; gap: 3px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.055); white-space: nowrap; }
+.hba-own b { font-size: 10.5px; font-weight: 900; color: var(--pc, #e7f0f7); }
+.hba-own i { font-style: normal; font-size: 11px; font-weight: 900; color: var(--pc, #e7f0f7); }
+.hba-own small { font-family: "Barlow Condensed", sans-serif; font-size: 9.5px; font-weight: 800; color: #9db3c8; }
+.hba-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.hba-card { display: flex; flex-direction: column; gap: 3px; padding: 5px 7px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); border-top: 2px solid var(--pc, #38bdf8); background: rgba(255,255,255,0.045); min-width: 0; }
+.hba-card.off { opacity: 0.68; }
+.hba-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.hba-ico { font-size: 13px; font-weight: 900; color: var(--pc, #38bdf8); line-height: 1; }
+.hba-head b { font-size: 12px; font-weight: 900; color: #fff; white-space: nowrap; }
+.hba-head small { margin-left: auto; font-family: "Barlow Condensed", sans-serif; font-size: 10px; font-weight: 800; color: #9db3c8; white-space: nowrap; }
+.hba-desc { font-size: 9px; font-weight: 700; color: #b9cde0; line-height: 1.35; word-break: keep-all; flex: 1 1 auto; }
+.hba-btn { min-height: 26px; padding: 0 6px; border-radius: 8px; border: 1px solid rgba(125,211,252,0.6); background: linear-gradient(180deg, #7dd3fc, #38bdf8); color: #04202f; font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; }
+.hba-btn:active { transform: translateY(1px); }
+.hba-btn[disabled] { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14); color: #7d93a8; cursor: not-allowed; }
+.hba-done { padding: 6px 8px; border-radius: 9px; border: 1px solid rgba(74,222,128,0.5); background: rgba(74,222,128,0.12); font-size: 10.5px; font-weight: 900; color: #86efac; }
+.hb-arsenal .cs-note { margin-top: 5px; }
+@media (min-width: 900px) {
+  .hba-count { font-size: 18px; }
+  .hba-own { padding: 3px 10px; gap: 4px; }
+  .hba-own b { font-size: 13px; } .hba-own i { font-size: 14px; } .hba-own small { font-size: 12px; }
+  .hba-grid { gap: 8px; }
+  .hba-card { padding: 8px 10px 9px; border-radius: 13px; gap: 4px; }
+  .hba-ico { font-size: 17px; } .hba-head b { font-size: 15px; } .hba-head small { font-size: 12.5px; }
+  .hba-desc { font-size: 11.5px; }
+  .hba-btn { min-height: 34px; font-size: 13px; border-radius: 10px; }
+  .hba-done { font-size: 13px; padding: 8px 10px; }
+  .hb-unlock-result { padding: 7px 10px; border-radius: 12px; margin-bottom: 9px; gap: 3px 10px; }
+  .hb-unlock-result b { font-size: 14px; } .hb-unlock-result span { font-size: 12.5px; } .hb-unlock-result .hur-pts { font-size: 11.5px; }
+}
+@media (max-width: 520px) {
+  .hba-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 480px) {
+  #hub-pane-train.active { overflow-y: auto; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .hb-arsenal { padding: 4px 7px 5px; }
+  .hb-arsenal .hub-card-title { margin-bottom: 2px; }
+  .hb-arsenal .cs-note { display: none; }
+  .hba-owned { gap: 2px; margin-bottom: 3px; }
+  .hba-own { padding: 0 5px; gap: 2px; } .hba-own b { font-size: 8.5px; } .hba-own i { font-size: 9px; } .hba-own small { font-size: 8px; }
+  .hba-grid { gap: 3px; }
+  .hba-card { padding: 3px 5px 4px; border-radius: 7px; gap: 1px; }
+  .hba-ico { font-size: 10px; } .hba-head b { font-size: 9.5px; } .hba-head small { font-size: 8px; }
+  .hba-desc { display: none; }
+  .hba-btn { min-height: 18px; font-size: 8.5px; border-radius: 6px; }
+  .hba-done { font-size: 8.5px; padding: 3px 5px; }
+  .hb-unlock-result { padding: 2px 5px; margin-bottom: 3px; } .hb-unlock-result b { font-size: 9px; } .hb-unlock-result span { font-size: 8px; } .hb-unlock-result .hur-pts { font-size: 7.5px; }
+}

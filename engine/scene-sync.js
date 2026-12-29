@@ -1552,10 +1552,12 @@ function drawFxOverlay(now) {
   }
 
   // ── 22차: 구종 궤적(무브먼트) 미리보기 — 릴리스→예상 도착점 곡선 점선 화살표 + 구종·변화량 라벨 ──
+  // 29차: 꺾임이 큰 구종(커브·포크·슬라이더)은 굵은 점선·강한 글로우로 '파란 포물선' 느낌을 살리고 라벨을 더 선명하게
   if (previewOn) {
     const pv = pitchPreviewParams(S.selectedPitch);
     const pdef = pv.def, pcol = (typeof PITCH_FX_COL !== "undefined" && PITCH_FX_COL[S.selectedPitch]) || pdef.col;
-    const N = 16, pts = [];
+    const bigArc = clamp(Math.max(Math.abs(pv.breakY), Math.abs(pv.breakX)) / 0.5, 0, 1);   // 0(밋밋) ~ 1(폭포수)
+    const N = 22, pts = [];
     for (let i = 0; i < N; i++) {
       const s = (i / (N - 1)) * 0.955;
       const wp = pitchPreviewPoint(pv, S.aim.x, S.aim.y, s, _pvP);
@@ -1565,12 +1567,12 @@ function drawFxOverlay(now) {
     if (pts.length >= 4) {
       fxCtx.save();
       fxCtx.lineCap = "round";
-      fxCtx.setLineDash([7, 6]);
-      fxCtx.strokeStyle = "rgba(4,10,18,0.55)"; fxCtx.lineWidth = 5.0;
+      fxCtx.setLineDash(bigArc > 0.6 ? [11, 6] : [7, 6]);
+      fxCtx.strokeStyle = "rgba(4,10,18,0.55)"; fxCtx.lineWidth = 5.4 + 1.4 * bigArc;
       fxCtx.beginPath(); fxCtx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) fxCtx.lineTo(pts[i].x, pts[i].y);
       fxCtx.stroke();
-      fxCtx.strokeStyle = pcol; fxCtx.lineWidth = 2.6; fxCtx.shadowColor = pcol; fxCtx.shadowBlur = 8;
+      fxCtx.strokeStyle = pcol; fxCtx.lineWidth = 2.6 + 1.0 * bigArc; fxCtx.shadowColor = pcol; fxCtx.shadowBlur = 8 + 6 * bigArc;
       fxCtx.beginPath(); fxCtx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) fxCtx.lineTo(pts[i].x, pts[i].y);
       fxCtx.stroke();
@@ -1578,24 +1580,25 @@ function drawFxOverlay(now) {
       // 화살촉(도착점 바로 앞)
       const h = pts[pts.length - 1], h0 = pts[pts.length - 2];
       const ang = Math.atan2(h.y - h0.y, h.x - h0.x);
+      const acs = 8 + 2 * bigArc;
       fxCtx.fillStyle = pcol;
       fxCtx.beginPath();
-      fxCtx.moveTo(h.x + Math.cos(ang) * 8, h.y + Math.sin(ang) * 8);
-      fxCtx.lineTo(h.x + Math.cos(ang + 2.5) * 8, h.y + Math.sin(ang + 2.5) * 8);
-      fxCtx.lineTo(h.x + Math.cos(ang - 2.5) * 8, h.y + Math.sin(ang - 2.5) * 8);
+      fxCtx.moveTo(h.x + Math.cos(ang) * acs, h.y + Math.sin(ang) * acs);
+      fxCtx.lineTo(h.x + Math.cos(ang + 2.5) * acs, h.y + Math.sin(ang + 2.5) * acs);
+      fxCtx.lineTo(h.x + Math.cos(ang - 2.5) * acs, h.y + Math.sin(ang - 2.5) * acs);
       fxCtx.closePath(); fxCtx.fill();
       // 시작점 링
       fxCtx.strokeStyle = pcol; fxCtx.lineWidth = 1.8;
       fxCtx.beginPath(); fxCtx.arc(pts[0].x, pts[0].y, 3.4, 0, Math.PI * 2); fxCtx.stroke();
       // 구종·변화량 라벨(시작점 위)
-      const lbx = clamp(pts[0].x, 78, Math.max(78, W - 78));
-      const lby = clamp(pts[0].y - 18, 14, Math.max(14, H - 14));
+      const lbx = clamp(pts[0].x, 84, Math.max(84, W - 84));
+      const lby = clamp(pts[0].y - 20, 16, Math.max(16, H - 16));
       const eX = pv.breakX >= 0 ? "+" : "−", eY = pv.breakY >= 0 ? "+" : "−";
       const lbl = pdef.name + " · 횡 " + eX + Math.abs(pv.breakX * 100).toFixed(0) + "cm · 종 " + eY + Math.abs(pv.breakY * 100).toFixed(0) + "cm";
-      const lblFont = "800 " + Math.round(clamp(Math.min(W, H) * 0.0135, 9.5, 12)) + "px Pretendard, sans-serif";
-      fxCtx.save(); fxCtx.font = lblFont; const _lw = fxCtx.measureText(lbl).width + 18; fxCtx.restore();
-      _pvLbl = { x: clamp(lbx - _lw * 0.5, 4, Math.max(4, W - _lw - 4)), y: lby - 12, w: _lw, h: 24 };
-      fxPillText(fxCtx, lbl, lbx, lby, lblFont, pcol, "rgba(4,12,22,0.80)", "rgba(255,255,255,0.22)");
+      const lblFont = "900 " + Math.round(clamp(Math.min(W, H) * 0.0152, 10.5, 13.5)) + "px Pretendard, sans-serif";
+      fxCtx.save(); fxCtx.font = lblFont; const _lw = fxCtx.measureText(lbl).width + 20; fxCtx.restore();
+      _pvLbl = { x: clamp(lbx - _lw * 0.5, 4, Math.max(4, W - _lw - 4)), y: lby - 13, w: _lw, h: 26 };
+      fxPillText(fxCtx, lbl, lbx, lby, lblFont, pcol, "rgba(4,12,22,0.86)", "rgba(255,255,255,0.30)");
       fxCtx.restore();
     }
   }

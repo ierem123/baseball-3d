@@ -393,3 +393,40 @@ if (window.__BB) {
     psSim: function (aId, bId, best, headStart) { return careerPsSimSeries(career, aId, bId, best, headStart); }
   };
 }
+
+// ── 29차 테스트 훅: 구종 꺾임 실측(무브먼트) · 커리어 투수 구종(arsenal) 한정/해금 ──
+if (window.__BB) {
+  window.__BB.pitch29 = {
+    book: function () {
+      const o = {};
+      PITCH_ORDER.forEach(function (k) { const d = PITCH_BOOK[k]; o[k] = { key: d.key, name: d.name, kmh: d.kmh, ax: d.ax, ay: d.ay }; });
+      return o;
+    },
+    previewAll: function () {
+      const o = {};
+      PITCH_ORDER.forEach(function (k) {
+        const pv = pitchPreviewParams(k);
+        o[k] = { ax: pv.ax, ay: pv.ay, breakX: pv.breakX, breakY: pv.breakY, T: pv.T, kmh: pv.kmh, name: pv.def.name, col: pv.def.col };
+      });
+      return o;
+    },
+    crossPoint: function (b) { return pitchCrossPointAt(b || S.ball); },
+    visiblePitches: function () {
+      return PITCH_ORDER.filter(function (k) { return !!(pitchBtns[k] && pitchBtns[k].style.display !== "none"); });
+    },
+    homeArsenal: function () { const p = pitcherOf("home"); return (p && p.arsenal ? p.arsenal.slice() : []); },
+    awayArsenal: function () { const p = pitcherOf("away"); return (p && p.arsenal ? p.arsenal.slice() : []); }
+  };
+  window.__BB.career29 = {
+    arsenal: function () { return career ? careerPitchArsenal(career) : null; },
+    startArsenal: function () { return CAREER_PITCH_START_ARSENAL.slice(); },
+    unlockCost: function () { return CAREER_PITCH_UNLOCK_COST; },
+    unlock: function (key) { return careerPitchUnlock(career, key); },
+    owned: function (k) { return career ? careerPitchOwned(career, k) : false; },
+    sanitize: function (obj) { return careerSanitize(obj); },
+    lastUnlock: function () { return careerPitchUnlockLast ? JSON.parse(JSON.stringify(careerPitchUnlockLast)) : null; },
+    html: function () { return (career && typeof careerPitchUnlockHtml === "function") ? careerPitchUnlockHtml(career) : ""; },
+    homeArsenal: function () { const p = pitcherOf("home"); return (p && p.arsenal ? p.arsenal.slice() : []); },
+    applyTeams: function () { if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch(); return true; }
+  };
+}

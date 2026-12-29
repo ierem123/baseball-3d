@@ -305,6 +305,7 @@ function openCareerHub(tab) {
   }
   if (career.pending && (!careerResult || !careerResult.seasonEnd)) careerResult = career.pending;   // 6차: 새로고침 뒤에도 계약서 카드 복원
   careerCommEnsure(career);
+  if (typeof careerPitchUnlockLast !== "undefined") careerPitchUnlockLast = null;   // 29차: 허브를 다시 열면 지난 구종 습득 배너는 지운다
   renderCareerHub();
   if (typeof playSound === "function") playSound("ui");
   return true;
@@ -462,6 +463,48 @@ function careerHubHomeHtml(c) {
     `<div class="cs-note">${lockNote} · 승격·영입 ${c.promos || 0}회 · 잔류/재도전 ${c.fails || 0}회${isP ? "" : " · 경기 하이라이트: 내 타석 3~4회 + 수비 찬스 2~4회만 직접 플레이"}</div></div>`;
   return out;
 }
+// ── 29차: 커리어 투수 구종 한정·해금 카드 — 보유 구종 + 미보유 구종(투심·커브·포크) 습득 버튼 ──
+const CAREER_PITCH_DESC = {
+  four: "약간 라이징하는 정통 파워 피처",
+  two: "싱킹·암사이드로 흐르는 투심",
+  slider: "채찍처럼 횡+종으로 꺾이는 슬라이더",
+  curve: "위에서 뚝 떨어지는 폭포수 커브",
+  change: "타자 손앞에서 가라앉는 체인지업",
+  fork: "직구 궤도로 오다 수직 급낙하하는 포크"
+};
+function careerPitchUnlockHtml(c) {
+  if (!c || c.pos !== "P") return "";
+  const ar = (typeof careerPitchArsenal === "function") ? careerPitchArsenal(c) : (c.arsenal || []);
+  const order = (typeof CAREER_PITCH_ORDER !== "undefined") ? CAREER_PITCH_ORDER : ["four", "two", "slider", "curve", "change", "fork"];
+  const cost = (typeof CAREER_PITCH_UNLOCK_COST !== "undefined") ? CAREER_PITCH_UNLOCK_COST : 2;
+  const maxPts = (typeof CAREER_TRAIN_MAX !== "undefined") ? CAREER_TRAIN_MAX : 5;
+  const pts = careerTrainPts(c);
+  const ico = (typeof PITCH_MOVE_ICON !== "undefined") ? PITCH_MOVE_ICON : {};
+  const fx = (typeof PITCH_FX_COL !== "undefined") ? PITCH_FX_COL : {};
+  const bk = (typeof PITCH_BOOK !== "undefined") ? PITCH_BOOK : {};
+  const nmOf = function (k) { const d = bk[k]; return (d && d.name) || CAREER_PITCH_NAME[k] || k; };
+  const colOf = function (k) { const d = bk[k]; return fx[k] || (d && d.col) || "#94a3b8"; };
+  const owned = order.filter(function (k) { return ar.indexOf(k) >= 0; }).map(function (k) {
+    const d = bk[k] || {};
+    return `<span class="hba-own" style="--pc:${colOf(k)}"><b>${commEsc(nmOf(k))}</b><i>${ico[k] || ""}</i><small>${d.kmh ? d.kmh + "km/h" : ""}</small></span>`;
+  }).join("");
+  const can = pts >= cost;
+  const cards = order.filter(function (k) { return ar.indexOf(k) < 0; }).map(function (k) {
+    const d = bk[k] || {};
+    return `<div class="hba-card${can ? "" : " off"}" data-pitch="${k}" style="--pc:${colOf(k)}">` +
+      `<div class="hba-head"><span class="hba-ico">${ico[k] || ""}</span><b>${commEsc(nmOf(k))}</b><small>${d.kmh ? d.kmh + "km/h" : ""}</small></div>` +
+      `<span class="hba-desc">${commEsc(CAREER_PITCH_DESC[k] || "")}</span>` +
+      `<button class="hba-btn" data-unlock="${k}" type="button"${can ? "" : " disabled"} title="${can ? ("훈련 기회 " + cost + "회를 써서 영구 습득합니다") : ("훈련 기회가 부족해요 — " + cost + "회 필요")}">${can ? ("🎯 습득 (-" + cost + "회)") : ("훈련 기회 " + cost + "회 필요")}</button></div>`;
+  }).join("");
+  const last = (typeof careerPitchUnlockLast !== "undefined") ? careerPitchUnlockLast : null;
+  const banner = (last && last.ok) ? `<div class="hb-unlock-result" id="hb-unlock-result" role="status"><b>🎯 ${commEsc(last.name)} 습득!</b><span>이제 경기에서 던질 수 있어요</span><em class="hur-pts">훈련 기회 ${last.pts} / ${maxPts}</em></div>` : "";
+  return `<div class="hub-card wide hb-arsenal" id="hb-arsenal-card">` +
+    `<div class="hub-card-title"><span>🎯 새 구종 습득 — 내 구종 <b class="hba-count">${ar.length}</b> / ${order.length}종</span><small>커리어 투수는 3구종으로 시작 · 훈련 기회 -${cost}회로 영구 습득</small></div>` +
+    banner +
+    `<div class="hba-owned">${owned}</div>` +
+    (cards ? `<div class="hba-grid">${cards}</div>` : `<div class="hba-done">🏆 6구종 마스터! 모든 구종을 던질 수 있습니다</div>`) +
+    `<div class="cs-note">신인 투수는 <b>포심 · 슬라이더 · 체인지업</b> 3구종으로 시작합니다. 남은 <b>투심 · 커브 · 포크</b>는 훈련 기회 <b>${cost}회</b>를 써서 영구 습득하고, 습득한 구종은 <b>다음 경기의 투구 버튼·포수 사인</b>에 바로 나옵니다. 훈련 기회는 직접 뛴 핵심 경기 1판마다 <b>+1</b> 충전(최대 ${maxPts}). <b>'바로 한 판'</b>은 기존처럼 6구종 모두 자유 사용입니다.</div></div>`;
+}
 // ── 18차: 특수 기술 훈련 — 앉아서 송구(무릎 송구) 진행도 0→100% · 해금 ──
 function careerSpecialTrainHtml(c) {
   const k = careerKneelState(c);
@@ -501,7 +544,7 @@ function careerHubTrainHtml(c) {
     `<div class="hb-train-preview">${preview}</div>` +
     `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. <b>특화 훈련</b>은 핵심 스텟 +2~+3. 선택은 자동 저장.<span class="htn-direct"><br><b>🏋️ 훈련 실행</b>은 훈련 기회 1회를 써서 <b>스텟 XP를 바로</b> 지급합니다(특화 주 +60 · 부 +35 · XP 100에서 스텟 +1, 상한 99/하한 30). 기회는 직접 뛴 핵심 경기 1판마다 <b class="htp-plus">+1</b> 충전(최대 5).</span></div>` +
     `<div class="hub-card-sub">등급별 기본 성장</div><div class="hb-grade-row"><span>S <b>+5</b></span><span>A <b>+4</b></span><span>B <b>+3</b></span><span>C <b>+2</b></span><span>D <b>+1</b></span><span>E <b>±0</b></span><span>F <b>−1</b></span></div>` +
-    `</div>` + careerSpecialTrainHtml(c);
+    `</div>` + careerSpecialTrainHtml(c) + ((c.pos === "P") ? careerPitchUnlockHtml(c) : "");   // 29차: 투수는 새 구종 습득 카드 추가
 }
 // ── 18차: 가을야구 브래킷 카드 (WC → 준PO → PO → KS) ──
 function careerPostseasonCardHtml(c) {
@@ -656,6 +699,7 @@ function renderCareerHub() {
   const tr = document.getElementById("hub-pane-train");
   if (tr) tr.querySelectorAll(".hb-train-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerSetTraining(b.dataset.train); }); });
   if (tr) tr.querySelectorAll(".hb-train-run").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; const r = careerTrainExecute(b.dataset.run); if (r && r.ok && typeof playSound === "function") playSound("nice"); renderCareerHub(); }); });   // 25차: 집중 훈련 직접 실행 버튼
+  if (tr) tr.querySelectorAll(".hba-btn").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; const r = careerPitchUnlock(career, b.dataset.unlock); if (r && r.ok && typeof playSound === "function") playSound("nice"); renderCareerHub(); }); });   // 29차: 새 구종 습득 버튼
   const hp = document.getElementById("hub-club-list");
   if (hp) hp.querySelectorAll(".club-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromHub(b.dataset.club); }); });
   const mp = document.getElementById("hub-pane-mil");

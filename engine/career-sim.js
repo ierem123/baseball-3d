@@ -68,7 +68,14 @@ function careerCloneRoster(baseLineup, basePitchers) {
 }
 function careerSubUserInTeam(c, team, isHome) {
   if (!isHome || !c || !team || !team.lineup) return team;
-  if (c.pos === "P") { if (team.pitchers && team.pitchers.length) team.pitchers[0] = Object.assign({}, team.pitchers[0], { name: c.name }); return team; }
+  if (c.pos === "P") {
+    if (team.pitchers && team.pitchers.length) {
+      // 29차: 유저 투수는 커리어 보유 구종(arsenal)으로만 던진다 — 신인은 3구종, 나머지는 허브 훈련 탭에서 해금
+      const ar = (typeof careerPitchArsenal === "function") ? careerPitchArsenal(c) : ((Array.isArray(c.arsenal) && c.arsenal.length) ? c.arsenal : ["four", "slider", "change"]);
+      team.pitchers[0] = Object.assign({}, team.pitchers[0], { name: c.name, arsenal: ar.slice() });
+    }
+    return team;
+  }
   const label = CAREER_POS_NAME[c.pos];
   for (let i = 0; i < team.lineup.length; i++) if (team.lineup[i].pos === label) { team.lineup[i] = Object.assign({}, team.lineup[i], { name: c.name }); return team; }
   return team;

@@ -658,3 +658,64 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `esprima`: 저장소 `.js` 24파일 + `index.html` 인라인 스크립트 2블록(오류 표시·회전) OK.
 - 스크린샷 `/workspace/tmp/task28/shots/`: `title_1280.png` · `patchnote_v026_1280.png` · `patchnote_v026_390.png` (v0.26 최신 항목 렌더 확인).
 - 백업: `/workspace/backups/baseball-3d_before_28th/` · git tag `v0.25-before-28th` (2ccd7af).
+
+---
+
+## 18. 29차 — 커브 등 구종 꺾임 대폭 강화 + 커리어 투수 구종 한정/해금 (v0.27)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0. 수정 파일 11개: `engine/gameplay-sim.js` · `engine/scene-sync.js` · `engine/career-sim.js` · `engine/test-hooks.js` · `ui/career-core.js` · `ui/career-hub.js` · `ui/hud-comm.js` · `assets/styles.css` · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+유진님 원문: **"그 투수 구종 퀄리티좀 올려줘. 커브가 너무 안꺾여"** · **"커리어 모드에서 투수 구종 한정되게 해줘"**
+
+### 1) 전 구종 무브먼트(가속도) 재설계 — `engine/gameplay-sim.js` `PITCH_BOOK`
+
+| 구종 | km/h | ax (좌−/우+) | ay (하−) | 중간 꺾임(실측) 횡 / 종 |
+|---|---:|---:|---:|---|
+| 포심 `four` | 151 | 0.0 | +1.0 (라이징) | 0.0 / **+2.0cm** |
+| 투심 `two` | 147 | −6.4 | −2.6 | **−13.8 / −5.6cm** |
+| 슬라이더 `slider` | 136 | +9.4 | −4.2 | **+23.7 / −10.6cm** |
+| 커브 `curve` | 121 | +3.6 | −15.6 | **+11.5 / −49.8cm** |
+| 체인지업 `change` | 131 | −5.8 | −6.8 | **−15.8 / −18.5cm** |
+| 포크 `fork` | 134 | +0.6 | −14.8 | **+1.6 / −38.5cm** |
+
+- 구종별 꺾임 = `0.125 × a × T²` (T = 릴리스→플레이트 비행 시간). 중간 지점 기준이며 **음수 종 = 떨어짐**. 커브는 −25.0cm(기존) → **−49.8cm**로 2배.
+- 계획안의 `ay -15.2 / ax 8.8 / ay -13.6`은 실제 릴리스 거리(18.19m가 아닌 17.43m) 기준으로 계산하면 커브 −48.6·슬라이더 −22.2·포크 −35.4cm로 목표(≥48 / ≥23 / ≥38cm)에 살짝 못 미쳐, **`curve ay -15.6 · slider ax 9.4 · fork ay -14.8`** 로 소폭 보정했다.
+- AI 투수(`releaseAiPitch`·`releaseRttsPitch`)와 유저 투수(`releaseUserPitch`) 모두 같은 `PITCH_BOOK` 가속도를 쓰므로 양쪽 타석 모두에 그대로 반영된다. 구속(`kmh`)·`pk` 실제 구속·`arsenal` 한정 로직은 무변경.
+
+### 2) 미리보기 궤적 = 실제 공 궤도 100% 일치 — `pitchPreviewParams()` · `PITCH_PREVIEW`
+
+- `T` 를 `(MOUND_Z - PLATE_Z)/mps`(18.19m) → **`(PITCH_PREVIEW.z0 - PLATE_Z)/mps`** 로 변경. 실제 릴리스 지점(`pitcherReleasePoint()` 실측 **x −0.13 · y 1.99 · z 17.68**, 마운드에서 0.76m 앞)과 시작점을 일치시켰다(`PITCH_PREVIEW = { x0: -0.13, y0: 1.99, z0: 17.68 }`).
+- 미리보기 `brk` 도 굿(GOOD) 릴리스와 같은 이중 체력 보정 `0.95 × (0.76+0.24·stam) × (0.75+0.25·stam)` 를 쓰고, 구속은 실제 릴리스처럼 `Math.round()` 로 맞췄다(랜덤·등급 가감 제외).
+- 실측(굿 릴리스·체력 100·바로 한 판): 6구종 모두 **미리보기 breakX/Y 와 실제 중간 꺾임 오차 ≤ 0.1~0.3cm**(측정 보간 잔차). 이전에는 커브가 −52.9cm(미리보기) vs −48.5cm(실제)로 4cm 이상 어긋나 있었다.
+
+### 3) ABS 통과점 서브프레임 보정 — `pitchCrossPointAt()` — `engine/gameplay-sim.js`
+
+- 60fps 프레임 스텝은 플레이트를 최대 0.6m 지나친 뒤(`b.z <= PLATE_Z`)에 판정했음 → 낙차가 큰 구종은 통과점이 조준점보다 아래로 밀렸다(커브 최대 −8cm).
+- `updatePitchFlight()` 의 두 교차 분기(투수/RTTS 모드 · 타격 모드)에서 `pitchCrossPointAt(b)` 로 **일정 가속도 궤적을 지나친 시간만큼 역산**: `back = (PLATE_Z - b.z)/b.vz`, `x' = x + vx·back + ½·ax·back²` (y 동일). `S.zoneMark`·`S.pitchMarks`·`S.pitchInfo.crossed` 판정이 모두 이 좌표를 쓴다.
+- 검증: 6구종 전부 존 중앙 (0, 0.90) · 코너 (0.20, 1.22) 조준 시 **통과점 오차 0.00cm**(≤0.6cm 기준). 초속 보정(`computePitchVelocities`)은 기존 그대로 `vy = (py − y0 − ½·ay·t²)/t` 로 포물선 높이를 맞춘다(커브 정점 y 2.09m).
+
+### 4) 궤적 점선 가독성 — `engine/scene-sync.js` `drawFxOverlay` 미리보기 블록
+
+- 표본 `N 16 → 22`. `bigArc = clamp(max(|breakY|,|breakX|)/0.5, 0, 1)` 로 **점선 두께(2.6→3.6px)·외곽(5.4→6.8px)·글로우(8→14)·화살촉(8→10)·대시 길이([11,6])** 를 키워 커브·포크·슬라이더가 굵은 포물선으로 보이게 했다.
+- 라벨 폰트 `10.5~13.5px` 로 확대, 알약 배경 불투명도 상향(`rgba(4,12,22,0.86)`), 위치 보정(±84/±20). 라벨 예: `커브 · 횡 +11cm · 종 -50cm`(바로 한 판) · `슬라이더 · 횡 +34cm · 종 -15cm`(고교 리그는 구속 배율 0.84로 비행시간이 길어 꺾임이 더 큼).
+
+### 5) 커리어 투수 구종 한정·해금 — `ui/career-core.js` · `engine/career-sim.js` · `ui/hud-comm.js` · `ui/career-hub.js` · `assets/styles.css`
+
+- **`ui/career-core.js`**: `CAREER_PITCH_ORDER`(6종) · `CAREER_PITCH_START_ARSENAL = ["four","slider","change"]` · `CAREER_PITCH_UNLOCK_COST = 2` · `CAREER_PITCH_NAME`. `newCareer()` 는 투수일 때 `arsenal: ["four","slider","change"]`. `careerSanitize()` 마이그레이션: 투수인데 arsenal 이 없으면 기본 3구종, 있으면 유효 구종만 `CAREER_PITCH_ORDER` 순서로 정규화(포심 항상 보유) · 야수는 `null`. 헬퍼: `careerPitchArsenal(c)` · `careerPitchOwned(c,k)` · `careerPitchUnlock(c,k)` (훈련 기회 −2 → `c.arsenal.push(k)` → 정렬 → `careerPitchUnlockLast` · `saveCareer()` · `{ok,key,name,pts,cost,arsenal}`).
+- **`engine/career-sim.js`** `careerSubUserInTeam()`: 유저 투수 슬롯(`team.pitchers[0]`)에 `arsenal: careerPitchArsenal(c)` 덮어쓰기 — 고교/MLB(기본 6구종 로스터)도 커리어 내에서는 보유 구종만.
+- **`ui/hud-comm.js`**: `updatePitchGrid()` 가 `arsenal` 없는 투수에 `["four"]` 안전 기본값, `isPitchCtrl()` 이면 `S.selectedPitch` 가 보유 구종 밖일 때 `arsenal[0]` 으로 자동 보정. 버튼 클릭 가드도 `indexOf` 로 통일. (기존 `makeCatcherSign()` · `beginAtBat()` · `releaseUserPitch()` 도 모두 arsenal 기준 — 릴리스 시 비보유 구종은 `arsenal[0]` 로 강제.)
+- **`ui/career-hub.js`**: `careerPitchUnlockHtml(c)` — 집중 훈련 탭 하단 `#hb-arsenal-card` (`🎯 새 구종 습득 — 내 구종 N / 6종`). 보유 구종 칩(구종색·무브먼트 아이콘·구속) + 미보유 3구종 카드(`투심`·`커브`·`포크`, `.hba-btn data-unlock`, 기회<2면 비활성 '훈련 기회 2회 필요'). 습득 직후 초록 배너 `#hb-unlock-result` — **"🎯 커브 습득! 이제 경기에서 던질 수 있어요"** + 남은 기회. 허브를 다시 열 때(`openCareerHub`) 배너 초기화. `careerHubTrainHtml()` 은 투수(`c.pos === "P"`)일 때만 이 카드를 붙인다. 허브 본문은 `.hub-pane.active` 의 `overflow-y: auto` 로 하단 카드까지 스크롤된다(가로 폰은 `#hub-pane-train.active` 만 스크롤 허용).
+- **`assets/styles.css`**: `.hb-arsenal` · `.hba-owned/.hba-own` · `.hba-grid` (3열 → ≤520px 2열) · `.hba-card/.hba-head/.hba-ico/.hba-desc/.hba-btn(.off/[disabled])` · `.hba-done` · `.hb-unlock-result` + `min-width:900px` 확대 · `max-height:480px` 가로 폰 압축 + `#hub-pane-train.active { overflow-y:auto; grid-template-rows: minmax(0,1fr) auto auto; }`.
+
+### 6) 테스트 훅 · 패치노트 · 문서 · 검증
+
+- **`engine/test-hooks.js`**: `__BB.pitch29` (`book/previewAll/crossPoint/visiblePitches/homeArsenal/awayArsenal`) · `__BB.career29` (`arsenal/startArsenal/unlockCost/unlock/owned/sanitize/lastUnlock/html/homeArsenal/applyTeams`).
+- `data/patch-notes.js` 최상단 **v0.27**(2026.12.29 · latest · 8항목, v0.26 `latest:false`) · `index.html` 타이틀 버튼/부제 `v0.27`.
+- **검증 `python3 /workspace/tmp/task29/verify29.py` → 82 OK / 0 FAIL**:
+  - PITCH_BOOK 6구종 ax/ay · 미리보기 break: 커브 −49.8cm(≥48) · 슬라이더 +23.8cm(≥23) · 포크 −38.5cm(≥38) · 포심 +2.1cm · 체인지업 −15.8/−18.5cm · 투심 −13.8/−5.6cm · 6구종 무브먼트 벡터 최소 간격 13.0cm.
+  - 실제 비행 실측: 6구종 모두 실제 중간 꺾임 = 미리보기(오차 ≤0.3cm) · ABS 통과점 오차 0.00cm(존 중앙·코너) · 커브 정점 2.09m · 프레임당 통과 25~32프레임.
+  - 커리어: 새 투수 3구종 · 옛 세이브 마이그레이션 · 허브 카드(미보유 3구종·−2회 버튼) · 신인 경기 버튼 3개(four/slider/change) · 사인 400회 분포 {four 210, slider 99, change 91} · 비보유 선택 자동 보정 · **커브 클릭 → trainPts 2→0 · arsenal `four,slider,curve,change`** · 배너 · localStorage 저장 · 기회 0회 비활성 · **재경기 버튼 4개(curve 포함) · 사인 500회에 curve 72** · 새로고침 유지 · '바로 한 판' 6구종 · AI 양현종 4구종(300구 분포 4구종만).
+  - pageerrors 0 · consoleErrors 0(benign shader 제외).
+- 회귀: `python3 /workspace/tmp/task17/verify17_fly.py` → **FAILS 0** · pageerrors 0. `esprima` 저장소 .js 24파일 OK · `tmp/task22/scope_check.py` 미해결 참조 0.
+- 스크린샷 `/workspace/tmp/task29/shots/`: `pitch_curve_arc_1280.png`(커브 파란 포물선·`커브 · 횡 +11cm · 종 -50cm` 라벨·6버튼) · `pitch_career_3pitches_1280.png`(고교 신인 투수 3버튼 포심·슬라이더·체인지업) · `hub_pitch_unlock_1280.png`(새 구종 습득 카드, 3/6종) · `hub_pitch_unlocked_1280.png`(습득 후 `🎯 커브 습득! 이제 경기에서 던질 수 있어요` 배너 · 4/6종).
+- 백업: `/workspace/backups/baseball-3d_before_29th/` · git tag `v0.26-before-29th` (`38c36fd`).
