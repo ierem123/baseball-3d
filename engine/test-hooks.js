@@ -104,7 +104,7 @@ window.__BB.career = {
   commMore: function () { const p = careerCommMore(career); renderCareerHub(); return p; },
   chooseHub: careerClubPickFromHub,
   kboKits: function () { return JSON.parse(JSON.stringify(KBO_KITS)); },
-  kboRoster: function (id) { const r = KBO_ROSTERS[id]; return r ? { lineup: r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye }; }), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, era: p.era, velo: p.velo, role: p.role, throws: p.throws, arsenal: (p.arsenal || []).slice(), sig: p.sig, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta }; }) } : null; },
+  kboRoster: function (id) { const r = KBO_ROSTERS[id]; const mk = function (p) { return { num: p.num, name: p.name, pos: p.pos, con: p.tat.con, pow: p.tat.pow, spd: p.tat.spd, arm: p.tat.arm, fld: p.tat.fld, eye: p.tat.eye, recOvr: p.recOvr, repDelta: p.repDelta, finalOvr: p.finalOvr, ovrNote: p.ovrNote || "", fill: !!p.fill }; }; return r ? { lineup: r.lineupObj.map(mk), bench: (r.benchObj || []).map(mk), pitchers: r.pitchers.map(function (p) { return { num: p.num, name: p.name, era: p.era, velo: p.velo, role: p.role, throws: p.throws, arsenal: (p.arsenal || []).slice(), sig: p.sig, vel: p.tat.vel, ctl: p.tat.ctl, brk: p.tat.brk, sta: p.tat.sta, recOvr: p.recOvr, repDelta: p.repDelta, finalOvr: p.finalOvr, ovrNote: p.ovrNote || "" }; }), baseOvr: careerClubBaseOvr(id) } : null; },
   teams: function () { return { home: { key: TEAMS.home.key, name: TEAMS.home.name, main: TEAMS.home.main, cap: TEAMS.home.cap, trim: TEAMS.home.trim, lineup: TEAMS.home.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.home.pitchers.map(function (p) { return p.name; }) }, away: { key: TEAMS.away.key, name: TEAMS.away.name, main: TEAMS.away.main, cap: TEAMS.away.cap, trim: TEAMS.away.trim, lineup: TEAMS.away.lineup.map(function (p) { return p.name; }), pitchers: TEAMS.away.pitchers.map(function (p) { return p.name; }) } }; },
   baseTeamKeys: function () { return { home: TEAMS_BASE.home.key, away: TEAMS_BASE.away.key }; },
   starPitchKmh: careerStarPitchKmh, starPitchScalars: careerStarPitchScalars, starBatRoll: careerStarBatRoll, starBatScalars: careerStarBatScalars,
@@ -370,5 +370,26 @@ if (window.__BB) {
     assist: function () { return rttsAssistTarget(rttsEntity()); },
     chip: function () { const e = document.getElementById("rtts-def-chip"); return e ? { text: e.textContent, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height } : null; },
     hubChip: function () { const e = document.getElementById("hub-def-chip"); return e ? { text: e.textContent } : null; }
+  };
+}
+
+// ── 27차 테스트 훅: 2026 실제 소속 · 컨센서스 OVR 140명 · 매 시즌 동적 팀 전력 ──
+if (window.__BB) {
+  window.__BB.career27 = {
+    baseOvr: function (id) { return careerClubBaseOvr(id); },
+    allBase: function () { return CAREER_CLUBS.kbo.map(function (x) { return { id: x.id, short: x.short, base: careerClubBaseOvr(x.id) }; }); },
+    seasonForm: function (id, year) { return careerKboSeasonForm(id, year); },
+    seasonScore: function (id, year) { return careerKboSeasonScore(id, year); },
+    winProb: function (a, b) { return careerKboWinProb(a, b); },
+    userBoost: function () { return career ? careerKboUserBoost(career) : 0; },
+    sigma: function () { return CAREER_KBO_SEASON_SIGMA; },
+    drawP: function () { return CAREER_KBO_DRAW_P; },
+    coreCount: function (id) { return Object.keys(careerKboCoreNames(id)).length; },
+    coreNames: function (id) { return Object.keys(careerKboCoreNames(id)); },
+    coreOvr: function (id, name) { const e = careerKboCoreEntries(id)[name]; return e ? { name: name, recOvr: e.recOvr, repDelta: e.repDelta, finalOvr: e.finalOvr, note: e.ovrNote || "" } : null; },
+    coreOvrAll: function () { const out = []; CAREER_CLUBS.kbo.forEach(function (x) { const e = careerKboCoreEntries(x.id); Object.keys(e).forEach(function (n) { out.push({ club: x.id, name: n, recOvr: e[n].recOvr, repDelta: e[n].repDelta, finalOvr: e[n].finalOvr }); }); }); return out; },
+    startingNine: function (id) { const r = KBO_ROSTERS[id]; return r ? r.lineupObj.map(function (p) { return { num: p.num, name: p.name, pos: p.pos, finalOvr: p.finalOvr, fill: !!p.fill }; }) : []; },
+    teamObject: function (id) { const t = careerTeamObject(id, false, null); return { key: t.key, lineup: t.lineup.map(function (p) { return { name: p.name, pos: p.pos, num: p.num, ovr: p.ovr, fill: !!p.fill }; }), pitcherCount: t.pitchers.length }; },
+    psSim: function (aId, bId, best, headStart) { return careerPsSimSeries(career, aId, bId, best, headStart); }
   };
 }

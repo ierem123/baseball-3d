@@ -383,6 +383,15 @@ function careerNextCardHtml(c) {
   // 24차: 홈 매치업 카드 — 이 경기에 적용되는 수비 난이도 배지(리그가 올라갈수록 좁아짐)
   const defTier = (typeof rttsDefenseTierText === "function") ? rttsDefenseTierText(c.league) : "";
   const defRow = defTier ? `<div class="hbn-def-row"><span class="hbn-def" id="hbn-def-chip" title="리그가 올라갈수록 포구 반경이 좁아지고 정밀 송구 조준 시간·존이 짧아집니다">🧤 수비 난이도 <b>${commEsc(defTier)}</b></span></div>` : "";
+  // 27차: KBO 팀 평균 OVR(2026 컨센서스) + 올해 시즌 컨디션 배지 — 매 시즌 동적 팀 전력
+  const powerChip = function (clubId) {
+    if (c.league !== "kbo" || !clubId || typeof careerClubBaseOvr !== "function" || typeof careerKboSeasonForm !== "function") return "";
+    const base = careerClubBaseOvr(clubId), form = careerKboSeasonForm(clubId, c.year || 1);
+    const cls = form > 0.8 ? "up" : (form < -0.8 ? "down" : "flat");
+    const formTxt = Math.abs(form) < 0.05 ? "–" : ((form > 0 ? "▲+" : "▼") + form.toFixed(1));
+    const title = "2026 컨센서스 팀 평균 OVR " + base.toFixed(2) + " · " + (c.year || 1) + "년차 시즌 컨디션 " + (form > 0 ? "+" : "") + form.toFixed(1) + " (예상 전력 " + (base + form).toFixed(1) + ")";
+    return `<em class="hbn-ovr ${cls}" title="${commEsc(title)}"><span class="ovl">OVR </span><b>${base.toFixed(1)}</b> <i>${formTxt}</i></em>`;
+  };
   return `<div class="hub-card wide hb-next${isPost ? " post" : ""}" id="hub-next-card" style="--club:${color};--opp:${opp}">` +
     `<div class="hbn-top">` +
       `<div class="hbn-l"><span class="hbn-tag">${isPost ? "🔥 가을야구" : "다음 경기"} · ${isPost ? (commEsc(ng.short) + " " + ng.gameNo + "차전") : (ng.no + "차전 / " + ng.total)}</span>${keyBadge}${stadBadge}${ringTxt}</div>` +
@@ -390,9 +399,9 @@ function careerNextCardHtml(c) {
     `</div>` +
     `<div class="hbn-mid">` +
       `<div class="hbn-match">` +
-        `<span class="hbn-team us"><i style="background:${color}"></i><b>${commEsc(careerClubShort(c.club))}</b><em>${commEsc(myRec)}</em></span>` +
+        `<span class="hbn-team us"><i style="background:${color}"></i><b>${commEsc(careerClubShort(c.club))}</b><em>${commEsc(myRec)}</em>${powerChip(c.club)}</span>` +
         `<span class="hbn-vs">VS</span>` +
-        `<span class="hbn-team opp"><i style="background:${opp}"></i><b>${commEsc(ng.oppShort)}</b><em>${commEsc(oppRec)}</em></span>` +
+        `<span class="hbn-team opp"><i style="background:${opp}"></i><b>${commEsc(ng.oppShort)}</b><em>${commEsc(oppRec)}</em>${powerChip(ng.oppId)}</span>` +
       `</div>` +
       spHtml +
       `<div class="hbn-mood">` +
@@ -527,7 +536,18 @@ function careerHubStandHtml(c) {
   const rows = careerStandingsView(c); const sched = careerScheduleView(c);
   const isKbo = c.league === "kbo";
   const cut = isKbo ? `<div class="hb-cutline"><span>▲ 가을야구 커트라인 — 상위 5팀</span></div>` : "";
-  const tb = rows.map((r) => `<div class="hb-tr${r.id === c.club ? " me" : ""}${isKbo && r.rank <= KBO_PLAYOFF_TEAMS ? " ps" : ""}"><span class="rk">${r.rank}</span><span class="tm"><i style="background:${careerClubColor(r.id)}"></i><b>${commEsc(careerClubShort(r.id))}</b></span><span>${r.w}</span><span>${r.d || 0}</span><span>${r.l}</span><span>${r.gp > 0 ? r.pct.toFixed(3).replace(/^0/, "") : ".000"}</span><span>${r.rank === 1 ? "-" : r.gb.toFixed(1)}</span></div>` + (isKbo && r.rank === KBO_PLAYOFF_TEAMS ? cut : "")).join("");
+  const tb = rows.map((r) => {
+    // 27차: KBO 팀 평균 OVR + 이번 시즌 컨디션(▲▼) — 매 시즌 동적 팀 전력
+    let ovrBadge = "";
+    if (isKbo && r.baseOvr != null) {
+      const f = r.seasonForm || 0;
+      const cls = f > 0.8 ? "up" : (f < -0.8 ? "down" : "flat");
+      const arrow = f > 0.8 ? "▲" : (f < -0.8 ? "▼" : "–");
+      const title = "팀 평균 OVR " + r.baseOvr.toFixed(2) + " (2026 컨센서스) · 이번 시즌 컨디션 " + (f > 0 ? "+" : "") + f.toFixed(1) + " → 예상 전력 " + r.seasonScore.toFixed(1);
+      ovrBadge = `<em class="hb-tm-ovr ${cls}" title="${commEsc(title)}">${r.baseOvr.toFixed(1)}<i>${arrow}</i></em>`;
+    }
+    return `<div class="hb-tr${r.id === c.club ? " me" : ""}${isKbo && r.rank <= KBO_PLAYOFF_TEAMS ? " ps" : ""}"><span class="rk">${r.rank}</span><span class="tm"><i style="background:${careerClubColor(r.id)}"></i><b>${commEsc(careerClubShort(r.id))}</b>${ovrBadge}</span><span>${r.w}</span><span>${r.d || 0}</span><span>${r.l}</span><span>${r.gp > 0 ? r.pct.toFixed(3).replace(/^0/, "") : ".000"}</span><span>${r.rank === 1 ? "-" : r.gb.toFixed(1)}</span></div>` + (isKbo && r.rank === KBO_PLAYOFF_TEAMS ? cut : "");
+  }).join("");
   // 18차: 일정이 많으면(144경기) 다음 경기 앞뒤만 보여 주는 윈도 목록
   const curIdx = Math.min(c.games || 0, sched.length);
   let win = sched;
@@ -545,7 +565,7 @@ function careerHubStandHtml(c) {
   return (postCard ? postCard : "") + `<div class="hub-card hb-stand">` +
     `<div class="hub-card-title"><span>🏆 ${L.name} 순위표</span><small>${isKbo ? ("144경기 · 10개 팀 · " + yr + "년차") : (c.league === "hs" ? ("고교 " + Math.min(CAREER_HS_YEARS, yr) + "학년") : (yr + "년차")) + " · " + rows.length + "개 팀"}</small></div>` +
     `<div class="hb-table"><div class="hb-tr hd"><span>순위</span><span>팀</span><span>승</span><span>무</span><span>패</span><span>승률</span><span>GB</span></div>${tb}</div>` +
-    `<div class="cs-note">내 팀 ${commEsc(careerClubName(c.club))} 강조${isKbo ? (" · 상위 5팀 가을야구 진출 · 핵심 경기 " + keyN + "경기 직접 플레이") : ""} · 경기가 끝나면 리그 전체 승패가 갱신</div></div>` +
+    `<div class="cs-note">내 팀 ${commEsc(careerClubName(c.club))} 강조${isKbo ? (" · 상위 5팀 가을야구 진출 · 핵심 경기 " + keyN + "경기 직접 플레이 · 팀 OVR = 2026 컨센서스 평균 · ▲▼ 이번 시즌 컨디션(±" + CAREER_KBO_SEASON_SIGMA + ")으로 매 시즌 전력이 바뀝니다") : ""} · 경기가 끝나면 리그 전체 승패가 갱신</div></div>` +
     `<div class="hub-card hb-sched">` +
     `<div class="hub-card-title"><span>📅 이번 시즌 경기 일정</span><small>${(c.games || 0)}/${careerSeasonLen(c)} 경기</small></div>` +
     `<div class="hb-sched-list">${sch}</div>` +
@@ -684,22 +704,25 @@ function renderRosterModal() {
     clubs.querySelectorAll(".rm-club").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); rosterUi.clubId = b.dataset.club; renderRosterModal(); }); });
   }
   const filters = document.getElementById("rm-filters");
-  const gDefs = [["all", "전체", cnt.total], ["1", "1군", cnt["1"]], ["Y", "육성", cnt.Y], ["M", "군보류", cnt.M], ["A", "활성", cnt.A]];
+  // 27차: ⭐ 핵심 필터 추가 — 구단 핵심 140명(OVR 배지 대상)만 모아 보기
+  const gDefs = [["all", "전체", cnt.total], ["1", "1군", cnt["1"]], ["Y", "육성", cnt.Y], ["M", "군보류", cnt.M], ["A", "활성", cnt.A], ["core", "⭐ 핵심", cnt.core]];
   if (filters) {
-    filters.innerHTML = gDefs.map(function (g) { return `<button class="rm-flt${grp === g[0] ? " on" : ""}" data-grp="${g[0]}" type="button">${g[1]} <b>${g[2]}</b></button>`; }).join("") +
-      `<span class="rm-core">⭐ 핵심 ${cnt.core}명</span>`;
+    filters.innerHTML = gDefs.map(function (g) { return `<button class="rm-flt${grp === g[0] ? " on" : ""}${g[0] === "core" ? " rm-flt-core" : ""}" data-grp="${g[0]}" type="button">${g[1]} <b>${g[2]}</b></button>`; }).join("");
     filters.querySelectorAll(".rm-flt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); rosterUi.group = b.dataset.grp; renderRosterModal(); }); });
   }
-  const rows = list.filter(function (p) { return grp === "all" || p.group === grp; });
+  const rows = list.filter(function (p) { return grp === "all" || (grp === "core" ? p.core : p.group === grp); });
   const listEl = document.getElementById("rm-list");
   if (listEl) {
     const head = `<div class="rm-row rm-hd"><span>등번호</span><span>이름</span><span>포지션</span><span>투타</span><span>구분</span></div>`;
     listEl.innerHTML = head + rows.map(function (p) {
-      return `<div class="rm-row${p.core ? " core" : ""}"><span class="rm-num">${p.num ? "#" + commEsc(p.num) : "—"}</span><span class="rm-name">${commEsc(p.name)}${p.core ? '<em class="rm-star">⭐</em>' : ''}</span><span class="rm-pos">${commEsc(p.posKr)}</span><span class="rm-bt">${commEsc(p.bt || "—")}</span><span class="rm-grp g-${p.group}">${commEsc(p.groupKr)}</span></div>`;
+      const ov = p.ovr;
+      const ovBadge = ov ? `<em class="rm-ovr${ov.repDelta > 0 ? " up" : (ov.repDelta < 0 ? " down" : "")}" title="${commEsc("OVR " + ov.finalOvr + " (recOvr " + ov.recOvr + (ov.repDelta ? (ov.repDelta > 0 ? " +" : " ") + ov.repDelta : "") + ") · " + (ov.note || "2026 컨센서스"))}">${ov.finalOvr}</em>` : "";
+      return `<div class="rm-row${p.core ? " core" : ""}"><span class="rm-num">${p.num ? "#" + commEsc(p.num) : "—"}</span><span class="rm-name">${commEsc(p.name)}${ovBadge}${p.core ? '<em class="rm-star">⭐</em>' : ''}</span><span class="rm-pos">${commEsc(p.posKr)}</span><span class="rm-bt">${commEsc(p.bt || "—")}</span><span class="rm-grp g-${p.group}">${commEsc(p.groupKr)}</span></div>`;
     }).join("");
   }
   const foot = document.getElementById("rm-foot");
-  if (foot) foot.textContent = careerClubName(id) + (myClub ? " (내 구단)" : "") + " 선수단 " + cnt.total + "명 · ⭐ 핵심 140명(상세 스텟·공식 구종 적용) · 1군 " + cnt["1"] + " · 육성 " + cnt.Y + " · 군보류 " + cnt.M + " · 활성 " + cnt.A;
+  const baseOvr = (typeof careerClubBaseOvr === "function") ? careerClubBaseOvr(id) : null;
+  if (foot) foot.textContent = careerClubName(id) + (myClub ? " (내 구단)" : "") + " 선수단 " + cnt.total + "명 · ⭐ 핵심 " + cnt.core + "명(상세 스텟·공식 구종) · 1군 " + cnt["1"] + " · 육성 " + cnt.Y + " · 군보류 " + cnt.M + " · 활성 " + cnt.A + (baseOvr != null ? (" · 2026 팀 평균 OVR " + baseOvr.toFixed(2)) : "");
 }
 
 // ── 18차: 자동 시뮬 요약 모달 ──

@@ -2,7 +2,7 @@
  * data/teams-world.js — 팀·리그·클럽·유니폼 팔레트 데이터 (고교 104개교 · KBO 10구단 · MLB 30구단)
  *   · TEAMS / TEAMS_BASE(바로 한 판 기본 홈·원정 팀)
  *   · CAREER_HS_TEAMS · CAREER_KBO_CLUBS · CAREER_MLB_CLUBS · CAREER_CLUBS · CAREER_DEFAULT_CLUB
- *   · CAREER_HS_PALETTE · KBO_CLUB_STRENGTH · KBO_POWER_RANK
+ *   · CAREER_HS_PALETTE · KBO_CLUB_STRENGTH · KBO_POWER_RANK (27차: 2026 컨센서스 팀 평균 OVR 로 동기화 · 호환용)
  *   · PITCHER_POOL_HS / PITCHER_POOL_MLB / PITCHER_POOL_QUICK (투수 이름 풀)
  * · 의존성: 없음 (순수 데이터). 로드 순서: 데이터 1번째.
  */
@@ -122,8 +122,10 @@ const CAREER_HS_PALETTE = [
   { main: "#0f766e", trim: "#fef3c7", cap: "#115e59" }, { main: "#7c3aed", trim: "#ffffff", cap: "#5b21b6" },
   { main: "#b45309", trim: "#ffffff", cap: "#78350f" }, { main: "#be185d", trim: "#ffffff", cap: "#9d174d" }
 ];
-const KBO_CLUB_STRENGTH = { "kbo-kia": 0.57, "kbo-samsung": 0.55, "kbo-lg": 0.56, "kbo-doosan": 0.49, "kbo-ssg": 0.52, "kbo-kt": 0.51, "kbo-lotte": 0.47, "kbo-hanwha": 0.54, "kbo-nc": 0.46, "kbo-kiwoom": 0.42 };
-const KBO_POWER_RANK = ["kbo-kia", "kbo-lg", "kbo-samsung", "kbo-hanwha", "kbo-ssg", "kbo-kt", "kbo-doosan", "kbo-lotte", "kbo-nc", "kbo-kiwoom"];
+// 27차: 고정 승률 폐지 — 아래 KBO_CLUB_STRENGTH 는 2026 소속 핵심 선수 컨센서스 finalOvr 팀 평균(careerClubBaseOvr 와 동일값)의 호환용 표시값.
+//   실제 정규시즌·가을야구 승률은 engine/career-sim.js 의 careerKboSeasonScore(clubId, year) = base + N(0, 4.5) 동적 전력으로 계산한다.
+const KBO_CLUB_STRENGTH = { "kbo-kia": 70.79, "kbo-samsung": 70.27, "kbo-doosan": 69.15, "kbo-kt": 69.07, "kbo-ssg": 65.85, "kbo-lg": 63.88, "kbo-hanwha": 63.71, "kbo-nc": 63.64, "kbo-lotte": 63.57, "kbo-kiwoom": 63.08 };
+const KBO_POWER_RANK = ["kbo-kia", "kbo-samsung", "kbo-doosan", "kbo-kt", "kbo-ssg", "kbo-lg", "kbo-hanwha", "kbo-nc", "kbo-lotte", "kbo-kiwoom"];   // 27차: 2026 팀 평균 OVR 내림차순(동률 시드 순서)
 
 // ── 11차: 투수 이름 풀 — 한 명만 계속 나오던 문제 수정 ──
 //   · KBO는 구단 대표 투수 이름(KBO_ROSTERS) 그대로.

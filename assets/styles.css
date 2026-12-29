@@ -2723,3 +2723,51 @@ body.rtts-mode .rtts-toast {
   #hub-pane-train .hb-train-note .htn-direct { display: none; }
   #hub-pane-train .hb-grade-row, #hub-pane-train .hb-train-plan .hub-card-sub { display: none; }
 }
+
+/* ═══════════ 27차: 컨센서스 OVR 뱃지(선수단 모달) · 팀 평균 OVR/시즌 컨디션(순위표·매치업) ═══════════ */
+.rm-ovr { flex: none; display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 5px; font-style: normal; font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 10px; font-weight: 900; line-height: 1.35; color: #04202f; background: #93c5fd; vertical-align: 1px; }
+.rm-ovr.up { background: #86efac; color: #06301a; }
+.rm-ovr.down { background: #fca5a5; color: #3a0a0a; }
+.hbn-team .hbn-ovr { flex: none; display: inline-flex; align-items: baseline; gap: 2px; margin-left: 2px; padding: 0 4px; border-radius: 5px; font-style: normal; font-size: 8px; font-weight: 900; color: #04202f; background: #93c5fd; white-space: nowrap; }
+.hbn-team .hbn-ovr b { font-size: 9px; color: #04202f; font-family: "Barlow Condensed", sans-serif; }
+.hbn-team .hbn-ovr i { width: auto; height: auto; border-radius: 0; background: none; font-style: normal; font-size: 8px; font-weight: 900; color: inherit; }
+.hbn-team .hbn-ovr.up { background: #86efac; } .hbn-team .hbn-ovr.down { background: #fca5a5; } .hbn-team .hbn-ovr.flat { background: #cbd5e1; }
+.hb-tr .tm .hb-tm-ovr { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 1px; font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 9.5px; font-weight: 900; color: #9db3c8; white-space: nowrap; }
+.hb-tr .tm .hb-tm-ovr i { font-style: normal; font-size: 8px; }
+.hb-tr .tm .hb-tm-ovr.up { color: #86efac; } .hb-tr .tm .hb-tm-ovr.down { color: #fca5a5; } .hb-tr .tm .hb-tm-ovr.flat { color: #8fb0cb; }
+.rm-flt.rm-flt-core { border-color: rgba(255,209,102,0.45); color: #ffe6a6; }
+.rm-flt.rm-flt-core.on { background: #ffd166; border-color: #ffd166; color: #1b1303; }
+.rm-flt.rm-flt-core.on b { color: #1b1303; }
+@media (min-width: 900px) {
+  .rm-ovr { font-size: 12px; padding: 0 6px; margin-left: 5px; }
+  .hbn-team .hbn-ovr { font-size: 10px; padding: 1px 5px; } .hbn-team .hbn-ovr b { font-size: 11px; } .hbn-team .hbn-ovr i { font-size: 10px; }
+  .hb-tr .tm .hb-tm-ovr { font-size: 12px; } .hb-tr .tm .hb-tm-ovr i { font-size: 10px; }
+}
+@media (max-height: 480px) {
+  .rm-ovr { font-size: 8px; padding: 0 3px; margin-left: 3px; }
+  .hbn-team .hbn-ovr { font-size: 6.5px; padding: 0 3px; } .hbn-team .hbn-ovr b { font-size: 7.5px; } .hbn-team .hbn-ovr i { font-size: 6.5px; }
+  .hb-tr .tm .hb-tm-ovr { font-size: 8px; } .hb-tr .tm .hb-tm-ovr i { font-size: 6.5px; }
+}
+
+/* ═══════════ 27차: 가로 폰(높이 480 이하) 커리어 허브 홈 목표 카드 내부 잘림 0 압축 (기존 19px 넘침 해소) ═══════════ */
+@media (max-height: 480px) {
+  #hub-pane-home .hb-goal { padding: 3px 6px 4px; }
+  #hub-pane-home .hb-goal .hub-card-title { margin-bottom: 2px; }
+  #hub-pane-home .hb-goal .hb-reqs { gap: 1px 4px; }
+  #hub-pane-home .hb-goal .hb-reqs .req-row { padding: 1px 4px 0; }
+  #hub-pane-home .hb-goal .hub-card-sub { margin-top: 2px; }
+  #hub-pane-home .hb-goal .hb-hist { margin-top: 1px; }
+  #hub-pane-home .hb-goal .cs-note { font-size: 6.6px !important; line-height: 1.18 !important; margin-top: 1px !important; }
+}
+
+/* 27차: 세로 폰(≤520px) 매치업 카드 팀 OVR 배지 압축 — 'OVR' 접두어 숨겨 가로 넘침 0 */
+@media (max-width: 520px) and (orientation: portrait) {
+  .hbn-team { gap: 3px; }
+  .hbn-team .hbn-ovr { padding: 0 3px; margin-left: 1px; gap: 1px; }
+  .hbn-team .hbn-ovr .ovl { display: none; }
+}
+@media (max-height: 480px) {
+  .hbn-team .hbn-ovr .ovl { display: none; }
+  .hbn-team .hbn-ovr { padding: 0 3px; margin-left: 1px; gap: 1px; }
+  .hbn-team { gap: 3px; }
+}

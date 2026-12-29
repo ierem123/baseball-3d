@@ -530,14 +530,14 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 기존 **시즌 결산 집중 훈련 보너스**(`careerApplySeasonGrowth` · `careerTrainingBonus`)는 그대로 유지 — 연말 추가 성장은 변경 0.
 
 ### 2) 집중 훈련 직접 실행 — `ui/career-hub.js`
-- **`careerTrainXpGain(pos, key)`** — 훈련 옵션(`CAREER_TRAINING`)에서 XP 지급표 계산. **특화**: 주 스텟 +60 · 부 스텟 +35(`Object.keys(bonus)` 첫 항목이 주) / **균형 성장(`bal`)**: 전 스텟 각 +25.
-  - 야수: 타격 `con+60·pow+35` · 수비/어깨 `fld+60·arm+35` · 주력 `spd+60` · 선구안 `eye+60` · 균형 각 +25
-  - 투수: 구속/제구/변화구/체력 각 +60 · 균형 각 +25
+- **`careerTrainXpGain(pos, key)`** — 훈련 옵션(`CAREER_TRAINING`)에서 XP 지급표 계산. **특화**: 주 스텟 +60 · 부 스텟 +35(`Object.keys(bonus)` 첫 항목이 주). 26차에서 균형 성장(`bal`)을 제거해 야수·투수 각 4개(2×2 그리드)로 정리.
+  - 야수: 타격 `con+60·pow+35` · 수비/어깨 `fld+60·arm+35` · 주력 `spd+60` · 선구안 `eye+60`
+  - 투수: 구속/제구/변화구/체력 각 +60
 - **`careerTrainExecute(key)`** — `trainPts ≥ 1` 검사 → 1 소모 → 그 훈련을 `c.training`(이번 시즌 집중 훈련)으로 자동 선택 → `careerXpGrant(c, k, gain)` 로 스텟 XP 즉시 지급(**XP 100 도달 시 스텟 +1 영구 상승** · 상한 99 / 하한 30 · `careerXpGrant` 기존 롤오버 규칙 그대로) → OVR 재계산 → `saveCareer()` 즉시 저장 → 결과 `{ ok, key, name, items[], pts, max, ovrBefore, ovrAfter }` 반환 및 `careerTrainLast`(세션 메모리) 보관. `trainPts === 0` 이면 `{ ok:false, reason:"훈련 기회가 없어요 — 다음 핵심 경기를 뛰면 +1 충전돼요" }` 가드(이중 차감 0).
 - **`careerHubTrainHtml(c)` 개편**
   - 상단에 **`🏋️ 남은 훈련 기회: N / 5`** 배지(`#hb-train-pts`) + 5칸 핍(`.htp-pips i.on`) + 안내 문구(`#hb-train-pts-note`).
   - 결과 배너 **`careerTrainResultHtml(careerTrainLast)`** (`#hb-train-result`): `"🏋️ 타격 집중 훈련 완료! 컨택 XP +60 · 파워 XP +35 · 파워 62 → 63! · 훈련 기회 1 / 5"` — 스텟 상승분은 `em.htr-lv` 골드 강조, 등장 팝 애니메이션 `@keyframes htr-pop`.
-  - 훈련 카드 5개를 `.hb-train-cell` 래퍼로 감싸 각 카드마다 기존 선택 버튼 `.hb-train-opt` + **`🏋️ 훈련 실행 (-1회)`** 버튼 `.hb-train-run[data-run]` 배치. `trainPts === 0` 이면 5개 모두 `disabled` + 비활성 스타일.
+  - 훈련 카드 4개(26차 2×2)를 `.hb-train-cell` 래퍼로 감싸 각 카드마다 기존 선택 버튼 `.hb-train-opt` + **`🏋️ 훈련 실행 (-1회)`** 버튼 `.hb-train-run[data-run]` 배치. `trainPts === 0` 이면 4개 모두 `disabled` + 비활성 스타일.
   - 이번 시즌 훈련 계획의 스텟 미리보기에 **XP 미니 게이지**(`.htp-xpbar` · `careerXpGauge` 0~99%) 추가 — 실행 직후 즉시 갱신.
   - `renderCareerHub()` 에서 `.hb-train-run` 클릭 바인딩(`careerTrainExecute` → `playSound("nice")` → `renderCareerHub()`), `.hb-train-opt` 선택 바인딩은 그대로.
 - **탭 숫자 뱃지** — `index.html` `#hub-tab-train` 안에 `<b class="hub-tab-badge hidden" id="hub-train-badge">` · `careerHubTopHtml` 에서 `trainPts > 0` 이면 숫자 표시(빨간 pill) · 0이면 `hidden`.
@@ -554,3 +554,64 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 스크린샷 `/workspace/tmp/task25/shots/`: `train_tab_1280.png`(배지 2 · 미선택) · `train_done_1280.png`(결과 배너 · 파워 62→63) · `train_empty_390.png`(0회 · 버튼 비활성 · 주력 57→58) · `train_tab_land.png` · `train_done_land.png`.
 - 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task24/verify24.py` 83 OK / 4 FAIL(v0.23 버전 문자열·패치노트 단언만 — v0.24 범프로 인한 예상된 것) · esprima 24파일 ALL OK.
 - 백업: `/workspace/backups/baseball-3d_before_25th/` · git tag `v0.23-before-25th` (986a7d8).
+
+---
+
+## 16. 27차 — 2026 실제 소속 원복 + 컨센서스 OVR 140명 + 매 시즌 동적 팀 전력 공식 (v0.25)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+근거 데이터: `/workspace/tmp/kbo-2026-consensus-ovr.json` · `.md` (140명 `team2026Id`·`recOvr`·`repDelta`·`finalOvr`·`consensusNotes`·`sources[]` + `teamSummary2026` + `simulation`).
+
+### 1) 2026 시즌 실제 소속 원복 — `data/kbo-rosters.js` · `data/kbo-full-roster.js`
+- 2026-27 FA로 옮긴 4명을 **2026 시즌 실제 소속**으로 되돌렸다. 140명 안에서 팀을 옮긴 선수는 이 4명이 전부.
+
+| 선수 | 2026 소속(원복) | 2026 등번호 | 포지션 | finalOvr | (참고) 2027 소속 |
+|---|---|---|---:|---:|---|
+| 구자욱 | **삼성** | #5 | 좌익수 | 86 (84+2) | SSG |
+| 홍창기 | **LG** | **#51** | 좌익수 | 61 (62−1) | KIA (#17) |
+| 김호령 | **KIA** | #27 | 중견수 | 73 (72+1) | 키움 |
+| 박동원 | **LG** | #27 | 포수 | 61 (62+0) | 두산 |
+
+  - 홍창기의 KIA 2027 등번호는 17번이지만 **2026 LG 시절 번호는 51번**(KIA에서 17번을 고른 이유가 LG 박해민 #17을 따른 것) → LG 박해민(#17)과 겹치지 않게 **#51**로 정리.
+  - 포지션 중복 정리: KIA **김호령 중견수 · 박정우 좌익수**(홍창기 이탈) / LG **홍창기 좌익수 · 송찬의 우익수 · 박동원 포수** / 삼성 **구자욱 좌익수 · 박승규 우익수**.
+- 구단별 핵심 인원(2026 실제 소속): **KIA 14 · 삼성 15 · 두산 13 · KT 14 · SSG 13 · LG 16 · 한화 14 · NC 14 · 롯데 14 · 키움 13 = 140명**(`KBO_FULL_ROSTER_META.core` 동기화).
+- **경기용 9명 선발 보장** — `KBO_ROSTERS[clubId].lineup` 은 항상 **9명 · 9개 수비 포지션(포수·1루수·2루수·3루수·유격수·좌익수·중견수·우익수·지명타자) 각 1명 · 등번호 중복 0**.
+  - 13명 구단(SSG·두산·키움)의 빈 자리는 1군 비핵심 야수 1명이 보충(`fill: true`, `finalOvr: null` → 핵심 140명·OVR·⭐ 제외): **SSG 김성욱 #31 좌익수 · 두산 양석환 #53 지명타자 · 키움 이주형 #2 중견수**.
+  - 14명 초과 구단의 남는 핵심 야수는 `bench`(핵심 백업): **삼성 김성윤 #39 · LG 이재원 #52 · LG 이주헌 #63** — 핵심 140명·OVR 배지·⭐에는 포함, 경기 선발 9명에서는 제외.
+  - `data/kbo-full-roster.js`(전체 1,037명)도 4명을 2026 소속으로 이동(삼성 99·LG 105·두산 101·SSG 116·키움 98, KIA 109 그대로 · 합계 1,037명)하고 `KBO_FULL_ROSTER_META`(total·g1·core) 갱신 → 선수단 모달 목록과 ⭐ 핵심 카운트가 실제로 일치.
+- `lineup` 튜플 형식 확장: `[num, name, pos, con, pow, spd, arm, fld, eye, recOvr, repDelta, finalOvr, ovrNote, fill?]`, 투수 객체에 `recOvr·repDelta·finalOvr·ovrNote` 추가. 로드 직후 후처리에서 `lineupObj`(9명 선발) · `benchObj`(핵심 백업) · `fill` · `ovr = finalOvr` 생성.
+
+### 2) 컨센서스 OVR 140명 반영 — `data/kbo-rosters.js` · `engine/career-sim.js` · `ui/career-hub.js`
+- `finalOvr = clamp(recOvr + repDelta, 48, 97)` · `repDelta` −1~+2 · 61명 조사(50명 보정) · 전 140명에게 **`recOvr`·`repDelta`·`finalOvr`·짧은 컨센서스 노트(`ovrNote`)** 명시 부여. 예: 김도영 97 · 오스틴 89 · 박성한/구자욱/최원준 86 · 곽빈 85 · 김재윤 84 · 힐리어드/고영표 83 · 허인서/전상현 73 · 안우진 70 · 김택연 64 · 홍창기 61 · 문보경 60.
+- **기존 gameplay 스텟 100% 보존** — 타자 `con/pow/spd/arm/fld/eye` · 투수 `era/velo/role/throws/arsenal/pk/sig/tat{vel,ctl,brk,sta}` 는 한 값도 바꾸지 않았다(백업 대비 140명 전수 비교 0 diff). `careerOvrFor(pos, stats)`(유저 OVR)도 그대로.
+- **`engine/career-sim.js`**
+  - `careerKboCoreEntries(clubId)` — 핵심 140명 맵(선발 non-fill + bench + pitchers). `careerKboCoreNames/Numbers` 가 bench 포함·fill 제외로 갱신.
+  - `careerKboPlayerOvr(pos, stats, finalOvr)` — `finalOvr` 우선, 없으면 기존 `careerOvrFor(pos, stats)`.
+  - `careerKboRosterList(clubId)` 각 행에 `ovr: { recOvr, repDelta, finalOvr, note }` 반환(핵심만, 비핵심 null).
+  - `careerTeamObject` 선발 엔트리에 `ovr`·`fill` 필드 추가(경기 로직은 기존 9명 그대로).
+- **`ui/career-hub.js` 선수단 모달**
+  - 핵심 선수 이름 옆 **OVR 배지** `.rm-ovr`(상향 `up` 초록 · 하향 `down` 빨강 · 중립 파랑), `title` 툴팁에 `OVR 86 (recOvr 84 +2) · 컨센서스 +2 · …` 요약.
+  - 필터에 **`⭐ 핵심 N`** 버튼 `.rm-flt-core[data-grp="core"]` 추가(구단 핵심만 모아 보기 · OVR 배지가 한 화면에 들어옴).
+  - 모달 하단(`#rm-foot`)에 **`2026 팀 평균 OVR xx.xx`** 표시.
+
+### 3) 고정 승률 폐지 → 매 시즌 동적 팀 전력 공식 — `engine/career-sim.js` · `data/teams-world.js`
+- **`careerClubBaseOvr(clubId)`** — 2026 실제 소속 핵심 선수 `finalOvr` 평균(지연 캐시). 값: KIA **70.79** · 삼성 **70.27** · 두산 **69.15** · KT **69.07** · SSG **65.85** · LG **63.88** · 한화 **63.71** · NC **63.64** · 롯데 **63.57** · 키움 **63.08**.
+- **시즌 컨디션(결정론적)** — `careerKboSeasonForm(clubId, year) = gaussian(hash("kbo-form:club:year:a/b")) × 4.5` (Box-Muller, `Math.random` 미사용 · `careerHash` 0~2^31−1 범위 정규화) · `careerKboSeasonScore = base + form`. 같은 해에는 정규시즌 내내 일관, 새 해가 되면 다시 굴러감.
+- **단일 경기 승률(Elo/Bradley-Terry형)** — `careerKboWinProb(a, b) = 1 / (1 + 10^(-(scoreA − scoreB) / 16))` (1 OVR ≈ 승률 +3.6%p) · 정규시즌 무승부 **5.5%** 별도(`CAREER_KBO_DRAW_P`).
+- **유저 개인 보정** — `careerKboUserBoost(c) = clamp((OVR − 60) × 0.32, −3, +9)` OVR 스케일: 60 → 0 · 65 → +1.6 · 70 → +3.2 · 80 → +6.4 · 90+ → +9 (신인 영향 작음 · 80+ 에이스급이면 팀을 끌어올림).
+- **적용 지점** — `careerKboSimOurRound`(우리 팀 자동 시뮬, `my = seasonScore(me) + userBoost`) · `careerKboSimOtherGames`(같은 라운드 다른 4경기) · `careerPsSimSeries`(WC→준PO→PO→KS 시리즈 시뮬, 유저 팀에만 보정). `careerStandingsView` 행에 `baseOvr·seasonForm·seasonScore`(KBO만) 추가.
+- **호환** — `data/teams-world.js` `KBO_CLUB_STRENGTH` 를 2026 팀 평균 OVR 값으로 동기화(고정 승률 아님 · 호환용), `KBO_POWER_RANK` 도 2026 OVR 내림차순(KIA·삼성·두산·KT·SSG·LG·한화·NC·롯데·키움)으로 갱신(동률 시드·`careerClubRankHint` 폴백). 고교·MLB 시뮬(`careerSimLeagueRound`)은 기존 0.5/0.5 그대로.
+
+### 4) 커리어 허브 표시 — `ui/career-hub.js` · `assets/styles.css`
+- **홈 매치업 카드** — 양 팀 옆 `.hbn-ovr` 배지: `OVR 70.8 ▲+3.0` (팀 평균 OVR + 이번 시즌 컨디션 · 툴팁에 기준 OVR·컨디션·예상 전력). 세로 폰(≤520px)·가로 폰(높이≤480)에서는 `OVR` 접두어(`.ovl`)와 간격을 숨겨 가로 넘침 0.
+- **순위/일정 탭 순위표** — 팀 칸 오른쪽 `.hb-tm-ovr` 에 `70.8▲` (▲ 초록/▼ 빨강/– 회색 · 툴팁에 상세). 안내 문구에 `팀 OVR = 2026 컨센서스 평균 · ▲▼ 이번 시즌 컨디션(±4.5)으로 매 시즌 전력이 바뀝니다` 추가.
+- CSS: `.rm-ovr(.up/.down)` · `.rm-flt-core` · `.hbn-ovr(.up/.down/.flat)` · `.hb-tm-ovr(.up/.down/.flat)` + 데스크톱(`min-width:900px`)·가로 폰(`max-height:480px`)·세로 폰(`max-width:520px and orientation:portrait`) 조정. 가로 폰 홈 `hb-goal` 카드의 기존 19px 내부 넘침도 압축 규칙으로 해소(카드 내부 잘림 0).
+
+### 5) 테스트 훅 · 패치노트 · 문서 · 검증
+- **`engine/test-hooks.js`** — `__BB.career27` (`baseOvr/allBase/seasonForm/seasonScore/winProb/userBoost/sigma/drawP/coreCount/coreNames/coreOvr/coreOvrAll/startingNine/teamObject/psSim`) + `__BB.career.kboRoster(id)` 에 `recOvr/repDelta/finalOvr/ovrNote/fill/bench/baseOvr` 확장.
+- `data/patch-notes.js` v0.25 추가(v0.24 `latest:false` · 9개 항목) · `index.html` 타이틀 버튼/부제 `v0.25` · `ARCHITECTURE.md` 16장(이 문서, 15장의 남은 균형 성장/5개 문구도 2×2/4개로 정리).
+- 검증: `python3 /workspace/tmp/task27/verify27.py` → **78 OK / 0 FAIL** — 2026 소속 4명(구자욱 삼성·홍창기 LG·김호령 KIA·박동원 LG, 타 구단 중복 0) · 10구단 선발 9명/9포지션/등번호 중복 0 · 핵심 140명·전체 1,037명·⭐카운트 일치 · 변경 6구단 실제 커리어 경기 시작 OK(pageerrors 0) · 140명 finalOvr·recOvr·repDelta JSON 전수 일치 + 주요 15명 · gameplay 스텟 보존 · 팀 평균 OVR 10구단(70.79/70.27/69.15/69.07/65.85/63.88/63.71/63.64/63.57/63.08) · 공식(sigma 4.5·무승부 5.5%·winProb 71v70=0.5359·결정론·컨디션 분포 평균 0.34/표준편차 4.55)·유저 보정(60→0·70→3.2·80→6.4·90+→9) · **20시즌(year 1..20) 시뮬: 우승 6개 팀(KIA×6·SSG×4·삼성×4·두산×3·NC×2·KT×1)·정규 1위 6개 팀·두산 1위 5회/우승 3회** · 선수단 모달 OVR 배지·툴팁·⭐ 핵심 필터·팀 평균 · 매치업/순위표 배지 값/툴팁 · 3뷰포트(1280×720·390×844·844×390) 겹침·잘림 0 · pageerrors 0.
+- 데이터 보존: `tmp/task27/data_check27.py` → 백업 대비 140명 gameplay 스텟 0 diff · 이동은 FA 4명뿐 · 등번호 변경은 홍창기 17→51 하나.
+- 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task27/regress26/verify26.py` **37 OK / 0 FAIL**(초록 +1·2×2 그리드) · esprima 24파일 + 인라인 스크립트 ALL OK.
+- 스크린샷 `/workspace/tmp/task27/shots/`: `roster_samsung_1280.png`(구자욱 삼성 86·김재윤 84) · `roster_lg_1280.png`(홍창기·박동원 LG·오스틴 89) · `hub_standings_1280.png` · `hub_home_1280.png` · `roster_lg_390.png` · `hub_standings_390.png` · `hub_home_390.png` · `roster_lg_land.png` · `hub_standings_land.png` · `hub_home_land.png`.
+- 백업: `/workspace/backups/baseball-3d_before_27th/` · git tag `v0.24-before-27th` (bbd65aa).
