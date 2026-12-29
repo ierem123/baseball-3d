@@ -676,6 +676,25 @@ function syncCatcherAndUmp(now, dt) {    const pl = S.play;
 
 function syncBatter(now, dt) {
   const rig = RIGS.batter;
+  const wu = S.walkup;
+  if (wu && wu.role !== "runner") {
+    // ── 31차: 타석 등장·퇴장 연출 — 더그아웃↔타석을 걸어 들어오고(배트 들고) / 고개 숙이고 걸어 나간다 ──
+    const team = TEAMS[wu.teamKey] || TEAMS[battingTeam()];
+    const info = wu.info || { num: 0, name: "", avg: ".000" };
+    if (rig.teamKey !== team.key + ":" + info.num + ":" + info.name) dressRig(rig, team, info.num, info.name);
+    const u = clamp(wu.t / wu.dur, 0, 1);
+    const e = u * u * (3 - 2 * u);
+    rig.root.position.set(lerp(wu.from.x, wu.to.x, e), 0, lerp(wu.from.z, wu.to.z, e));
+    rig.root.rotation.set(0, wu.yaw, 0);
+    rig.root.scale.setScalar(1);
+    rig.root.visible = true;
+    wu.runPh = (wu.runPh || 0) + (dt || 0.016) * 7.4;
+    poseFielder(rig, "run", { now: now, seed: 1.3, runPhase: wu.runPh, dt: dt, showGlove: false, stride: wu.headDown ? 0.36 : 0.55, gazePitch: wu.headDown ? 0.62 : null });
+    if (rig.glove) rig.glove.visible = false;
+    if (wu.headDown) hideBat(rig);
+    else if (rig.handLocalR) placeBat(rig, rig.handLocalR[0], rig.handLocalR[1], rig.handLocalR[2], 0.16, 0.88, -0.34);
+    return;
+  }
   // keep the batter rig visible through contact, extension & follow-through (and the bat drop at 0.30s)
   // before the runner rig takes over — so the full swing is always on screen, even on regular hits
   const plHold = S.play;
@@ -856,21 +875,27 @@ function syncBallAndTrail(now, dt) {
   // ball visible: real flight or held in the pitcher's throwing hand during the windup
   let bx = b.x, by = b.y, bz = b.z, show = b.visible;
   let inHand = false;
+  // 31차: REPLAY — 기록된 궤적을 슬로우로 재생(보유/토스/글러브 보정을 끄고 기록 좌표 그대로)
+  if (S.replay) {
+    const rb = (typeof replayBallNow === "function") ? replayBallNow() : null;
+    if (rb) { bx = rb.x; by = rb.y; bz = rb.z; show = rb.vis; b.x = bx; b.y = by; b.z = bz; b.visible = show; }
+    b.vx = 0; b.vy = 0; b.vz = 0;
+  }
   // strikeout return toss (catcher → pitcher): in the right hand during the wind-up, then a short arc to the mound
-  const ts0 = S.toss, tossOn = !!(ts0 && !ts0.done);
+  const ts0 = S.toss, tossOn = !!(ts0 && !ts0.done && !S.replay);
   // caught fly ball: keep the ball glued in the fielder's glove (dive catch recovery / wait_catch hold)
   const _pl0 = S.play;
-  const _cf0 = (_pl0 && _pl0.kind === "hit" && _pl0.stage === "caught" && _pl0.caught && _pl0.caughtBy != null && (S.phase === "play" || S.phase === "dead")) ? getDefender(_pl0.caughtBy) : null;
+  const _cf0 = (!S.replay && _pl0 && _pl0.kind === "hit" && _pl0.stage === "caught" && _pl0.caught && _pl0.caughtBy != null && (S.phase === "play" || S.phase === "dead")) ? getDefender(_pl0.caughtBy) : null;
   // 송구 도착 이후(after/dead): 공은 받은 수비수(홈은 포수) 글러브 속에서 글러브와 함께 움직인다.
   // 이전에는 도착 순간의 고정 좌표(1.44m)에 공이 떠 있어, 3루·홈 낮은 태그 스와이프(receive_glove→tag_slide) 동안
   // 글러브가 내려가도 공만 허공에 붕 떠 있는 어긋남이 있었다. (시각 전용 — 판정·물리·Math.random 불변)
   let _holdH = null;
-  if (_pl0 && _pl0.kind === "hit" && _pl0.stage === "hold" && _pl0.holder != null && (S.phase === "play" || S.phase === "dead")) {
+  if (!S.replay && _pl0 && _pl0.kind === "hit" && _pl0.stage === "hold" && _pl0.holder != null && (S.phase === "play" || S.phase === "dead")) {
     const _hEnt = getDefender(_pl0.holder);
     if (_hEnt && _hEnt._gloveW) _holdH = _hEnt._gloveW;
   }
   let _afterHeld = null;
-  if (!_cf0 && _pl0 && _pl0.kind === "hit" && _pl0.stage === "after" && !_pl0.cutoffToHome && !_pl0.rttsThrowErr && (S.phase === "play" || S.phase === "dead")) {
+  if (!S.replay && !_cf0 && _pl0 && _pl0.kind === "hit" && _pl0.stage === "after" && !_pl0.cutoffToHome && !_pl0.rttsThrowErr && (S.phase === "play" || S.phase === "dead")) {
     const _tb0 = _pl0.throwTarget;
     if (_tb0 === 4) {
       if (RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) _afterHeld = RIGS.catcher._gloveW;
@@ -883,7 +908,7 @@ function syncBallAndTrail(now, dt) {
       if (S.fielders[0] && S.fielders[0]._gloveW) _afterHeld = S.fielders[0]._gloveW;
     }
   }
-  const _stealVis = (S.mode === "rtts" && S.rttsSteal && S.rttsSteal.ballShow) ? S.rttsSteal : null;
+  const _stealVis = (!S.replay && S.mode === "rtts" && S.rttsSteal && S.rttsSteal.ballShow) ? S.rttsSteal : null;
   if (_stealVis) { bx = _stealVis.bx; by = _stealVis.by; bz = _stealVis.bz; show = true; }
   else if (tossOn) {
     if (ts0.released) {
@@ -935,7 +960,7 @@ function syncBallAndTrail(now, dt) {
       }
     }
     b.x = bx; b.y = by; b.z = bz; show = true;
-  } else if (S.mitt && (S.mitt.state === "caught" || S.mitt.state === "done") && S.mitt.hold && (S.phase === "pitch" || S.phase === "dead") && RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) {
+  } else if (!S.replay && S.mitt && (S.mitt.state === "caught" || S.mitt.state === "done") && S.mitt.hold && (S.phase === "pitch" || S.phase === "dead") && RIGS.catcher && RIGS.catcher.root.visible && RIGS.catcher._gloveW) {
     const cg = RIGS.catcher._gloveW;
     bx = cg.x; by = cg.y; bz = cg.z + 0.065; show = true;
   } else if (!show && S.phase === "windup") {
@@ -971,7 +996,7 @@ function syncBallAndTrail(now, dt) {
   const pos = ENG.trailPos, col = ENG.trailCol;
   let tn = 0;
   if (b.visible && n >= 2) {
-    const isHot = S.phase === "play" && S.play && (S.play.hr || S.play.barrel || S.play.exit >= 31);
+    const isHot = (S.phase === "play" || !!S.replay) && S.play && (S.play.hr || S.play.barrel || S.play.exit >= 31);
     const isPitch = S.phase === "pitch";
     const isRttsThrow = S.mode === "rtts" && S.phase === "play" && S.play && (S.play.stage === "throw" || (S.play.stage === "after" && S.play.rttsThrowErr));
     // 21차: 정밀 송구 등급별 트레일 — 완벽=밝은 골드/화이트 레이저 · 벗어남=빨간 악송구 · 보통=시원한 화이트
@@ -1315,6 +1340,69 @@ function syncSparks() {
   ENG.sparks.visible = n > 0;
 }
 
+// ═════════════════════════════════════════════════════════════
+// 31차: 캐주얼 3D 정밀 송구 타깃 존 동기화 — 3D 원판·골드 스윗스팟·앵커 빔·조준점 위치/색/펄스
+// ═════════════════════════════════════════════════════════════
+const _aimM4 = T3 ? new T3.Matrix4() : null;
+const _aimQ = T3 ? new T3.Quaternion() : null;
+const _aimV1 = T3 ? new T3.Vector3() : null, _aimV2 = T3 ? new T3.Vector3() : null, _aimV3 = T3 ? new T3.Vector3() : null;
+function aimZoneHide() {
+  const z = ENG.aimZone; if (!z) return;
+  z.grp.visible = false; z.beam.visible = false; z.groundRing.visible = false; z.dot.visible = false; z.dotRing.visible = false;
+}
+function syncAimZone(now) {
+  const z = ENG.aimZone; if (!z) return;
+  if (!(S.rttsAim && S.mode === "rtts" && !titleActive)) { if (z.grp.visible) aimZoneHide(); return; }
+  const fr = (typeof rttsAimZoneFrame === "function") ? rttsAimZoneFrame() : null;
+  if (!fr) { aimZoneHide(); return; }
+  const am = S.rttsAim;
+  const rr = Math.hypot(am.ax, am.ay);
+  const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : "good";
+  const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.24, good: 0.6, ok: 0.88 };
+  const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+  const perfect = grade === "perfect", miss = grade === "miss", good = grade === "good";
+  const col = perfect ? 0xffe066 : (miss ? 0xff5c5c : (good ? 0xfff7e0 : 0xffc478));
+  // 3D 존 자세: 위치 C + 기저(rv, uv, nv) + 세계 반지름 Rw (스케일 = 원근 그대로 반영)
+  z.grp.visible = true;
+  z.grp.position.set(fr.C.x, fr.C.y, fr.C.z);
+  _aimV1.set(fr.rv.x, fr.rv.y, fr.rv.z); _aimV2.set(fr.uv.x, fr.uv.y, fr.uv.z); _aimV3.set(fr.nv.x, fr.nv.y, fr.nv.z);
+  _aimM4.makeBasis(_aimV1, _aimV2, _aimV3);
+  _aimQ.setFromRotationMatrix(_aimM4);
+  z.grp.quaternion.copy(_aimQ);
+  z.grp.scale.setScalar(fr.Rw);
+  z.outer.material.color.setHex(col); z.outer.material.opacity = 0.80 + 0.16 * pulse;
+  z.disc.material.color.setHex(miss ? 0xff9a6a : (perfect ? 0xfff0b0 : 0x8fd8ff));
+  z.disc.material.opacity = (perfect ? 0.14 : 0.10) + 0.05 * pulse;
+  z.ok.scale.setScalar(Z.ok);
+  z.ok.material.color.setHex(miss ? 0xff5c5c : 0xffe9c0);
+  z.ok.material.opacity = miss ? 0.82 + 0.18 * pulse : 0.36;
+  const gp = perfect ? 1.0 + 0.12 * pulse : 0.9;
+  z.goldDisc.scale.setScalar(Z.perfect * 1.55 * gp);
+  z.goldDisc.material.opacity = perfect ? 0.52 + 0.16 * pulse : 0.30;
+  z.goldRing.scale.setScalar(Z.perfect * gp);
+  z.goldRing.material.opacity = perfect ? 1.0 : 0.78;
+  // 앵커 빔(베이스 바닥 → 존 중심) + 바닥 링
+  const gy = 0.04;
+  z.beam.visible = true;
+  z.beam.position.set(fr.C.x, (gy + fr.C.y) / 2, fr.C.z);
+  z.beam.scale.set(Math.max(0.5, fr.Rw * 0.85), Math.max(0.2, fr.C.y - gy), Math.max(0.5, fr.Rw * 0.85));
+  z.groundRing.visible = true;
+  z.groundRing.position.set(fr.C.x, 0.05, fr.C.z);
+  z.groundRing.scale.setScalar(Math.max(0.55, fr.Rw * 0.62));
+  // 조준점(3D 존 평면 위 ax·ay 위치)
+  const dx = fr.C.x + fr.rv.x * am.ax * fr.Rw + fr.uv.x * am.ay * fr.Rw;
+  const dy = fr.C.y + fr.rv.y * am.ax * fr.Rw + fr.uv.y * am.ay * fr.Rw;
+  const dz = fr.C.z + fr.rv.z * am.ax * fr.Rw + fr.uv.z * am.ay * fr.Rw;
+  const dotR = Math.max(0.04, Math.min(0.28, fr.Rw * 0.085));
+  z.dot.visible = true; z.dot.position.set(dx, dy, dz); z.dot.scale.setScalar(dotR);
+  z.dot.material.color.setHex(perfect ? 0xfff3bf : col);
+  z.dotRing.visible = true; z.dotRing.position.set(dx, dy, dz);
+  z.dotRing.quaternion.copy(_aimQ);
+  z.dotRing.scale.setScalar(dotR * (perfect ? 1.5 + 0.15 * pulse : 1.35));
+  z.dotRing.material.color.setHex(perfect ? 0xfff3bf : col);
+  z.dotRing.material.opacity = 0.7 + 0.25 * pulse;
+}
+
 function syncEngine(now) {
   if (!engineOK) return;
   const dt = Math.min(0.05, Math.max(0.0001, (now - engLastNow) / 1000));
@@ -1332,6 +1420,7 @@ function syncEngine(now) {
     if (_hfGlue) placeHeldBall(_hfGlue, clamp(S.throwAnim, 0, 1));
   }
   syncBallAndTrail(now, dt);
+  syncAimZone(now);   // 31차: 3D 정밀 송구 타깃 존
   syncParticles();
   updateFenceShake(dt);
   updateHitSparks(dt);
@@ -1339,6 +1428,8 @@ function syncEngine(now) {
   syncOverlays(now, dt);
   ENG.fovKick = (ENG.fovKick || 0) * Math.exp(-dt * 13);
   if (ENG.camPunch) { ENG.camPunch.t += dt; if (ENG.camPunch.t >= ENG.camPunch.dur) ENG.camPunch = null; }
+  // 31차: REPLAY 프레임 기록(30Hz) · 재생 중엔 기록된 스냅샷 포즈/위치를 리그에 덮어 그린다
+  if (typeof replayRecordFrame === "function") { if (!S.replay) replayRecordFrame(); replayApplyFrame(); }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1438,13 +1529,12 @@ function drawFxOverlay(now) {
   const aimOn = !!(S.rttsAim && aimMode);
   const aimFx = (S.preciseFx && aimMode) ? S.preciseFx : null;
   const aimImpact = (S.preciseImpact && aimMode) ? S.preciseImpact : null;
-  // 22차: 투구 연출 상태 — 포수 사인 마크 · 궤적 미리보기 · 릴리스 플래시/실투 경고 · 삼진 K 팝 배지
+  // 22차: 투구 연출 상태 — 포수 사인 마크 · 궤적 미리보기 · 릴리스 플래시/실투 경고 (31차: 삼진 K 팝 배지 제거)
   const pFx = (S.pitchFx && (S.t - S.pitchFx.t0) < S.pitchFx.dur) ? S.pitchFx : null;
-  const kFx = (S.kFx && (S.t - S.kFx.t0) < S.kFx.dur) ? S.kFx : null;
   const signOn = !titleActive && reticleOn && !!S.catcherSign;
   const previewOn = !titleActive && reticleOn;
   let _pvLbl = null;   // 23차: 궤적 미리보기 라벨 사각형 — 조준 안내 필이 라벨과 겹치지 않게 배치하는 데 쓴다
-  if (!timingOn && !absOn && !reticleOn && !marksOn && !aimOn && !aimFx && !aimImpact && !pFx && !kFx) {
+  if (!timingOn && !absOn && !reticleOn && !marksOn && !aimOn && !aimFx && !aimImpact && !pFx) {
     if (fxDirty) { fxDirty = false; resetFxCanvas(); }
     return;
   }
@@ -1484,20 +1574,7 @@ function drawFxOverlay(now) {
         fxCtx.beginPath(); fxCtx.moveTo(sp.x + Math.cos(a) * (rr + 3), sp.y + Math.sin(a) * (rr + 3));
         fxCtx.lineTo(sp.x + Math.cos(a) * (rr + 9 + 6 * u), sp.y + Math.sin(a) * (rr + 9 + 6 * u)); fxCtx.stroke();
       }
-      if (im.grade === "miss") {
-        if (u < 0.82) {
-          fxCtx.globalAlpha = u < 0.5 ? 1 : (1 - u) / 0.5;
-          fxPillText(fxCtx, im.kind === "high" ? "WILD! 높게 뜸" : "WILD! 원바운드", sp.x, sp.y - rr - 20, "900 12px Pretendard, sans-serif", "#ffdad8", "rgba(56,8,10,0.86)", "rgba(255,96,96,0.9)");
-        }
-      } else if (im.grade === "perfect") {
-        if (u < 0.82) {
-          fxCtx.globalAlpha = u < 0.55 ? 1 : (1 - u) / 0.45;
-          fxPillText(fxCtx, im.out ? "레이저 포구! 아웃!" : "레이저 포구!", sp.x, sp.y - rr - 20, "900 12px Pretendard, sans-serif", "#ffe680", "rgba(28,26,6,0.86)", "rgba(255,224,102,0.92)");
-        }
-      } else if (im.grade === "good" && u < 0.72) {
-        fxCtx.globalAlpha = u < 0.45 ? 1 : (1 - u) / 0.55;
-        fxPillText(fxCtx, im.out ? "정확한 포구! 아웃!" : "포구!", sp.x, sp.y - rr - 20, "800 12px Pretendard, sans-serif", "#f2fbff", "rgba(6,18,30,0.84)", "rgba(190,230,255,0.72)");
-      }
+      // 31차: 포구/악송구 팝업 배지 텍스트 제거 — 임팩트 링 펄스만
       fxCtx.restore();
     }
   }
@@ -1720,165 +1797,14 @@ function drawFxOverlay(now) {
     }
   }
 
-  // ── 21차: 정밀 송구 레티클 — 입체 글로우 + 눈금 + 회전 조준 링 + 야구공 조준점 + 남은 시간 호 ──
+  // ── 31차: 캐주얼 정밀 송구 안내 한 줄 — 타깃 존·조준점은 3D 메시(syncAimZone)로 표시, 복잡한 2D 눈금·브래킷·점선·시간 호 없음 ──
   if (aimOn) {
-    const am = S.rttsAim;
-    const ctr = (typeof rttsAimCenter === "function") ? rttsAimCenter({ x: 0, y: 0 }) : null;
-    const sp = ctr ? { x: ctr.x, y: ctr.y } : projectToScreen(basePos(am.base).x, 1.0, basePos(am.base).z, _scr1);
-    if (sp) {
-      const Rmax = ctr ? ctr.R : 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35);
-      const k = clamp(1 - am.t / am.dur, 0, 1);
-      const ax = am.ax, ay = am.ay, rr = Math.hypot(ax, ay);
-      const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.20, good: 0.55, ok: 0.85 };
-      const zP = Z.perfect, zG = Z.good, zO = Z.ok;   // 24차: 리그별 존 경계(조준 반경 r 비율)
-      const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : (rr <= zP ? "perfect" : (rr <= zG ? "good" : (rr <= zO ? "ok" : "miss")));
-      const colArr = aimColAt(rr);
-      const col = aimCss(colArr);
-      const colA = (a) => aimCss(colArr, a);
-      const pulse = 0.5 + 0.5 * Math.sin(now * 0.012);
-      const urgent = k < 0.28;
-      const timeCol = urgent ? "#ff6b6b" : (k < 0.55 ? "#ffd166" : "#ffffff");
-      const goldIn = grade === "perfect";
-      const missZ = grade === "miss";
-      const arcR = Rmax * 1.27;
+    const fr = (typeof rttsAimZoneFrame === "function") ? rttsAimZoneFrame() : null;
+    if (fr) {
+      const fh = "800 " + Math.round(clamp(Math.min(W, H) * 0.0148, 10, 12.5)) + "px Pretendard, sans-serif";
+      const hint = "→ " + baseName(S.rttsAim.base) + " · 가운데 맞추고 탭/클릭/Space";
       fxCtx.save();
-      // 1) 스코프 렌즈처럼 어두운 원판(야외 잔디 위에서도 링·눈금이 또렷하게)
-      const grd = fxCtx.createRadialGradient(sp.x, sp.y, Rmax * 0.10, sp.x, sp.y, Rmax * 1.30);
-      grd.addColorStop(0, goldIn ? "rgba(22,42,28,0.52)" : (missZ ? "rgba(42,10,12,0.48)" : "rgba(4,12,22,0.44)"));
-      grd.addColorStop(0.72, "rgba(4,12,22,0.30)");
-      grd.addColorStop(1, "rgba(4,12,22,0)");
-      fxCtx.fillStyle = grd;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 1.30, 0, Math.PI * 2); fxCtx.fill();
-      // 2) 회전하는 얇은 조준 링 2겹(바깥 시계방향 · 안쪽 반시계)
-      fxCtx.strokeStyle = colA(0.72); fxCtx.lineWidth = 1.5;
-      fxCtx.setLineDash([3, 9]); fxCtx.lineDashOffset = -now * 0.028;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 1.16, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = "rgba(255,255,255,0.36)"; fxCtx.lineWidth = 1.1;
-      fxCtx.setLineDash([14, 7]); fxCtx.lineDashOffset = now * 0.020;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 1.08, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.setLineDash([]); fxCtx.lineDashOffset = 0;
-      // 3) 정밀 눈금 24개(4개마다 긴 주눈금)
-      for (let t = 0; t < 24; t++) {
-        const ang = (t / 24) * Math.PI * 2 - Math.PI / 2;
-        const major = (t % 4) === 0;
-        const r0 = Rmax * (major ? 0.905 : 0.94), r1 = Rmax * (major ? 1.0 : 0.985);
-        fxCtx.strokeStyle = major ? colA(0.95) : "rgba(255,255,255,0.44)";
-        fxCtx.lineWidth = major ? 2.0 : 1.2;
-        fxCtx.beginPath(); fxCtx.moveTo(sp.x + Math.cos(ang) * r0, sp.y + Math.sin(ang) * r0);
-        fxCtx.lineTo(sp.x + Math.cos(ang) * r1, sp.y + Math.sin(ang) * r1); fxCtx.stroke();
-      }
-      // 4) 구역 링 — 바깥(최대 조준 한계 1.0) · OK 경계(악송구 시작 = 리그별 zO) · GOOD 경계(zG) · 골드 존(PERFECT = zP)
-      fxCtx.strokeStyle = "rgba(2,8,14,0.55)"; fxCtx.lineWidth = 4.6;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = "rgba(255,255,255,0.30)"; fxCtx.lineWidth = 1.4;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax, 0, Math.PI * 2); fxCtx.stroke();
-      // OK 경계 — 악송구가 나지 않는 마지막 한계선(고교 0.96 넓음 · KBO 0.88 · MLB 0.82 좁음 · 벗어나면 레드 펄스)
-      fxCtx.strokeStyle = "rgba(2,8,14,0.50)"; fxCtx.lineWidth = 4.6;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zO, 0, Math.PI * 2); fxCtx.stroke();
-      if (missZ) { fxCtx.shadowColor = "#ff4d4f"; fxCtx.shadowBlur = 14 + 12 * pulse; }
-      fxCtx.strokeStyle = missZ ? ("rgba(255,84,84," + (0.78 + 0.22 * pulse) + ")") : (grade === "ok" ? "rgba(255,196,128,0.98)" : "rgba(255,128,104,0.80)");
-      fxCtx.lineWidth = (missZ || grade === "ok") ? 3.0 : 2.0;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zO, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.shadowBlur = 0;
-      // 안쪽(GOOD 경계) — 옐로우/화이트
-      fxCtx.strokeStyle = "rgba(2,8,14,0.42)"; fxCtx.lineWidth = 3.4;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zG, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = grade === "good" ? "rgba(255,252,232,0.98)" : "rgba(255,226,150,0.72)";
-      fxCtx.lineWidth = grade === "good" ? 2.4 : 1.7;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zG, 0, Math.PI * 2); fxCtx.stroke();
-      // 골드 존(PERFECT) — 골드-에메랄드 글로우(반지름 = zP · 후광 = 1.5×zP)
-      const goldPulse = 1 + (goldIn ? 0.10 * pulse : 0);
-      const gz = fxCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, Rmax * zP * 1.5 * goldPulse);
-      gz.addColorStop(0, "rgba(255,236,150," + (goldIn ? 0.62 : 0.36) + ")");
-      gz.addColorStop(0.62, "rgba(255,209,102," + (goldIn ? 0.44 : 0.26) + ")");
-      gz.addColorStop(1, "rgba(74,222,128,0)");
-      fxCtx.fillStyle = gz;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * 1.5 * goldPulse, 0, Math.PI * 2); fxCtx.fill();
-      fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = goldIn ? 18 : 8;
-      fxCtx.strokeStyle = goldIn ? "#ffe066" : "#ffd166"; fxCtx.lineWidth = 2.6;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.shadowBlur = 0;
-      fxCtx.strokeStyle = "rgba(134,239,172,0.85)"; fxCtx.lineWidth = 1.2;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * 1.225 * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
-      // 5) 남은 시간 호 게이지(제일 바깥) — 줄어들며 긴장감
-      fxCtx.strokeStyle = "rgba(2,8,14,0.50)"; fxCtx.lineWidth = 6.4;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, arcR, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = "rgba(255,255,255,0.16)"; fxCtx.lineWidth = 3.2;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, arcR, 0, Math.PI * 2); fxCtx.stroke();
-      if (k > 0.001) {
-        const a0 = -Math.PI / 2;
-        fxCtx.strokeStyle = timeCol; fxCtx.lineWidth = 4.0; fxCtx.lineCap = "round";
-        if (urgent) { fxCtx.shadowColor = "#ff6b6b"; fxCtx.shadowBlur = 10 + 8 * pulse; }
-        fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, arcR, a0, a0 + Math.PI * 2 * k); fxCtx.stroke();
-        fxCtx.shadowBlur = 0; fxCtx.lineCap = "butt";
-        const ea = a0 + Math.PI * 2 * k;
-        fxCtx.fillStyle = "#ffffff"; fxCtx.beginPath(); fxCtx.arc(sp.x + Math.cos(ea) * arcR, sp.y + Math.sin(ea) * arcR, 3.0, 0, Math.PI * 2); fxCtx.fill();
-      }
-      // 6) 베이스가 화면 밖 → 가장자리 방향 화살표(화면 밖으로 잘리지 않게 안쪽으로 한번 더 클램프)
-      if (ctr && ctr.clamped) {
-        const ang = Math.atan2(ctr.rawY - ctr.y, ctr.rawX - ctr.x);
-        const apx = clamp(sp.x + Math.cos(ang) * (arcR + 15), 17, W - 17);
-        const apy = clamp(sp.y + Math.sin(ang) * (arcR + 15), 17, H - 17);
-        fxCtx.save();
-        fxCtx.translate(apx, apy); fxCtx.rotate(ang);
-        fxCtx.fillStyle = "rgba(4,12,22,0.74)";
-        fxCtx.beginPath(); fxCtx.moveTo(12, 0); fxCtx.lineTo(-7, -8); fxCtx.lineTo(-3, 0); fxCtx.lineTo(-7, 8); fxCtx.closePath(); fxCtx.fill();
-        fxCtx.strokeStyle = col; fxCtx.lineWidth = 2.0; fxCtx.stroke();
-        fxCtx.restore();
-      }
-      // 7) 조준점 — 야구공 느낌의 코어 + 십자 조준선 + 락온 링
-      const dx = sp.x + ax * Rmax, dy = sp.y + ay * Rmax;
-      const dotR = 6.4;
-      fxCtx.shadowColor = col; fxCtx.shadowBlur = goldIn ? 20 : (missZ ? 16 : 12);
-      fxCtx.fillStyle = col; fxCtx.beginPath(); fxCtx.arc(dx, dy, dotR, 0, Math.PI * 2); fxCtx.fill();
-      fxCtx.shadowBlur = 0;
-      fxCtx.fillStyle = "#ffffff"; fxCtx.beginPath(); fxCtx.arc(dx, dy, 2.5, 0, Math.PI * 2); fxCtx.fill();
-      fxCtx.strokeStyle = "rgba(8,16,26,0.72)"; fxCtx.lineWidth = 2.8;
-      fxCtx.beginPath(); fxCtx.arc(dx, dy, dotR + 1.2, 0, Math.PI * 2); fxCtx.stroke();
-      fxCtx.strokeStyle = col; fxCtx.lineWidth = 1.7;
-      fxCtx.beginPath(); fxCtx.arc(dx, dy, dotR + 1.2, 0, Math.PI * 2); fxCtx.stroke();
-      const ch0 = dotR + 5, ch1 = dotR + 12;
-      fxCtx.strokeStyle = "rgba(8,16,26,0.7)"; fxCtx.lineWidth = 3.2;
-      fxCtx.beginPath();
-      fxCtx.moveTo(dx - ch1, dy); fxCtx.lineTo(dx - ch0, dy); fxCtx.moveTo(dx + ch0, dy); fxCtx.lineTo(dx + ch1, dy);
-      fxCtx.moveTo(dx, dy - ch1); fxCtx.lineTo(dx, dy - ch0); fxCtx.moveTo(dx, dy + ch0); fxCtx.lineTo(dx, dy + ch1);
-      fxCtx.stroke();
-      fxCtx.strokeStyle = goldIn ? "#fff3bf" : col; fxCtx.lineWidth = 1.9;
-      fxCtx.beginPath();
-      fxCtx.moveTo(dx - ch1, dy); fxCtx.lineTo(dx - ch0, dy); fxCtx.moveTo(dx + ch0, dy); fxCtx.lineTo(dx + ch1, dy);
-      fxCtx.moveTo(dx, dy - ch1); fxCtx.lineTo(dx, dy - ch0); fxCtx.moveTo(dx, dy + ch0); fxCtx.lineTo(dx, dy + ch1);
-      fxCtx.stroke();
-      fxCtx.strokeStyle = colA(0.85); fxCtx.lineWidth = 1.6;
-      fxCtx.beginPath(); fxCtx.arc(dx, dy, dotR + 16 + (goldIn ? (1.5 * pulse) : 0), 0, Math.PI * 2); fxCtx.stroke();
-      if (goldIn) {
-        // 골드 존 락인 — 네 모서리 브래킷
-        const br = dotR + 22, bl = 6;
-        fxCtx.strokeStyle = "#ffe066"; fxCtx.lineWidth = 2.0;
-        for (let q = 0; q < 4; q++) {
-          const a = q * Math.PI / 2 + Math.PI / 4;
-          const cx0 = dx + Math.cos(a) * br, cy0 = dy + Math.sin(a) * br;
-          const t1 = a + Math.PI * 0.82, t2 = a - Math.PI * 0.82;
-          fxCtx.beginPath();
-          fxCtx.moveTo(cx0 + Math.cos(t1) * bl, cy0 + Math.sin(t1) * bl);
-          fxCtx.lineTo(cx0, cy0);
-          fxCtx.lineTo(cx0 + Math.cos(t2) * bl, cy0 + Math.sin(t2) * bl);
-          fxCtx.stroke();
-        }
-      }
-      // 8) 안내 텍스트 — 레티클 위·아래 두 줄(화면 밖으로 잘리지 않게 클램프), 작은 화면은 문구 축약
-      const gradetxt = grade === "perfect" ? "PERFECT" : (grade === "good" ? "GOOD" : (grade === "ok" ? "OK" : "MISS"));
-      const mainTxt = grade === "perfect" ? "다시 누르면 레이저 송구!"
-        : (grade === "good" ? "골드 존으로 조준!" : (grade === "ok" ? "골드 존에 맞추세요" : "골드 존으로 조준!"));
-      const subTxt = (W < 470 || H < 500) ? ("→ " + baseName(am.base) + " · 조준 후 다시 누르면 송구") : ("→ " + baseName(am.base) + " · 조이스틱/방향키/마우스 조준 · 버튼 다시 누르면 송구");
-      const f1 = "800 " + Math.round(clamp(Math.min(W, H) * 0.0172, 11, 13.5)) + "px Pretendard, sans-serif";
-      const f2 = "700 " + Math.round(clamp(Math.min(W, H) * 0.0140, 9.5, 11.5)) + "px Pretendard, sans-serif";
-      const tagCol = grade === "perfect" ? "#ffe066" : (grade === "good" ? "#fffbe8" : (grade === "ok" ? "#ffd8a8" : "#ff9a9a"));
-      const tagBg = grade === "perfect" ? "rgba(24,40,22,0.82)" : (grade === "miss" ? "rgba(48,10,12,0.84)" : "rgba(6,16,28,0.80)");
-      const tagBorder = grade === "perfect" ? "rgba(255,224,102,0.95)" : (grade === "miss" ? "rgba(255,96,96,0.95)" : "rgba(255,244,200,0.72)");
-      const ty1 = sp.y - arcR - 22;
-      const ty2 = sp.y + arcR + 22;
-      fxPillText(fxCtx, gradetxt + "  " + mainTxt, sp.x, ty1, f1, tagCol, tagBg, tagBorder);
-      fxPillText(fxCtx, subTxt, sp.x, ty2, f2, "rgba(236,246,255,0.94)", "rgba(4,12,22,0.72)", "rgba(255,255,255,0.26)");
+      fxPillText(fxCtx, hint, fr.sx, Math.min(H - 20, fr.sy + fr.Rpx * 1.05 + 24), fh, "rgba(255,247,225,0.96)", "rgba(6,16,28,0.72)", "rgba(255,224,150,0.5)");
       fxCtx.restore();
     }
   }
@@ -1912,23 +1838,7 @@ function drawFxOverlay(now) {
       fxCtx.strokeStyle = "rgba(255,255,255," + (ra * 0.7) + ")"; fxCtx.lineWidth = 1.4;
       fxCtx.beginPath(); fxCtx.arc(cx, cy, Math.max(2, ringR * 0.72), 0, Math.PI * 2); fxCtx.stroke();
     }
-    // 피드백 배지: LASER! / GOOD! / OK! / WILD! — 팝 스케일 + 페이드아웃
-    const badge = fx.grade === "perfect" ? "LASER!" : (fx.grade === "good" ? "GOOD!" : (fx.grade === "ok" ? "OK!" : "WILD!"));
-    const bScale = 1 + 0.35 * (1 - clamp(u / 0.16, 0, 1));
-    const bAlpha = u < 0.72 ? 1 : clamp((1 - u) / 0.28, 0, 1);
-    fxCtx.globalAlpha = bAlpha;
-    const fpx = Math.round(clamp(Math.min(W, H) * 0.030, 18, 26) * bScale);
-    fxCtx.font = "900 " + fpx + "px Pretendard, sans-serif";
-    const tw = fxCtx.measureText(badge).width;
-    const by = clamp(cy - R * 1.27 - 24, fpx * 0.6 + 6, H - fpx * 0.6 - 6);
-    fxCtx.translate(clamp(cx, tw * 0.5 + 14, Math.max(tw * 0.5 + 14, W - tw * 0.5 - 14)), by);
-    fxCtx.textAlign = "center"; fxCtx.textBaseline = "middle";
-    fxCtx.shadowColor = gcss(1); fxCtx.shadowBlur = 18;
-    fxCtx.lineWidth = 5; fxCtx.lineJoin = "round"; fxCtx.strokeStyle = "rgba(4,10,18,0.88)";
-    fxCtx.strokeText(badge, 0, 0);
-    fxCtx.shadowBlur = 0;
-    fxCtx.fillStyle = fx.grade === "perfect" ? "#ffe680" : (fx.grade === "good" ? "#fffdf2" : (fx.grade === "ok" ? "#ffd8a8" : "#ff7a7a"));
-    fxCtx.fillText(badge, 0, 0);
+    // 31차: 팝업 배지(LASER!/GOOD!/OK!/WILD!) 제거 — 짧은 링 펄스만 조용히 남긴다
     fxCtx.restore();
   }
 
@@ -1963,46 +1873,6 @@ function drawFxOverlay(now) {
       }
       fxCtx.restore();
     }
-  }
-
-  // ── 22차: 삼진 팝 배지(K / ꓘ) — 강렬한 임팩트 + 슬램 링 + 화면 플래시 + 태그 ──
-  if (kFx) {
-    const u = clamp((S.t - kFx.t0) / kFx.dur, 0, 1);
-    const cx = W * 0.5, cy = H * 0.42;
-    const base = clamp(Math.min(W, H) * 0.19, 48, 145);
-    const pop = u < 0.14 ? 1 + (1 - u / 0.14) * 0.8 : 1;
-    const alpha = u < 0.72 ? 1 : clamp((1 - u) / 0.28, 0, 1);
-    const kc = kFx.whiff ? [255, 214, 102] : [125, 211, 252];
-    const kcss = (a) => "rgba(" + kc[0] + "," + kc[1] + "," + kc[2] + "," + a + ")";
-    fxCtx.save();
-    if (u < 0.16) {
-      fxCtx.globalAlpha = (1 - u / 0.16) * (kFx.whiff ? 0.20 : 0.14);
-      fxCtx.fillStyle = kFx.whiff ? "#ffe680" : "#7dd3fc";
-      fxCtx.fillRect(0, 0, W, H);
-      fxCtx.globalAlpha = 1;
-    }
-    const ru = clamp(u / 0.5, 0, 1);
-    const ringR = base * (0.4 + 1.3 * (1 - Math.pow(1 - ru, 2.2)));
-    fxCtx.strokeStyle = kcss((1 - ru) * 0.9); fxCtx.lineWidth = 5.5 * (1 - ru * 0.6);
-    fxCtx.shadowColor = kcss(0.95); fxCtx.shadowBlur = 20 * (1 - ru);
-    fxCtx.beginPath(); fxCtx.arc(cx, cy, Math.max(4, ringR), 0, Math.PI * 2); fxCtx.stroke();
-    fxCtx.shadowBlur = 0;
-    fxCtx.globalAlpha = alpha;
-    fxCtx.font = "900 " + Math.round(base * pop) + "px 'Black Han Sans', Pretendard, sans-serif";
-    fxCtx.textAlign = "center"; fxCtx.textBaseline = "middle";
-    fxCtx.lineWidth = Math.max(6, base * 0.07); fxCtx.lineJoin = "round"; fxCtx.strokeStyle = "rgba(4,10,18,0.92)";
-    fxCtx.shadowColor = kFx.whiff ? "#ffd166" : "#7dd3fc"; fxCtx.shadowBlur = 26;
-    fxCtx.strokeText(kFx.kind, cx, cy);
-    fxCtx.shadowBlur = 0;
-    const grad = fxCtx.createLinearGradient(cx, cy - base * 0.5, cx, cy + base * 0.5);
-    if (kFx.whiff) { grad.addColorStop(0, "#fff6c8"); grad.addColorStop(0.5, "#ffd166"); grad.addColorStop(1, "#ff9d2e"); }
-    else { grad.addColorStop(0, "#e6f8ff"); grad.addColorStop(0.5, "#7dd3fc"); grad.addColorStop(1, "#38bdf8"); }
-    fxCtx.fillStyle = grad;
-    fxCtx.fillText(kFx.kind, cx, cy);
-    fxCtx.globalAlpha = alpha;
-    const ktag = kFx.whiff ? "헛스윙 삼진!" : "루킹 삼진!";
-    fxPillText(fxCtx, ktag, cx, cy + base * 0.72, "900 " + Math.round(clamp(Math.min(W, H) * 0.020, 13, 17)) + "px Pretendard, sans-serif", kFx.whiff ? "#ffe680" : "#cdefff", "rgba(4,12,22,0.86)", kFx.whiff ? "rgba(255,209,102,0.9)" : "rgba(125,211,252,0.9)");
-    fxCtx.restore();
   }
 
   // ── aim reticle (pitch mode, aim/gauge/windup only — hidden once the ball is in flight) ──

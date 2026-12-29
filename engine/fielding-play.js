@@ -72,7 +72,7 @@ function updateRunners(dt) {
       if (d <= SLIDE_2B_ZONE && canSlideToBase(r, wp)) sp *= SLIDE_BOOST;
       const step = sp * dt;
       if (d <= step || d < 0.04) {
-        r.x = tgt.x; r.z = tgt.z; r.cur = wp;
+        r.x = tgt.x; r.z = tgt.z; r.cur = wp; r.arriveT = S.t;   // 31차: 접전 리플레이 판정용 베이스 도착 시각
         if (r.cur === 4) { r.state = "score"; r.scoreT = 0; r.scoreAnimT = 0; r.scoreHoldT = null; r.scoreRiseT = 0; onRunnerScores(r); }
         else if (r.cur >= r.dest) { r.state = "hold"; r.slideHoldT = null; r.slideRiseT = 0; }
         else {
@@ -1187,6 +1187,19 @@ function resolveThrowArrival() {
       }
     }
   }
+  // 31차: 접전 세이프/아웃 판정 — 송구 도착 순간 주자가 베이스에 바짝 붙어 있었는지(아웃/세이프 차이) 기록 → REPLAY 트리거
+  {
+    let minD = 999;
+    for (let i = 0; i < list.length; i++) {
+      const rr = list[i];
+      if (rr.state === "run" && rr.cur < tb) { const dd = Math.hypot(rr.x - tp.x, rr.z - tp.z); if (dd < minD) minD = dd; }
+      else if (rr.arriveT != null && (S.t - rr.arriveT) <= 0.85) minD = 0;
+    }
+    if (brAtFirst && brAtFirst.state === "run" && brAtFirst.cur < 1) {
+      const dd = Math.hypot(brAtFirst.x - tp.x, brAtFirst.z - tp.z); if (dd < minD) minD = dd;
+    }
+    if (minD <= 2.4) { play.closePlay = true; play.replayFocus = { x: tp.x, z: tp.z }; }
+  }
   if (outRunner) {
     outRunner.state = "out"; outRunner.outAt = tb; outRunner.outT = 0;
     S.outs++;
@@ -1291,8 +1304,8 @@ function resolveThrowArrival() {
       rttsStat("a");
       if (play.throwGrade === "perfect") {
         // 20차: 완벽 조준 레이저 송구
-        showCallout("레이저 송구!", baseName(tb) + " 정확히 꿰뚫었습니다!", "#ffd166", 820);
-        rttsShowToast("완벽 조준! 레이저 송구!", "gold");
+        showCallout("정확한 송구!", baseName(tb) + " 정확히 꿰뚫었습니다!", "#ffd166", 820);
+        rttsShowToast("송구 아웃!", "gold");
         if (typeof careerXpEvent === "function") careerXpEvent("laser_throw");
       } else if (typeof careerXpEvent === "function") careerXpEvent("good_throw");
       if (play.rttsAssist && (tb === 3 || tb === 4)) {
@@ -1423,7 +1436,7 @@ function onHomeRun() {
   for (let i = 0; i < S.runners.length; i++) {
     const r = S.runners[i];
     if (r.state === "out" || r.state === "score") continue;
-    r.state = "run"; r.dest = 4; r.speed = r.isBatter ? 17.5 : 18.5;
+    r.state = "run"; r.dest = 4; r.speed = r.isBatter ? 21.5 : 22.5;   // 31차: 트롯 템포 살짝 경쾌하게(홈런 판정 불변·시각 전용)
     r.hrTrot = true;   // 홈런 산책: 슬라이딩하지 않고 그대로 홈을 돈다
     r.delay = (r.isBatter && play.batFlip && play.batFlipT < 1.65) ? (1.65 - play.batFlipT) : 0;
   }
@@ -1442,6 +1455,7 @@ function onHomeRun() {
   playSound("hr");
   buzz([60, 40, 90, 40, 140]);
   S.shake = 14;
+  if (typeof replayCaptureHR === "function") replayCaptureHR();   // 31차: 홈런 궤적 클립 보관(트롯 뒤 REPLAY)
   if (S.mode === "rtts" && S.rttsPos === "P" && typeof careerXpEvent === "function") careerXpEvent("pitch_homerun");   // 20차: 투수 커리어 피홈런 → 제구 소폭↓
   spawnFireworks(b.x, Math.max(4, b.y), b.z);
   S.points += 500;
@@ -1499,6 +1513,7 @@ function hardResolvePlay() {
 
 function endPlay() {
   const play = S.play; if (!play || play.ended) return;
+  if (S.rttsAim && typeof rttsAimCancel === "function") rttsAimCancel();   // 31차: 플레이 종료(주자가 먼저 세이프 등) → 조준·슬로우 즉시 해제
   if (S.mode === "rtts") rttsEndPlayHook(play);
   play.ended = true;
   S.phase = "dead";
@@ -1615,6 +1630,11 @@ function endPlay() {
     if (outsInPlay > 0 && !(br && br.state === "out")) S.st.runnerOut += outsInPlay;
   }
   updateHUD();
+  // 31차: TV 중계 REPLAY — 홈런 · 다이빙 호수비 · 접전 세이프/아웃이면 플레이 직후 1.6~2.2초 슬로우 리플레이
+  if (!S.replay && typeof replayTrigger === "function") {
+    const _rk = (typeof replayKindOf === "function") ? replayKindOf(play) : null;
+    if (_rk) replayTrigger(_rk, play);
+  }
   const delayMs = play.hr ? 1150 : 1250;
   showBanner(title, sub, delayMs + 100);
   after(delayMs / 1000, () => { afterPlay(); });
@@ -1644,13 +1664,16 @@ function updatePlay(dt) {
   // physics
   if (play.stage === "hr") {
     // keep the home-run ball flying out into the stands after clearing the fence
-    const airDragHr = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(b.backSpin || 0) * dt);
-    b.vx *= airDragHr; b.vz *= airDragHr; b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    pushTrail(b, 22);
-    const dHr = Math.hypot(b.x, b.z);
-    if (dHr > play.maxDist) play.maxDist = dHr;
-    if (b.visible && (b.y < 0.3 || dHr > 150)) { b.visible = false; b.trail = []; }
+    // 31차: 시야를 벗어나 숨겨진 공은 물리 적분을 멈춘다(하늘·지하로 무한 추락하던 값이 카메라 목표를 끌고 가던 문제 방지)
+    if (b.visible) {
+      const airDragHr = Math.pow(0.75, dt) * Math.exp(-SPIN_KD * Math.abs(b.backSpin || 0) * dt);
+      b.vx *= airDragHr; b.vz *= airDragHr; b.vy += GRAV * 1.65 * dt; stepSpinAir(b, dt);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      pushTrail(b, 22);
+      const dHr = Math.hypot(b.x, b.z);
+      if (dHr > play.maxDist) play.maxDist = dHr;
+      if (b.y < 0.3 || dHr > 150) { b.visible = false; b.trail = []; b.vx = 0; b.vy = 0; b.vz = 0; }
+    }
   }
   if (play.stage === "air" || play.stage === "ground") {
     if (play.stage === "air") {

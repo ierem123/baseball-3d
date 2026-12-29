@@ -337,6 +337,9 @@ function initInput() {
       if (e && e.preventDefault) e.preventDefault();
       const x = (e && e.clientX != null) ? e.clientX : 0;
       const y = (e && e.clientY != null) ? e.clientY : 0;
+      // 31차: 타석 등장·퇴장 연출 / TV 중계 REPLAY — 탭/클릭 즉시 스킵
+      if (S.walkup && typeof walkupSkip === "function") { walkupSkip(); return; }
+      if (S.replay && typeof replaySkip === "function") { replaySkip(); return; }
       // 30차: RTTS 정밀 송구 조준 중 마우스 클릭/터치 탭 → 현재 조준점으로 즉시 송구 확정 (PC 완벽 지원)
       if (S.mode === "rtts" && S.rttsAim && typeof rttsAimCommit === "function") { rttsAimCommit(); return; }
       // 13차: RTTS 수비 카메라 수동 드래그 회전 시작 (마우스 왼쪽 버튼·터치·펜 — 조이스틱/버튼은 다른 요소라 여기 오지 않는다)
@@ -384,6 +387,7 @@ function initInput() {
     }, true);
   }
   bindTap(ui.actionBtn, () => { if (S.mode === "bat") onActionBtn(); });
+  { const rSkip = document.getElementById("replay-skip"); if (rSkip && rSkip.addEventListener) rSkip.addEventListener("pointerdown", (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); if (typeof replaySkip === "function") replaySkip(); }); }
   bindTap(ui.pitchActionBtn, () => { if (isPitchCtrl()) onActionBtn(); });
   rttsBindInput();
   if (typeof document !== "undefined" && document.querySelectorAll) {
@@ -420,6 +424,9 @@ function initInput() {
       if (!e.repeat) togglePause();
       return;
     }
+    // 31차: 등장·퇴장 연출 / REPLAY 즉시 스킵 (Space · Enter)
+    if (S.walkup && (e.code === "Space" || e.key === " " || e.code === "Enter" || e.key === "Enter")) { if (e.preventDefault) e.preventDefault(); walkupSkip(); return; }
+    if (S.replay && (e.code === "Space" || e.key === " " || e.code === "Enter" || e.key === "Enter")) { if (e.preventDefault) e.preventDefault(); replaySkip(); return; }
     if (S.mode === "rtts" && rttsKeydown(e)) return;
     if (e.code === "Space" || e.key === " ") { if (e.preventDefault) e.preventDefault(); onActionBtn(); }
     else if (e.key === "Tab" && !S.careerOn) { if (e.preventDefault) e.preventDefault(); startMode(S.mode === "bat" ? "pitch" : "bat"); }

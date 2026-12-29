@@ -169,6 +169,19 @@
   <!-- 22차: 투구 직후 결과 배지 (구속 + 구종 + PAINT!/유인구 성공!/포수 미트 정확!) -->
   <div class="pitch-result" id="pitch-result" aria-live="polite"></div>
 
+  <!-- 31차: 타석 등장·퇴장 중계 바 (하단 왼쪽) -->
+  <div class="walkup-bar hidden" id="walkup-bar" aria-live="polite">
+    <span class="wb-num" id="wb-num">#0</span>
+    <span class="wb-name" id="wb-name">선수</span>
+    <span class="wb-meta" id="wb-meta">타율 .000</span>
+    <span class="wb-skip">탭/Space ⏭</span>
+  </div>
+  <!-- 31차: TV 중계 스타일 REPLAY 배지 + 스킵 -->
+  <div class="replay-ui hidden" id="replay-ui">
+    <div class="replay-badge" id="replay-badge"><span class="rb-dot">●</span> REPLAY</div>
+    <button class="replay-skip" id="replay-skip" type="button">스킵 ⏭</button>
+  </div>
+
   <div class="dock" id="dock-bat">
     <div class="comm-wrap" id="comm-wrap">
       <div class="comm-ticker" id="comm-ticker">
@@ -349,13 +362,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.28</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.29</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.28</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.29</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -548,6 +561,7 @@ window.addEventListener("unhandledrejection", function(ev) {
 <script src="engine/poses-anim.js"></script> <!-- 타자(마크 3)·투수·포수·야수·주자 포즈/IK/애니메이션 -->
 <script src="engine/objects-camera.js"></script> <!-- 엔진 오브젝트(공·궤적·존·조준선)·방송 카메라·RIGS 풀 -->
 <script src="engine/scene-sync.js"></script> <!-- 매 프레임 씬 동기화 + 2D FX 오버레이 -->
+<script src="engine/present.js"></script> <!-- 31차: 타석 등장·퇴장 연출(walkup) + TV 중계 REPLAY -->
 <script src="engine/quality-boot.js"></script> <!-- 그래픽 품질·자동 하향·FPS·일시정지·엔진 부팅·입력 배선·boot() -->
 <script src="engine/rtts-defense.js"></script> <!-- RTTS 고정 포지션 직접 수비 모드 -->
 <script src="engine/rtts-chance-highlight.js"></script> <!-- RTTS 찬스 시뮬레이션 + 커리어 하이라이트 경기 -->

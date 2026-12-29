@@ -450,6 +450,9 @@ function startMode(m) {
   S.staminaByTeam = { home: 100, away: 100 };
   S.points = 0;
   S.play = null; S.toss = null; S.runners = [];
+  S.walkup = null; S.prevBatterInfo = null; S.lastPlayOut = false;   // 31차: 타석 등장·퇴장 연출 상태 초기화
+  if (typeof walkupBarHide === "function") walkupBarHide();
+  if (typeof replayReset === "function") replayReset();   // 31차: REPLAY 버퍼 초기화
   S.events = [];
   commReset();
   S.ball = makeBall();
@@ -571,6 +574,8 @@ function beginAtBat() {
   }
   updatePitchGrid();
   updateHUD();
+  // 31차: 투수/타자 모드 타석 등장(+직전 아웃이면 퇴장) 연출 — 클릭/탭/Space 즉시 스킵, 자동 1.4~2.2초
+  if (typeof walkupOnAtBat === "function") walkupOnAtBat();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1637,15 +1642,9 @@ function resolveStrike(title, sub) {
     if (S.mode === "pitch") S.points += 120;
     if (S.st) { if (S.mode === "bat") S.st.kBat++; else S.st.kPitch++; if (title.indexOf("헛스윙") >= 0) { if (S.mode === "bat") S.st.kBatSwing++; else S.st.kPitchSwing++; } else { if (S.mode === "bat") S.st.kBatLook++; else S.st.kPitchLook++; } }
     const kToss = S.mode === "pitch";
-    // 22차: 삼진 연출 강화 — 헛스윙 K / 루킹 ꓘ 팝 배지 + 짧은 카메라·화면 임팩트 (투수 플레이)
-    if (isPitchCtrl()) {
-      const _whiffK = title.indexOf("헛스윙") >= 0;
-      S.kFx = { t0: S.t, dur: 1.20, whiff: _whiffK, kind: _whiffK ? "K" : "ꓘ" };
-      S.shake = Math.max(S.shake || 0, 16);
-      try { if (typeof ENG !== "undefined" && ENG) ENG.fovKick = -3.6; } catch (e) {}
-      buzz([22, 28, 46]);
-    }
-    showBanner(title + " 삼진 아웃!", (sub ? sub + " · " : "") + `${S.outs}아웃`, kToss ? 1250 : 1150);
+    // 31차: 왕큰 K/ꓘ 팝업·플래시 완전 제거 — 상단 슬림 콜아웃(삼진! / 헛스윙 삼진 · 루킹 삼진)만 깔끔하게
+    S.kFx = null;
+    showCallout("삼진!", title.indexOf("헛스윙") >= 0 ? "헛스윙 삼진" : "루킹 삼진", title.indexOf("헛스윙") >= 0 ? "#ffd166" : "#7dd3fc", 880);
     {
       const _whiff = title.indexOf("헛스윙") >= 0;
       const _bn = commBatter(), _pt = commPitcher(), _pn = commPitchName();

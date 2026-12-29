@@ -105,6 +105,8 @@ function rttsInputVec() {
 function rttsClearKeys() { S.rttsKeys = {}; S.rttsJoy.x = 0; S.rttsJoy.y = 0; if (ui.rttsJoy) ui.rttsJoy.classList.remove("active"); if (ui.rttsJoyKnob) ui.rttsJoyKnob.style.transform = "translate(0px,0px)"; }
 function rttsKeydown(e) {
   const c = e.code || "";
+  // 31차: RTTS REPLAY 재생 중 Space/Enter 즉시 스킵
+  if (S.replay && (c === "Space" || e.key === " " || c === "Enter" || e.key === "Enter")) { if (e.preventDefault) e.preventDefault(); if (typeof replaySkip === "function") replaySkip(); return true; }
   // 30차: PC 정밀 송구 조준 중 — Space/Enter 로 즉시 확정 (숫자키 1~4 는 아래 rttsThrowInput → rttsAimCommit)
   if (S.rttsAim && (c === "Space" || e.key === " " || c === "Enter" || c === "NumpadEnter" || e.key === "Enter")) { if (e.preventDefault) e.preventDefault(); rttsAimCommit(); return true; }
   if (c === "Space" || e.key === " ") { rttsDive(); return true; }
@@ -755,6 +757,7 @@ function rttsCatchFx(strong) {
 function rttsOnAirCatch(idx, ent) {
   const play = S.play;
   const wasDive = ent.diveT > 0;
+  if (wasDive) { play.diveGreat = true; play.replayFocus = { x: ent.x, z: ent.z }; }   // 31차: 다이빙 호수비 → TV 중계 REPLAY
   const gettingUp = (ent._rttsGetUp || 0) > 0;
   if (!wasDive && !gettingUp) { ent._rttsGetUp = 0; ent._rttsGetUpDur = 0; }   // 기상 중에 잡으면 기상은 이어서 마친다
   play.rttsTouched = true;
@@ -781,6 +784,7 @@ function rttsOnAirCatch(idx, ent) {
 function rttsOnGroundPick(idx, ent) {
   const play = S.play, b = S.ball;
   const wasDive = ent.diveT > 0;
+  if (wasDive) { play.diveGreat = true; play.replayFocus = { x: ent.x, z: ent.z }; }   // 31차: 다이빙 호수비 → TV 중계 REPLAY
   const gettingUp = (ent._rttsGetUp || 0) > 0;
   play.rttsTouched = true;
   play.holder = idx;
@@ -1061,7 +1065,7 @@ function rttsThrowInput(base) {
 //   · 24차: 조준 시간·PERFECT/GOOD/OK 존 크기·조준 속도·시작 반경은 전부 rttsDefenseTuning() 의 리그별 값
 // ═════════════════════════════════════════════════════════════
 const PRECISE_THROW_LS_KEY = "baseball3d_v26_precise_throw";
-const PRECISE_THROW_TS = 0.27;           // 슬로우 모션 타임스케일(×0.25~0.30)
+const PRECISE_THROW_TS = 0.19;           // 31차: 슬로우 모션 타임스케일 ×0.27 → ×0.19 (더 넉넉하고 쾌적한 캐주얼 조준)
 function preciseThrowLoad() {
   try { const v = localStorage.getItem(PRECISE_THROW_LS_KEY); S.preciseThrow = (v !== "0"); } catch (e) { S.preciseThrow = true; }
   preciseThrowSyncUI();
@@ -1123,6 +1127,9 @@ function rttsAimAccuracy(am) {
 }
 function rttsAimTick(rawDt) {
   const am = S.rttsAim; if (!am) return;
+  // 31차: 조준 중 플레이가 먼저 끝나면(주자가 1루/홈을 먼저 밟아 세이프 등) 슬로우 해제 + 조준 취소 — 늦게 맞추면 자연히 세이프!
+  const plA = S.play;
+  if (S.phase !== "play" || !plA || plA.ended || plA.kind !== "hit" || plA.holder !== rttsMyIdx()) { rttsAimCancel(); return; }
   am.t += rawDt;
   // 30차: 기상 중 정밀 송구 — 선수는 실시간(rawDt)으로 일어난다 (슬로우 모션에 끌려가지 않게)
   //   · kneelThrow 해금 시에는 무릎 자세 고정(rttsBeginGetupPreciseAim 에서 gu=0 으로 설정)
@@ -1148,7 +1155,8 @@ function rttsAimTick(rawDt) {
   const ck = (S.aimCamK || 0) + rawDt / 0.22;
   S.aimCamK = ck >= 1 ? 1 : ck;
   if (S.timeScale !== PRECISE_THROW_TS) S.timeScale = PRECISE_THROW_TS;
-  if (am.t >= am.dur) rttsAimCommit();
+  // 31차: 자동 발사(타이머 자동 확정) 폐지 — 조준점을 가운데 맞춘 뒤 유저가 직접 클릭/탭/Space/Enter/베이스 버튼으로 발사한다.
+  //   오래 끌면 슬로우 중에도 타자주자가 계속 달려(타임스케일 × dt) 베이스를 먼저 밟는다 → 세이프.
 }
 function rttsAimCommit() {
   const am = S.rttsAim; if (!am) return;
@@ -1159,8 +1167,8 @@ function rttsAimCommit() {
   S.rttsAim = null; S.timeScale = 1;
   const play = S.play;
   if (!play || play.ended || play.holder !== rttsMyIdx()) return;
-  if (typeof rttsShowToast === "function") rttsShowToast(ac.grade === "perfect" ? "완벽 조준! 레이저 송구!" : (ac.grade === "good" ? "좋은 조준! 송구!" : (ac.grade === "ok" ? "조준 흔들림… 송구!" : "악송구 위험!")), ac.grade === "perfect" ? "gold" : (ac.grade === "miss" ? "red" : "cyan"));
-  if (typeof playSound === "function") playSound(ac.grade === "perfect" ? "nice" : (ac.grade === "miss" ? "boo" : "tick"));
+  // 31차: 확정 순간 팝업 배지(LASER!/GOOD!/WILD!)·문구 토스트 제거 — 공 궤적·속도·정확도 자체로 느끼게. (발사 토스트는 rttsStartThrow 의 작은 "송구 → N루" 하나만)
+  if (typeof playSound === "function") playSound(ac.grade === "miss" ? "boo" : "tick");
   // 30차: 기상 중 정밀 송구 확정 — 일어선 반동(fromGetup) 또는 앉은 자세(kneelThrow) 플래그 그대로 레이저 송구 발사
   if (am.fromGetup) {
     const me = rttsEntity();
@@ -1229,29 +1237,79 @@ function aimSafeTop() {
   _aimSafeTopKey = key; _aimSafeTopVal = v; _aimSafeTopAt = tnow;
   return v;
 }
-// 정밀 송구 레티클 중심(화면 좌표) — 타깃 베이스를 향하되, 베이스가 화면 밖이면 가장자리 안으로 클램프해 조준 UI가 항상 보이게
-function rttsAimCenter(out) {
+// ═════════════════════════════════════════════════════════════
+// 31차: 캐주얼 3D 정밀 송구 타깃 존 — 타겟 베이스 위(가슴 높이 y≈1.16m)에 실제로 떠 있는 반투명 3D 원판
+//   · 브랜드: 카메라를 향하되 살짝 기울어(원근 타원) 입체감 · 조준점(ax, ay)은 이 3D 평면 위 좌표
+//   · 화면 픽셀 반경은 늘 비슷하게(Rpx = rttsAimRmax) 보이도록 현재 거리의 px/m 로 세계 반지름 Rw 를 역산
+// ═════════════════════════════════════════════════════════════
+const AIM_ZONE_Y = 1.34;
+const AIM_ZONE_TILT = 0.24;
+function rttsAimZoneFrame() {
   const am = S.rttsAim; if (!am) return null;
   const tb = basePos(am.base);
-  const sp = projectToScreen(tb.x, 1.0, tb.z, out || { x: 0, y: 0 });
-  const R = rttsAimRmax();
+  const C = { x: tb.x, y: AIM_ZONE_Y, z: tb.z };
+  const ctrS = (typeof projectToScreen === "function") ? projectToScreen(C.x, C.y, C.z, { x: 0, y: 0 }) : null;
+  const sx = ctrS ? ctrS.x : W * 0.5, sy = ctrS ? ctrS.y : H * 0.48;
+  // 화면 기준 오른쪽(rv)·위(uv) 축을 시뮬 좌표로 — 카메라 월드 행렬에서 얻고, 화면 투영 이동 방향으로 부호를 확인
+  let rv = { x: 1, y: 0, z: 0 }, uv = { x: 0, y: 1, z: 0 };
+  if (camera3 && camera3.matrixWorld && typeof projectToScreen === "function") {
+    const e = camera3.matrixWorld.elements;
+    rv = { x: -e[0], y: e[1], z: e[2] };
+    uv = { x: -e[4], y: e[5], z: e[6] };
+    const pr = projectToScreen(C.x + rv.x, C.y + rv.y, C.z + rv.z, { x: 0, y: 0 });
+    if (pr && pr.x < sx) { rv.x = -rv.x; rv.y = -rv.y; rv.z = -rv.z; }
+    const pu = projectToScreen(C.x + uv.x, C.y + uv.y, C.z + uv.z, { x: 0, y: 0 });
+    if (pu && pu.y > sy) { uv.x = -uv.x; uv.y = -uv.y; uv.z = -uv.z; }
+  }
+  // 3D 입체감: 법선(카메라 방향)을 화면 오른쪽으로 살짝 기울여 원판이 살짝 돌아간 타원으로 보이게
+  let nv = { x: 0, y: 0, z: 1 };
+  if (camera3) {
+    nv.x = -camera3.position.x - C.x; nv.y = camera3.position.y - C.y; nv.z = camera3.position.z - C.z;
+    let l = Math.hypot(nv.x, nv.y, nv.z) || 1; nv.x /= l; nv.y /= l; nv.z /= l;
+    nv.x += rv.x * AIM_ZONE_TILT; nv.y += rv.y * AIM_ZONE_TILT; nv.z += rv.z * AIM_ZONE_TILT;
+    l = Math.hypot(nv.x, nv.y, nv.z) || 1; nv.x /= l; nv.y /= l; nv.z /= l;
+  }
+  // rv·uv 를 법선에 직교화(정규화)
+  let d = rv.x * nv.x + rv.y * nv.y + rv.z * nv.z;
+  rv = { x: rv.x - nv.x * d, y: rv.y - nv.y * d, z: rv.z - nv.z * d };
+  let rl = Math.hypot(rv.x, rv.y, rv.z) || 1; rv.x /= rl; rv.y /= rl; rv.z /= rl;
+  d = uv.x * nv.x + uv.y * nv.y + uv.z * nv.z;
+  uv = { x: uv.x - nv.x * d, y: uv.y - nv.y * d, z: uv.z - nv.z * d };
+  const ul = Math.hypot(uv.x, uv.y, uv.z) || 1; uv.x /= ul; uv.y /= ul; uv.z /= ul;
+  // 1m 당 화면 픽셀(현재 카메라·거리) → 화면 반경 Rpx 와 같은 크기로 보이는 세계 반지름 Rw
+  const Rpx = rttsAimRmax();
+  let pxPerM = 30;
+  if (typeof projectToScreen === "function") {
+    const p1 = projectToScreen(C.x + rv.x, C.y + rv.y, C.z + rv.z, { x: 0, y: 0 });
+    if (p1) pxPerM = Math.hypot(p1.x - sx, p1.y - sy);
+  }
+  if (!(pxPerM > 0.5)) pxPerM = 30;
+  // 31차: 3D 존이 실제 선수·베이스 크기에 어울리게 세계 반지름을 0.4~1.65m 로 제한(원거리 송구에서도 거대 원판이 되지 않게)
+  const Rw = clamp(Rpx / pxPerM, 0.40, 1.65);
+  const Rp = Rw * pxPerM;
+  return { C: C, rv: rv, uv: uv, nv: nv, sx: sx, sy: sy, Rpx: Rp, Rw: Rw, pxPerM: pxPerM };
+}
+// 정밀 송구 존 중심(화면 좌표) — 3D 존 중심을 투영하고, 안내 텍스트가 화면 밖으로 잘리지 않게만 클램프
+function rttsAimCenter(out) {
+  const am = S.rttsAim; if (!am) return null;
+  const fr = rttsAimZoneFrame(); if (!fr) return null;
+  const R = fr.Rpx;
   const C = { x: 0, y: 0, R: R };
-  if (sp) { C.x = sp.x; C.y = sp.y; } else { C.x = W * 0.5; C.y = H * 0.48; }
-  // 21차: 위·아래 안내 텍스트(2줄)와 바깥 시간 게이지·방향 화살표, 상단 HUD 가림까지 피하는 여백을 예약
+  C.x = fr.sx; C.y = fr.sy;
   const topSafe = (typeof aimSafeTop === "function") ? aimSafeTop() : 0;
-  const mL = R * 1.27 + 32, mR = R * 1.27 + 32, mB = R * 1.27 + 38;
-  const mT = Math.max(R * 1.27 + 44, topSafe + R * 1.27 + 36);
+  const mL = R * 1.08 + 20, mR = R * 1.08 + 20, mB = R * 1.08 + 30;
+  const mT = Math.max(R * 1.08 + 34, topSafe + R * 1.08 + 26);
   C.rawX = C.x; C.rawY = C.y;
   C.x = clamp(C.x, mL, Math.max(mL, W - mR)); C.y = clamp(C.y, mT, Math.max(mT, H - mB));
-  C.clamped = !sp || Math.abs(C.x - C.rawX) > 0.5 || Math.abs(C.y - C.rawY) > 0.5;
+  C.clamped = Math.abs(C.x - C.rawX) > 0.5 || Math.abs(C.y - C.rawY) > 0.5;
   return C;
 }
 function rttsAimPointer(e) {
   const am = S.rttsAim; if (!am || !e) return;
   try {
-    const ctr = rttsAimCenter({ x: 0, y: 0 }); if (!ctr) return;
-    am.ax = clamp((e.clientX - ctr.x) / ctr.R, -1.2, 1.2);
-    am.ay = clamp((e.clientY - ctr.y) / ctr.R, -1.2, 1.2);
+    const fr = rttsAimZoneFrame(); if (!fr) return;
+    am.ax = clamp((e.clientX - fr.sx) / fr.Rpx, -1.15, 1.15);
+    am.ay = clamp((e.clientY - fr.sy) / fr.Rpx, -1.15, 1.15);
   } catch (err) {}
 }
 

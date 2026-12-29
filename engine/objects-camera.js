@@ -149,6 +149,31 @@ function buildBallAndFx() {
   ENG.rttsSelfRing = new T3.Mesh(new T3.RingGeometry(0.44, 0.50, 36), new T3.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.5, depthWrite: false, side: T3.DoubleSide, fog: false }));
   ENG.rttsSelfRing.rotation.x = -Math.PI / 2; ENG.rttsSelfRing.visible = false; ENG.rttsSelfRing.renderOrder = 4;
   worldGroup.add(ENG.rttsSelfRing);
+  buildAimZone3D();   // 31차: 캐주얼 3D 정밀 송구 타깃 존(저폴리 링·원판·앵커 빔 — 조준 중에만 표시)
+}
+
+// ═════════════════════════════════════════════════════════════
+// 31차: 캐주얼 3D 정밀 송구 타깃 존 — 타겟 베이스 위(가슴 높이)에 실제로 떠 있는 반투명 3D 원판 + 중앙 골드 스윗스팟 + 앵커 빛기둥
+//   · 전부 저폴리 MeshBasicMaterial(가산 합성 · depthWrite/depthTest off) — 조준 중에만 visible, 평시 드로우콜 0
+//   · 좌표·회전·크기는 scene-sync 의 syncAimZone 이 매 프레임 갱신
+// ═════════════════════════════════════════════════════════════
+function buildAimZone3D() {
+  if (!T3 || !worldGroup) return;
+  const mkMat = (hex, op) => new T3.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, fog: false });
+  const g = new T3.Group(); g.visible = false;
+  worldGroup.add(g);
+  const z = { grp: g };
+  const mkRing = (inner, outer, hex, op, seg) => { const m = new T3.Mesh(new T3.RingGeometry(inner, outer, seg || 44), mkMat(hex, op)); m.renderOrder = 14; return m; };
+  z.disc = new T3.Mesh(new T3.CircleGeometry(0.94, 36), mkMat(0x8fd8ff, 0.10)); z.disc.renderOrder = 12; g.add(z.disc);
+  z.outer = mkRing(0.93, 1.0, 0xffffff, 0.9); g.add(z.outer);
+  z.ok = mkRing(0.90, 0.95, 0xffffff, 0.4); g.add(z.ok);
+  z.goldDisc = new T3.Mesh(new T3.CircleGeometry(1, 28), mkMat(0xffd166, 0.32)); z.goldDisc.renderOrder = 13; g.add(z.goldDisc);
+  z.goldRing = mkRing(0.86, 1.0, 0xffe066, 0.95, 36); g.add(z.goldRing);
+  z.beam = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.16, 1, 10, 1, true), mkMat(0xffd166, 0.22)); z.beam.renderOrder = 11; z.beam.visible = false; worldGroup.add(z.beam);
+  z.groundRing = new T3.Mesh(new T3.RingGeometry(0.62, 0.74, 28), mkMat(0xffd166, 0.5)); z.groundRing.rotation.x = -Math.PI / 2; z.groundRing.renderOrder = 11; z.groundRing.visible = false; worldGroup.add(z.groundRing);
+  z.dot = new T3.Mesh(new T3.SphereGeometry(1, 12, 8), mkMat(0xffffff, 0.95)); z.dot.renderOrder = 16; z.dot.visible = false; worldGroup.add(z.dot);
+  z.dotRing = new T3.Mesh(new T3.RingGeometry(1.25, 1.55, 26), mkMat(0xffffff, 0.85)); z.dotRing.renderOrder = 16; z.dotRing.visible = false; worldGroup.add(z.dotRing);
+  ENG.aimZone = z;
 }
 
 function buildZoneGroup(thick, thin) {
@@ -211,6 +236,13 @@ function pitchCamGoal(pr) {
   camGoal.tx = 0.0; camGoal.ty = lookY; camGoal.tz = PLATE_Z;
   camGoal.fov = fov;
 }
+// 31차: 홈런 공이 담장을 넘어 시야에서 사라졌는지 — 넘어간 뒤(또는 공이 화면 밖으로 사라지거나 낮게 떨어지면) 공 추적을 멈추고 베이스 트롯 카메라로
+function hrTrotNow(p) {
+  if (!p) return false;
+  if (p.hr && p.stage === "hr" && (p.stageT > 0.55 || !S.ball.visible || S.ball.y < 8)) return true;
+  if (p.hr && p.stage !== "hr") return true;
+  return false;
+}
 function computeCameraGoal() {
   if (titleActive) {
     // ── 4차: 타이틀 배경 카메라 — 챔피언스 필드를 천천히 좌우로 패닝(±34°, 약 45초 주기), 높낮이도 미세하게 숨 쉰다 ──
@@ -224,6 +256,35 @@ function computeCameraGoal() {
     camGoal.ty = 4.5;
     camGoal.tz = 40;
     camGoal.fov = 52;
+    return;
+  }
+  if (S.replay) {
+    // ── 31차: TV 중계 스타일 REPLAY — 포커스(플레이 지점) 주위를 천천히 도는 슬로우 텔레포토 앵글(시작 시 컷) ──
+    const r = S.replay;
+    if (camCat !== "replay") camSnapNext = true;
+    camCat = "replay";
+    const u = clamp(r.t / r.dur, 0, 1);
+    if (r.kind === "hr") {
+      // 홈런 리플레이: 하이-홈 중계 앵글 — 구장 전체·담장·공 궤적이 한 화면에
+      camGoal.px = clamp(r.focus.x * 0.1, -3, 3) + (u - 0.5) * 2.4;
+      camGoal.py = 13.5;
+      camGoal.pz = -11.0;
+      camGoal.fov = 46;
+    } else {
+      const ang = r.a0 + (u - 0.5) * 0.55;
+      camGoal.px = clamp(r.focus.x + Math.sin(ang) * r.dist, -36, 36);
+      camGoal.py = r.h;
+      camGoal.pz = clamp(r.focus.z - Math.cos(ang) * r.dist, -18, 70);
+    }
+    // 재생 중인 공(REPLAY 프레임 보간)을 렌더 루프처럼 따라가며 프레이밍 — 공이 없으면 포커스 고정
+    const rb = (typeof replayBallNow === "function") ? replayBallNow() : null;
+    if (rb && rb.vis) {
+      camGoal.tx = rb.x; camGoal.tz = rb.z;
+      // 홈런 리플레이는 공만 쫓아 하늘만 보이지 않게 시선을 낮춰 중계 구도(구장 하단 2/3 + 공 상단)로 프레이밍
+      camGoal.ty = (r.kind === "hr") ? clamp(2.2 + rb.y * 0.36, 2.2, 17) : clamp(rb.y, 0.6, 44);
+    }
+    else { camGoal.tx = r.focus.x; camGoal.ty = r.focus.y; camGoal.tz = r.focus.z; }
+    if (r.kind !== "hr") camGoal.fov = r.fov;
     return;
   }
   if (S.mode === "rtts") {
@@ -274,8 +335,8 @@ function computeCameraGoal() {
     camGoal.ty = Math.max(1.0, b.y * 0.55);
     camGoal.tz = fz;
     camGoal.fov = clamp(28 + distTB * 0.38, 28, 48);
-  } else if (inPlay && (p.hr || p.willHR) && p.batFlip && p.batFlipT >= 1.55) {
-    // ── follow the ball out over the fence (stadium + fireworks in frame) ──
+  } else if (inPlay && (p.hr || p.willHR) && p.batFlip && p.batFlipT >= 1.55 && !hrTrotNow(p)) {
+    // ── follow the ball out over the fence (stadium + fireworks in frame) — 31차: 공이 담장을 넘어 시야를 벗어나면(아래 hrTrotNow) 즉시 베이스 트롯 카메라로 전환 ──
     cat = "hr";
     const lb = ENG.lastBall;
     camGoal.px = clamp(lb.x * 0.16, -10, 10); camGoal.py = 5.2 + clamp(lb.y * 0.10, 0, 2.2); camGoal.pz = clamp(lb.z * 0.30, 4, 30);
@@ -284,6 +345,25 @@ function computeCameraGoal() {
     const topHr = Math.atan2((lb.y + 3.5) - camGoal.py, dhr), botHr = Math.atan2(2.0 - camGoal.py, dhr);
     camGoal.ty = camGoal.py + Math.tan(topHr * 0.76 + botHr * 0.24) * dhr;
     camGoal.fov = clamp(((topHr - botHr) * 180 / Math.PI) / 0.78, 16, 54);
+  } else if (p && p.kind === "hit" && p.hr && (S.phase === "play" || S.phase === "dead")) {
+    // ── 31차: 홈런 베이스 트롯 팔로우 — 하늘·빈 관중석 대신 홈플레이트 뒤 높은 중계 앵글에서 타자주자를 부드럽게 팬하며 지켜본다 ──
+    cat = "hrtrot";
+    let rx = 0, rz = 0, track = null;
+    for (let i = 0; i < S.runners.length; i++) {
+      const r0 = S.runners[i];
+      if (r0.isBatter && r0.state !== "out") { track = r0; break; }
+      if (!track && r0.state !== "out" && r0.state !== "score") track = r0;
+    }
+    if (track) {
+      if (track.state === "score") { rx = HOME_POS.x; rz = HOME_POS.z; }
+      else { rx = track.x; rz = track.z; }
+    }
+    const dT = Math.hypot(rx * 0.42 - rx, rz * 0.42 - rz - 13.4);
+    camGoal.px = clamp(rx * 0.42, -9, 9);
+    camGoal.py = 7.8;
+    camGoal.pz = -13.4 + clamp(rz * 0.06, 0, 3.0);
+    camGoal.tx = rx * 0.94; camGoal.ty = 1.15; camGoal.tz = rz * 0.94;
+    camGoal.fov = clamp(30 + dT * 0.42, 32, 52);
   } else if (foulCam && p.t >= 0.05) {
     // ── foul-ball tracking camera: follows the ball itself out of play (no chaser blend — fielders can't reach a foul ball) ──
     cat = "foul";
@@ -377,7 +457,13 @@ function computeCameraGoal() {
       (prevCat === "throw" && cat === "caught") ||
       (prevCat === "mode" && cat === "track") ||
       (prevCat === "mode" && cat === "foul") ||
-      (prevCat === "pitchmode" && cat === "track");
+      (prevCat === "pitchmode" && cat === "track") ||
+      // 31차: 홈런 시퀀스 — 빠던 앵글 → 외야 공 추적 → 베이스 트롯 → 다음 타석으로 끊김 없이 보간
+      (prevCat === "hrflip" && cat === "hr") ||
+      (prevCat === "hr" && cat === "hrtrot") ||
+      (prevCat === "hrflip" && cat === "hrtrot") ||
+      (prevCat === "hrtrot" && cat === "mode") ||
+      (prevCat === "hrtrot" && cat === "pitchmode");
     if (!smoothLive) camSnapNext = true;
   }
 }

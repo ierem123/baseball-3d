@@ -87,6 +87,12 @@ function afterPlay() {
   retirePitchMarks();   // 21차: 타석 종료 → 이번 타석 ABS 자국을 직전 타석 잔상으로 보존(다음 타자 첫 투구 전까지)
   if (hlBatOn()) hlExitBatting();   // 7차: 내 타석 종료 → 수비/시뮬 흐름(RTTS)으로 복귀
   const bt = battingTeam();
+  // 31차: 퇴장 연출용 — 직전 타자 정보 + 이번 플레이에서 아웃이 났는지 기록 (투수 모드)
+  if (S.mode === "pitch") {
+    const pb = currentBatter();
+    S.prevBatterInfo = pb ? { num: pb.num, name: pb.name, avg: pb.avg || ".000", teamKey: bt } : null;
+    S.lastPlayOut = !!(S.play && (S.outs - (S.play.outsBefore || 0)) > 0);
+  }
   S.orderIdx[bt] = (S.orderIdx[bt] + 1) % 9;
   if (S.outs >= 3) { finishHalf(); return; }
   if (hlOn()) {
@@ -145,6 +151,9 @@ function tick(dt) {
   if (!(dt > 0)) return;
   if (dt > 0.05) dt = 0.05;
   const _rawDt = dt;   // 22차: 정밀 송구 조준 중 카메라 회전은 슬로우 모션에 끌리지 않게 실시간 dt 로 진행
+  // 31차: 타석 등장·퇴장 연출 / TV 중계 REPLAY — 실시간 진행(게임 시뮬은 잠시 멈춤), 클릭·탭·Space 즉시 스킵
+  if (S.walkup) { walkupTick(dt); updateCamera(dt); updateLiveHUD(); return; }
+  if (S.replay) { replayTick(dt); updateCamera(dt); updateLiveHUD(); return; }
   // 20차: 정밀 송구 조준(실시간 dt)을 먼저 진행 — 슬로우 모션 타임스케일 적용 전에 조준 타이머가 실시간으로 흘러야 한다
   if (S.rttsAim && typeof rttsAimTick === "function") rttsAimTick(dt);
   // 21차: 조준 카메라 줌 복귀·확정 플래시/배지·임팩트 피드백은 실시간 dt 로 진행(슬로우 모션 영향 없음)

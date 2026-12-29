@@ -800,3 +800,51 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 회귀: `python3 /workspace/tmp/task17/verify17_fly.py` → **FAILS 0** · pageerrors 0.
 - 스크린샷 `/workspace/tmp/task30/shots/`: `hub_clean_1280.png`(대청소된 홈 — 4탭·2줄 매치업·2열 스텟/팀 현황) · `comm_post_1280.png`(야갤 개념글 본문+댓글 7개 모달) · `msg_kakao_1280.png`(에이전트·구단 홍보팀 메시지 모달) · `getup_precise_1280.png`(기상 중 정밀 송구 — `기상 중 정밀 송구! → 1루` 토스트 + 레티클 + 1루 카메라) + 보조 `comm_390.png` · `comm_land.png`.
 - 백업: `/workspace/backups/baseball-3d_before_30th/` · git tag `v0.27-before-30th` (`9e92bc8`).
+
+## 20. 31차 — 캐주얼 3D 정밀 송구 + 왕큰 K 제거 + 홈런 카메라 + 타석 등장·퇴장 + TV 중계 REPLAY (v0.29)
+
+### 1) 캐주얼 수동 정밀 송구 + 3D 타깃 존 — `engine/rtts-defense.js` · `engine/objects-camera.js` · `engine/scene-sync.js`
+
+- **슬로우 ×0.27 → ×0.19**: `PRECISE_THROW_TS = 0.19` (더 넉넉한 조준 시간).
+- **자동 발사(타이머 자동 확정) 완전 폐지**: `rttsAimTick` 에서 `am.t >= am.dur → rttsAimCommit()` 삭제. 조준 중 플레이가 먼저 끝나면(주자가 베이스 먼저 밟음 등) `rttsAimCancel()` 로 슬로우 해제 + 조준 취소(`endPlay` 에서도 즉시 취소). 슬로우 중에도 게임 `dt = rawDt × 0.19` 로 타자주자가 계속 전진 → 늦게 맞추면 세이프.
+- **수동 확정 경로(기존 그대로 호환)**: 캔버스 클릭/탭(`quality-boot.js` pointerdown → `rttsAimCommit`), `Space`/`Enter`(`rttsKeydown`·전역 keydown), 숫자키 1~4/베이스 버튼(`rttsThrowInput` → `rttsAim` 이면 commit), WASD/화살표·마우스 이동(ax/ay).
+- **3D 타깃 존(캐주얼·저폴리)**: `objects-camera.js` `buildAimZone3D()` → `ENG.aimZone` (worldGroup 자식 8메시: 반투명 원판·외곽 링·OK 경계 링·골드 스윗스팟 원판+링·앵커 빔(Cylinder)·베이스 바닥 링·3D 조준점 구). 전부 `MeshBasicMaterial(가산 · depthWrite/depthTest false)` — 조준 중에만 visible(평시 드로우콜 0).
+  - `rtts-defense.js` **`rttsAimZoneFrame()`**: 타겟 베이스 위 `AIM_ZONE_Y = 1.34m` 중심, 카메라 월드 행렬에서 화면 오른쪽/위 축(rv·uv)을 시뮬 좌표로 얻고 투영 부호로 보정, 법선을 `AIM_ZONE_TILT = 0.24` 만큼 기울여 입체 타원으로 보이게. 세계 반지름 `Rw = clamp(Rpx/pxPerM, 0.40, 1.65)` — 화면 반경 `Rpx = Rw × pxPerM` 로 포인터↔조준 좌표 1:1. 조준점 3D 위치 = `C + rv·ax·Rw + uv·ay·Rw`.
+  - `scene-sync.js` **`syncAimZone(now)`** (syncEngine 안): 존 자세(위치+기저 행렬+스케일), 등급별 색(골드/화이트/앰버/레드)·펄스, 빔·바닥 링·조준점 갱신.
+- **2D 오버레이 축소**: 24틱 눈금·코너 브래킷·이중 회전 점선 링·시간 호 게이지·대형 레티클 블록 삭제 → 한 줄 안내 필(`→ 1루 · 가운데 맞추고 탭/클릭/Space`) + 시네마틱 비네트만. `LASER!/GOOD!/OK!/WILD!` 확정 배지, 포구/악송구 팝업 문구 삭제(작은 링 펄스만). `rttsAimCommit` 토스트 제거(발사 토스트는 `rttsStartThrow` 의 작은 "송구 → N루" 하나). 필드 결과 콜아웃 "레이저 송구!" → "정확한 송구!".
+- `rttsAimCenter` 는 3D 존 중심의 화면 투영 + 텍스트 클램프(훅 호환). `rttsAimPointer` 는 `fr.sx/sy/Rpx` 기준.
+
+### 2) 투수 삼진 왕큰 K/ꓘ 팝업 제거 — `engine/gameplay-sim.js` · `engine/scene-sync.js`
+
+- `resolveStrike` 3구째: `S.kFx` 설정·화면 플래시·흔들림·fovKick 제거. `showBanner` 대신 상단 슬림 콜아웃 `showCallout("삼진!", "헛스윙 삼진"|"루킹 삼진", …)`.
+- `drawFxOverlay`: `kFx` 블록·조건 삭제. (`S.kFx = null` 유지, `__BB.pitch22.kFx()` 는 항상 null.)
+
+### 3) 홈런 카메라 수정 — `engine/objects-camera.js` · `engine/fielding-play.js`
+
+- 문제: `cat "hr"` 이 공을 계속 추적해 담장 밖·허공(공은 숨겨져 있고 y 가 지하로 무한 추락)을 응시 → 홈런 뒤 이상한 카메라.
+- 수정: `hrTrotNow(p)` — 공이 담장을 넘어간 뒤(`stage === "hr"` 이고 `stageT > 0.55` 또는 공 숨김/낮음)면 `cat "hrtrot"`: 홈플레이트 뒤 하이-홈 앵글(px=rx·0.42, py 7.8, pz −13.4)에서 타자주자를 부드럽게 팬(`S.phase dead` 까지 유지). `updatePlay` hr 스테이지에서 공이 숨겨지면 물리 적분 정지. `smoothLive` 에 `hrflip→hr`, `hr→hrtrot`, `hrflip→hrtrot`, `hrtrot→mode/pitchmode` 추가로 끊김 없는 보간. HR 트롯 속도 17.5/18.5 → 21.5/22.5(시각 전용).
+
+### 4) 타석 등장·퇴장 연출 — `engine/present.js`(신규) · `engine/scene-sync.js` · `engine/game-loop.js` · `engine/gameplay-sim.js`
+
+- **상태 `S.walkup`** `{ kind:"out"|"in", t, dur, info:{num,name,avg,hr}, teamKey, from, to, yaw, headDown, mode, resume, next, runPh }`, `S.phase === "walkup"` 중 `tick` 은 `walkupTick(dt)` 만 진행(`updateCamera`·`updateLiveHUD` 후 return → 게임 시뮬 정지).
+- `beginAtBat` 끝 `walkupOnAtBat()`: 투수/타자 모드에서 시작. 투수 모드에서 직전 플레이에 아웃이 있었으면(`afterPlay` 가 `S.prevBatterInfo`·`S.lastPlayOut` 기록) **out(0.62s 고개 숙이고 더그아웃) → in(1.55s 걸어 들어오기)** 2단 연출, 그 외 in 만. `hlSkip.active`·rtts 모드는 생략.
+- **하단 중계 바** `#walkup-bar`: `#등번호 이름 · 타율`(투수 모드) / `· 홈런 N`(타자 모드) + `탭/Space ⏭`.
+- `syncBatter` 가 `S.walkup` 중 `poseFielder("run", stride, gazePitch: headDown?0.62)`, in 은 `placeBat` 로 배트를 들고, out 은 `hideBat`. 시작점 `WALKUP_DUG = home(2.7,0.9)/away(-2.7,0.9)`.
+- **스킵**: 캔버스 pointerdown · 전역 keydown `Space/Enter` → `walkupSkip()` (연출 전체 즉시 종료, `S.phase = resume`).
+
+### 5) TV 중계 REPLAY — `engine/present.js`(신규) · `engine/scene-sync.js` · `engine/objects-camera.js` · `engine/fielding-play.js` · `engine/rtts-defense.js`
+
+- **링 버퍼** `REPLAY.buf` (시간 기준 ≈30Hz · 상한 96프레임 ≈ 3초): `syncEngine` 끝 `replayRecordFrame()` 이 `S.phase==="play"` 인 동안 각 렌더 프레임의 공 좌표 + 리그(root 변환 + `rig._localPose` + glove/bat 스냅샷)를 저장.
+- **트리거** `replayKindOf(play)` → `"hr"`(`play.hr`) · `"dive"`(`diveCatch`/`divingStop`/`diveGreat`) · `"close"`(`play.closePlay` — `resolveThrowArrival` 에서 송구 도착 순간 주자가 베이스 2.4m 이내이거나 도착 0.85초 이내면 기록, 초점=그 베이스). `endPlay` 끝에서 `replayTrigger(kind, play)` → `S.replay` 시작(시뮬 정지). 홈런은 `onHomeRun` 의 `replayCaptureHR()` 가 넘어가는 순간까지의 약 1.4초 클립을 보관해 트롯이 끝난 뒤 재생.
+- **재생**: `replayTick(dt)` 가 `t/dur` 로 프레임 보간(`REPLAY.frame`), `replayApplyFrame()` 이 스냅샷 로컬 포즈를 `applySnapPose`(poseTorso/poseHeadNeck/poseHipsAndLegs/poseArm + glove/bat)로 리그에 덮어 그림. 공은 `syncBallAndTrail` 안에서 `replayBallNow()` 좌표로 그리고 트레일을 다시 쌓는다(보유/토스/글러브 보정 off).
+- **카메라** `computeCameraGoal` 의 `S.replay` 분기 `cat "replay"`: 홈런=하이-홈(py 13.5, pz −11, fov 46)에서 공을 따라 프레이밍(시선 낮춤 공식 `2.2 + y·0.36`), 접전=베이스 3/4 텔레포토(dist 11, h 4.6, fov 24), 다이빙=클로즈업(dist 8.5, h 2.9, fov 27) — 포커스 주위를 천천히 회전, 시작 시 컷.
+- **UI·스킵**: 좌상단 `#replay-ui` (`● REPLAY` 펄스 뱃지 + `스킵 ⏭` 버튼). 캔버스 클릭/탭 · `Space/Enter` · 버튼 → `replaySkip()` → `replayStop()` 후 타이머(afterPlay) 재개. `startMode` 에서 `replayReset()`.
+
+### 6) 커뮤니티 순한맛 드립 — `engine/career-sim.js`
+
+- 게시글·댓글 템플릿에서 직접적인 욕설/비속어 제거(`시발/ㅅㅂ/새끼/존나/개쳐/개답답/대가리/미친…` 0건) → `아니 이걸 잡는다고?`, `얘는 진짜 사람인가?`, `오늘 타선 진짜 숨 막히네;;`, `거품이라 했던 분들 다 줄 서세요`, `너무 잘하는데 왜 우리팀임 ㅠㅠ`, `감독님 오늘 작전 좀 아쉽다`, `완전 난타당했네 아이고` 등으로 교체.
+
+### 7) 테스트 훅 · 패치노트 · 문서
+
+- `engine/test-hooks.js`: 신규 **`__BB.present31`** (`walkup/walkupSkip/replay/replaySkip/replayTrigger/buf/barText/barOn/uiOn/badgeText/cam/aimZone/precision/kindOf`).
+- `data/patch-notes.js` 최상단 **v0.29**(8항목 · v0.28 `latest:false`) · `index.html` 타이틀 버전/부제 `v0.29` · `index.html` 새 DOM `#walkup-bar`·`#replay-ui` · `assets/styles.css` 31차 스타일 블록 · 새 스크립트 `engine/present.js`.

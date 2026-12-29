@@ -475,3 +475,31 @@ if (window.__BB) {
     play: function () { const p = S.play; return p ? { stage: p.stage, holder: p.holder, kneelThrow: !!p.kneelThrow, getupHoldPose: p.getupHoldPose || null, throwBase: p.rttsThrowBase || 0, throwGrade: p.throwGrade || null, throwAcc: p.throwAcc != null ? p.throwAcc : null, userThrow: !!p.rttsUserThrow, isRelay: !!p.isRelay, windupDur: p.windupDur || 0, throwFactor: p.throwFactor || 0 } : null; }
   };
 }
+
+// ── 31차 테스트 훅: 캐주얼 3D 정밀 송구 존 · 타석 등장/퇴장 · TV 중계 REPLAY · 홈런 트롯 카메라 ──
+if (window.__BB) {
+  window.__BB.present31 = {
+    walkup: function () { return S.walkup ? { kind: S.walkup.kind, t: +S.walkup.t.toFixed(3), dur: S.walkup.dur, info: S.walkup.info, mode: S.walkup.mode, headDown: !!S.walkup.headDown, phase: S.phase, hasNext: !!S.walkup.next } : null; },
+    walkupSkip: function () { return (typeof walkupSkip === "function") ? walkupSkip() : false; },
+    replay: function () { return S.replay ? { kind: S.replay.kind, t: +S.replay.t.toFixed(3), dur: S.replay.dur, n: S.replay.n, focus: S.replay.focus, fov: S.replay.fov, frames: S.replay.frames.length } : null; },
+    replaySkip: function () { return (typeof replaySkip === "function") ? replaySkip() : false; },
+    replayTrigger: function (k) { return replayTrigger(k, S.play); },
+    buf: function () { return REPLAY.buf.length; },
+    barText: function () { const el = document.getElementById("walkup-bar"); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; },
+    barOn: function () { const el = document.getElementById("walkup-bar"); return !!(el && !el.classList.contains("hidden")); },
+    uiOn: function () { const el = document.getElementById("replay-ui"); return !!(el && !el.classList.contains("hidden")); },
+    badgeText: function () { const el = document.getElementById("replay-badge"); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; },
+    cam: function () { return { cat: camCat, px: cam.px, py: cam.py, pz: cam.pz, tx: cam.tx, ty: cam.ty, tz: cam.tz, fov: cam.fov, goalPz: camGoal.pz, goalPy: camGoal.py, goalTy: camGoal.ty }; },
+    aimZone: function () {
+      const z = ENG.aimZone; if (!z) return null;
+      const fr = (typeof rttsAimZoneFrame === "function" && S.rttsAim) ? rttsAimZoneFrame() : null;
+      let meshes = 0; z.grp.traverse(function (o) { if (o.isMesh) meshes++; });
+      return { built: true, visible: !!(z.grp && z.grp.visible), dotVis: !!(z.dot && z.dot.visible), beamVis: !!(z.beam && z.beam.visible),
+        meshes: meshes + 3, grpPos: z.grp ? z.grp.position.toArray().map(function (v) { return +v.toFixed(2); }) : null,
+        grpScale: z.grp ? +z.grp.scale.x.toFixed(3) : 0, dotPos: z.dot ? z.dot.position.toArray().map(function (v) { return +v.toFixed(2); }) : null,
+        frame: fr ? { sx: +fr.sx.toFixed(1), sy: +fr.sy.toFixed(1), Rpx: +fr.Rpx.toFixed(1), Rw: +fr.Rw.toFixed(2), pxPerM: +fr.pxPerM.toFixed(1) } : null };
+    },
+    precision: function () { return typeof PRECISE_THROW_TS === "number" ? PRECISE_THROW_TS : null; },
+    kindOf: function (p) { return replayKindOf(p || S.play); }
+  };
+}
