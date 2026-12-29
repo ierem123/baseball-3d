@@ -719,3 +719,84 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 회귀: `python3 /workspace/tmp/task17/verify17_fly.py` → **FAILS 0** · pageerrors 0. `esprima` 저장소 .js 24파일 OK · `tmp/task22/scope_check.py` 미해결 참조 0.
 - 스크린샷 `/workspace/tmp/task29/shots/`: `pitch_curve_arc_1280.png`(커브 파란 포물선·`커브 · 횡 +11cm · 종 -50cm` 라벨·6버튼) · `pitch_career_3pitches_1280.png`(고교 신인 투수 3버튼 포심·슬라이더·체인지업) · `hub_pitch_unlock_1280.png`(새 구종 습득 카드, 3/6종) · `hub_pitch_unlocked_1280.png`(습득 후 `🎯 커브 습득! 이제 경기에서 던질 수 있어요` 배너 · 4/6종).
 - 백업: `/workspace/backups/baseball-3d_before_29th/` · git tag `v0.26-before-29th` (`38c36fd`).
+
+## 19. 30차 — 커리어 허브 홈 대청소 + 야갤/엠팍 찐텐 커뮤니티 + 카톡/메시지 이벤트 + 연승 분위기(모멘텀) + 병역 결산 통합 + 기상 중 정밀 송구 (v0.28)
+
+> 30차는 유진님이 직접 던진 6가지 요구를 한 번에 반영했다: ① 홈 화면이 너무 복잡하니 대청소 ② 병역 탭 삭제 → 시즌 결산에서 병역 선택 ③ 팀 OVR 숫자 숨김 + 분위기 타면 전력 상승 ④ 커뮤니티를 진짜 야갤·엠팍 게시판(본문·댓글창·추천)으로 ⑤ MLB 포스팅 심사 박스 삭제 + 중간중간 카톡/메시지 선택지 이벤트 ⑥ 다이빙/슬라이딩 기상 중 선입력 정밀 송구 = 즉시 슬로우 모션 + PC 완벽 지원.
+
+### 1) 커리어 허브 홈 대청소 — `ui/career-hub.js` · `index.html` · `assets/styles.css`
+
+- **헤더 심플화 (`careerHubTopHtml`, `index.html #hub-top`)**: 팀 점 + 이름 + `포지션 · 나이 · N년차` / 우측 `OVR <b id="hub-ovr">` + 등급 + **`💬 메시지`(안 읽음 빨간 뱃지 `#hub-msg-badge`)** + `↻ 가로`(폰) + **`⭐ 핵심 경기 시작 ▶`** + `타이틀`. 기존 `hub-def-chip · hub-mil-chip · hub-sal · hub-ring · hub-lock · hub-league · hub-roster-btn` 은 DOM·바인딩 모두 제거(JS `set()` 은 null-safe하게 유지).
+- **중복 1곳씩**: `수비 난이도` = 홈 매치업 카드의 `#hbn-def-chip` **단 1곳**(헤더 칩 제거), `OVR` = 헤더 `hub-ovr` **단 1곳**(스텟 카드의 `hb-ovr` 블록 제거). 30차 홈 DOM 에서 OVR 텍스트 0개·허브 전체 1개, `수비 난이도` 1개(검증 A).
+- **`MLB 포스팅 심사` 5줄 박스(hb-goal) 삭제**: 홈에서 `hb-goal` 카드·`reqs`·lockNote 완전 제거. `careerReqs()` 와 KBO 성적+연차 좋으면 MLB 오퍼가 뜨는 `careerCompleteSeasonBlock` 로직은 100% 보존(타이틀 현황 패널 `renderCareerStatus` 에서만 표시).
+- **`👥 선수단` 버튼·`#roster-modal` DOM 삭제**: 버튼 2개(헤더·매치업 링크 `hub-roster-link`)와 모달 DOM 을 제거. **데이터 `data/kbo-rosters.js`(핵심 140명 상세) + `data/kbo-full-roster.js`(전체 1,037명) · `KBO_ROSTERS` · `rosterModal` 함수는 그대로 보존**(검증: `fullTotal()=1037` · 10구단 · KIA 라인업 9명).
+- **다음 경기 매치업 2줄 (`careerNextCardHtml`)**: row1 = `팀 VS 팀` + `다음 경기 · N차전 / total`(가을야구면 시리즈 차전) + `⭐ 핵심/연전 키태그`(또는 `⏩ 자동 시뮬 N경기`) + `🏟️ 구장` / row2 = `상대 선발 이름·투타·ERA·구종 칩` + `🧤 수비 난이도`. 인기/팀 케미/최근 5경기/야갤 티커/선수단 링크는 카드에서 제거(인기·케미는 커뮤니티 탭 `hb-moodbars`, 최근 결과는 팀 현황 카드).
+- **하단 2열 (`careerHubHomeHtml`)**: 왼쪽 `📊 내 스텟`(6게이지 + 통산 한 줄) / 오른쪽 신규 **`careerTeamStatusHtml` → `#hub-team-card`** `📈 팀 현황 / 이번 시즌`(순위·승무패·승률·GB + `🔥 N연승`/`🥶 N연패`/`😐 보통` 분위기 뱃지 + 최근 경기 결과 3칩 `.hbtr-res`). 데스크톱 ≥900·높이>480 에서는 `#hub-pane-home.active { grid-template-rows: auto minmax(0,1fr) }` + `.hb-bars/.hbt-recent` `align-content: space-evenly` 로 남은 높이를 채워 빈 공간 없이 시원하게.
+
+### 2) `병역` 탭 삭제 → 시즌 결산 병역 선택 — `ui/career-hub.js` · `ui/career-core.js` · `ui/title-ui.js`
+
+- 허브 탭 **5 → 4** (`HUB_TABS = ["home","train","stand","comm"]`): `openCareerHub/careerHubSetTab/renderCareerHub` 모두 4탭, `#hub-tab-mil`·`#hub-pane-mil`·`careerHubMilHtml`·`#hub-pane-mil .hb-mil-btn` 바인딩 제거. `startCareerGame` 의 `openCareerHub("mil")` → `"home"`, 복무 시즌 진행도 `openCareerHub("home")`.
+- **`careerMilSettleApplies(c, force)`**: `c.pending.seasonEnd` · `c.league !== "hs"`(고3 졸업 이후 KBO/성인) · `careerAge(c) >= 19` · `military.status === "none"` 일 때만. `force=true` 는 결과 카드가 `seasonEnd` 결과이면 클럽 선택 뒤에도(force) 유지하기 위함.
+- **`careerMilSettleHtml(c, ctx, force)`** — 3곳에 동일 블록: 결과 카드(`#cr-mil-wrap` → `#cr-mil`, ctx `cr`), 허브 홈 pending 카드(`#hub-mil-settle`), 타이틀 현황 패널(`#status-mil`).
+  - `🪖 상무 입대`(2년·야구 지속 · OVR ≥ `SANGMU_OVR 64` → 전 스텟 +1 → 군필)
+  - `⚔️ 현역 입대`(1.5년 · 1시즌 공백 · 전 스텟 −1 → 군필)
+  - `🏅 아시안게임 도전` — **개최 해**(2026·2030·2034… 4년 주기 `AG_CYCLE 4`, `careerMilAGYearInfo(c).isHost`)이고 `careerProYear ≥ AG_YEAR(3)` · `OVR ≥ AG_OVR(70)` 이면 활성(우승 확률 표시), 아니면 사유와 함께 비활성.
+  - 이미 병역 진행/완료면 `🎖️ 병역: {라벨}` 상태줄(`.hub-mil-done`).
+- **`careerMilSettleAct(action, ctx)`**: `ag` 는 `careerMilAct(c,"defer")` 후 `careerMilAct(c,"ag")`, 나머지는 기존 `careerMilAct(c, action)` 그대로(기존 병역 로직·아시안게임 4년 주기·강제 입대 로직 100% 보존). 결과 카드면 `showCareerResult()`, 허브면 `renderCareerHub()`, 현황 패널이면 `renderCareerStatus()` 재렌더.
+- `showCareerResult()` 의 `cr-verdict` 끝에 새 메시지 안내(`💬 OOO에게서 새 메시지 — 허브 💬 메시지`) 추가.
+
+### 3) 팀 OVR 숫자 숨김 + 연승/연패 분위기(모멘텀) — `engine/career-sim.js` · `ui/career-hub.js` · `ui/career-core.js`
+
+- **표시 숨김**: `careerHubStandHtml` 에서 `ovrBadge`(`OVR 70.8 ▲+3.0`) 컬럼 제거 — 순위표에는 OVR 숫자·▲보정·`[class*=ovr]` 요소 0개(검증 B). 계산(`careerClubBaseOvr + careerKboSeasonForm`)은 내부 그대로.
+- **상태 `c.kboLeague = { year, streaks: { [clubId]: +연승 / -연패 } }`** (`careerKboLeagueState · careerKboStreaksEnsure · careerBuildSeason` KBO 분기에서 새 시즌 초기화 · `careerSanitize` 정규화 ±20 clamp).
+- **갱신**: `careerKboStreakApply(c, teamId, res)` — 승 → 연승 +1(연패면 +1로 리셋), 패 → 연패 −1(연승이면 −1로), 무 → 0. `careerRecordSeasonResult`(유저 경기 me/opp), `careerKboApplyResult(st,aId,bId,res,c)`(시그니처에 `c` 추가 — 경기 적용 시마다 streak 갱신), `careerKboSimOtherGames`·`careerKboSimOurRound`·`careerMigrateKboSeason`(기존 세이브 이관) 모두 경유.
+- **모멘텀 공식 (`careerKboMomentumOf(streak)`)**: `streak >= 3 → Math.min(4.0, (streak - 2) * 0.8)` (3연승 +0.8 · 5연승 +2.4 · 7연승↑ +4.0) · `streak <= -3 → Math.max(-2.5, (streak + 2) * 0.5)` (3연패 −0.5 · 5연패 −1.5 · 9연패↓ −2.5) · 그 외 0.
+- **`careerKboSeasonScore(clubId, year) = careerClubBaseOvr + careerKboSeasonForm + careerKboMomentum`** — `careerStandingsView` 행에 `streak · momentum · seasonScore` 추가. 지금 시즌(c.league==='kbo' && kboLeague.year===year)에만 모멘텀 적용(지난 시즌 표 계산 오염 없음).
+- **UI**: 숫자 대신 `🔥 N연승`/`🥶 N연패` 뱃지(`.hb-tm-mood.hot/.cold` — 순위표) + `#hub-team-card .hb-mood` + `hb-team` 분위기 칩. `careerCommOpinion` 최신 여론도 `kboLeague.streaks` 기준.
+
+### 4) 커뮤니티 대개편 — 진짜 야갤·엠팍 게시판 + 본문/댓글 모달 — `engine/career-sim.js` · `ui/career-hub.js` · `ui/career-core.js`
+
+- **데이터 모델 `community[]`**: `{ id, src(야갤/엠팍/에펨코/뉴스), srcCls(yg/mp/fm/news), tag(개념글/속보/분석/잡담), title, body(\n 문단 ≤900자), time, likes, liked, views, comments(4~7개 · ≤200자) }`. 구 태그(병역·계약·임금 등)는 `careerCommNormTag` 로 4태그에 매핑 → `careerSanitize` 마이그레이션.
+- **`careerCommAdd`**: `views = careerCommViews(likes, seed)` 자동 생성 · `liked` 기본 false · `careerCommPadComments` 로 **댓글 4~7개 보장**(제네릭 댓글 풀 `CAREER_COMM_GENERIC_CMTS` 15종, 기존 호출부의 2~3개 댓글도 자동 패딩) · 최대 24글.
+- **찐텐 생성기 `careerCommAddState`** (시즌 평가 S~F · 연승/연패 · 실책 · 호수비 · 홈런/멀티히트/삼진2+/무안타 · 고타율(ab≥9 avg≥.350)/슬럼프(ab≥12 avg≤.150) · 병역 ask/defer/exempt/done · 드래프트/계약서 루머 · MLB 스카우트) + `careerCommEnsure`(리그별 초기 글 3~4개 · 고교/KBO/MLB) + `careerCommMore`(상태 연동 새 글 풀 10종+, 최근 5글 제목 제외). 유진님 요청 드립 7종 모두 등장: `이새끼는 사람인가?` · `아니 시발 이걸 잡는다고?` · `오늘 타선 개답답하네 ㅅㅂ` · `거품이라 했던 놈들 다 대가리 박아라` · `존나 잘치는데 왜 우리팀임 ㅠㅠ` · `감독 뭐하냐 진짜` · `개쳐맞았네 ㅅㅂ` (혐오·특정집단 비하·성적 표현 없이 야구 플레이 반응만).
+- **게시판 리스트 (`careerHubCommHtml`)**: `.comm-row`(button, `data-post-id`) — `[야갤] [개념글] 제목 … 조회 1,234 · 추천 115 · 댓글 [5]`. 넓은 카드 `#hub-comm-board` + `🔥 오늘의 여론` + `🔥 인기/🤝 팀 케미` 바 + `🔄 새 글 불러오기`(`#hub-comm-refresh` → `careerCommMore`) + 게시판 안내.
+- **본문/댓글 모달 `#comm-modal`** (`commModalOpen(postId)` · `commModalClose()` · `renderCommModal()` · `commModalLike()`): 헤더(보드·시간·✕) · 제목 · 메타(조회·추천·댓글) · 본문 문단 `<p>` · `👍 추천 N` 버튼(클릭 +1, `liked=true` 1회성 · localStorage 저장 · 리스트 즉시 갱신) · 댓글 4~7개(`.cm-cmt`, 첫 댓글 + 추천 20↑이면 `★` 베스트 `.best`).
+- CSS: `.hb-board/.comm-row/.cr-board/.cr-tag/.cr-title/.cr-meta/.comm-empty/.hb-moodbars/.cm-*` + 3뷰포트 반응형.
+
+### 5) 중간중간 오는 카톡/메시지 이벤트 — `engine/career-sim.js` · `ui/career-hub.js` · `ui/career-core.js` · `ui/title-ui.js`
+
+- **`CAREER_MSG_TEMPLATES` 14종** — 감독님(특타) · 주장 선배(회식/수비 시프트) · 구단 홍보팀(은행 광고·팬 사인회·브이로그·SNS) · 기자(인터뷰) · 어머니 · 에이전트(떡밥) · 타격코치(슬럼프 상담) · 동기 친구 · 후배 선수 · 아버지(생신). 각 2~3선택지 `{ label, reply, fx: { pop, chem, trainPts, xp:{k:delta}, comm } }`.
+- **함수**: `careerMsgEnsure` · `careerMsgUnread` · `careerMsgSpawn(c, tplKey?)`(최근 5개 key 제외, id `m…`, `{ tpl, from, emoji, time HH:MM, text, choices, chosen, reply, fxOut, read, at }`) · `careerMsgMaybeSpawn(c, out)`(**핵심 경기 `out.keyGame || league!=='kbo' || out.postseason` 일 때만** — 메시지 0~1건이면 확정, 이후 `Math.random() < 0.6`) · `careerMsgApplyFx(c, fx)`(인기/케미 clamp 0~100 · `careerTrainEarnPt` → `trainPts` · `careerXpGrant` → 스텟 XP/레벨업 · `careerCommAdd` → 새 글) · `careerMsgChoose(c, msgId, idx)`(1회 선택, `chosen/reply/fxOut/read` 저장 · `saveCareer()`).
+- **호출 지점**: `careerApplyGame`(공통 tail + KBO 정규시즌 종료 `postseasonStart` 조기 반환 경로), `careerApplyPostseasonGame` — `out.newMessage = { id, from, emoji, text }`. 결과 카드 안내문에 `💬 OOO에게서 새 메시지`.
+- **저장**: `c.messages[]` (최대 24, `newCareer` 초기화, `careerSanitize` 정규화). 헤더 `💬 메시지` 버튼 뱃지 = `careerMsgUnread(c)`.
+- **모달 `#msg-modal`** (`msgModalOpen` → 전부 읽음 처리 & 저장 · `msgModalClose` · `renderMsgModal`): 최신 8건, `.msg-item` 발신자 이모지+이름+시간, 다크 말풍선 `.msg-bubble.them` / 노란 말풍선 `.msg-bubble.me`(답장), 미선택 메시지는 `.msg-choices > .msg-choice` 버튼, 선택 후 `.msg-fx` 보상 요약(`careerMsgFxText`) + `내 선택: …` 라벨.
+
+### 6) 다이빙/슬라이딩 기상 중 선입력 정밀 송구 즉시 슬로우 모션 + PC 완벽 지원 — `engine/rtts-defense.js` · `engine/rtts-chance-highlight.js` · `engine/quality-boot.js`
+
+- **원인**: 기상 중 선입력 송구 시 `rttsThrowInput`/`rttsOnAirCatch`/`rttsOnGroundPick` 이 `rttsKneelThrowSkill()` 아니면 `S.rttsPending` 에 예약하고 `rttsFinishGetup` 에서야 `rttsStartThrow` 를 호출해 **정밀 송구(`rttsAimBegin`)를 건너뛰고** 바로 던졌다.
+- **`rttsBeginGetupPreciseAim(base, opts)` (신규)**: `play.holder === my` 이고 `me.diveT>0 || me._rttsGetUp>0` 이며 `S.preciseThrow` 이면 `S.rttsPending=0` 후 `rttsAimBegin(base, stage==='caught', false, { fromGetup:true, kneelThrow:rttsKneelThrowSkill(), getupReady })` — **그 순간** `S.timeScale = PRECISE_THROW_TS(0.27)` + `S.rttsAim` 생성 + 카메라가 타겟 베이스로 회전 + 레티클 표시.
+  - `kneelThrow=true`(앉아서 송구 해금) → `me._rttsGetDp0=1.0` · `_rttsGetUp = _rttsGetUpDur`(gu=0 고정 = 무릎 자세 유지) · `diveT=0`.
+  - `kneelThrow=false` → 다이빙 중이면 `rttsBeginGetup(me)`(dp0 보존) 로 이어서 기상, `diveT=0`.
+  - 토스트 `기상 중 정밀 송구! → 1루` / `앉아서 정밀 송구! → 1루`.
+- **진입 경로 3가지**: ① `rttsThrowInput` 기상/다이빙 분기에서 holder===my && `S.preciseThrow` && 병살 피벗 아님 → `rttsBeginGetupPreciseAim` (숫자키 1~4/버튼) ② `rttsOnAirCatch` 의 pending 처리(다이빙 중 미리 누른 경우 — 포구 순간 자동 진입) ③ `rttsOnGroundPick` 의 `rttsHoldBall` 직후 pending 처리. (병살 피벗·도루 저지 즉시 송구는 기존 그대로).
+- **`rttsAimTick(rawDt)`**: `am.fromGetup && !am.kneelThrow` 이면 `me.diveT=0` · `_rttsGetUp = max(0, _rttsGetUp - rawDt)` — **기상은 슬로우 모션에 끌리지 않고 실시간(rawDt)으로** 진행(1.25s 조준 타이머 동안 0.96s 기상 완료). `rttsDiveRecoverTick` 에 `if (S.rttsAim && S.rttsAim.fromGetup) return;` 가드 + 재시작 조건에 `!(S.rttsAim && S.rttsAim.fromGetup)` 추가(이중 감소·재시작 방지).
+- **`rttsAimCommit`**: `am.fromGetup` 이면 `me._rttsGetUp=0` 후 `rttsStartThrow(my, am.base, { fromAir, ground, prebuffered:false, pivot:false, fromGetup:true, getupReady, kneelThrow, aimAcc, aimGrade })` — `rttsStartThrow` 는 `kneelThrow` 분기를 `fromGetup` 보다 먼저 타므로 앉은 자세(kneelThrow)·일어선 반동(fromGetup, `getupHoldPose: ready`) 그대로 레이저 송구 발사. 타이머(1.25s) 만료 시 자동 확정도 같은 경로.
+- **PC 완벽 지원**: `rttsKeydown` 맨 앞에서 `S.rttsAim` 일 때 **Space/Enter → `rttsAimCommit()`**(숫자키 1~4 는 `rttsThrowInput`→aim commit), WASD/화살표는 기존 `S.rttsKeys` 조준 이동, 마우스 이동은 기존 canvas `pointermove` → `rttsAimPointer`, **canvas `pointerdown`(`engine/quality-boot.js`)에서 `S.mode==='rtts' && S.rttsAim` 이면 `rttsAimCommit()` 후 return**(카메라 드래그보다 먼저).
+- **정밀 송구 OFF**: `rttsThrowInput` 에서 `S.preciseThrow` 가 아니면 기존 `S.rttsPending` 예약 → 기상 완료(`rttsFinishGetup`) 후 `rttsStartThrow{fromGetup:true}` 그대로(회귀 없음).
+
+### 7) 테스트 훅 · 패치노트 · 문서 · 검증
+
+- **`engine/test-hooks.js`**: `rtts20.aim()` 에 `fromGetup/kneelThrow/getupReady` 추가 · `defense24.hubChip` → `#hbn-def-chip` · 신규 **`__BB.career30`**(`streak/allStreaks/momentum/momentumOf/seasonScore/basePlusForm/applyStreak/milSettleApplies/milSettleHtml/milSettleAct/community/commOpen/commClose/commLike/commModal/msgList/msgUnread/msgSpawn/msgMaybeSpawn/msgChoose/msgOpen/msgClose/msgModal/msgFxText/templates`) · **`__BB.rtts30`**(`getup/aimed/aimFlags/play`).
+- `data/patch-notes.js` 최상단 **v0.28**(2026.12.29 · latest · 8항목, v0.27 `latest:false`) · `index.html` 타이틀 버튼/부제 `v0.28`.
+- **검증 `python3 /workspace/tmp/task30/verify30.py` → 88 OK / 0 FAIL**:
+  - 정적: esprima 저장소 전 .js OK · `scope_check.py` 미해결 참조 0 · 선수단 데이터 파일 보존(kbo-rosters 39,325B · kbo-full-roster 52,080B).
+  - A: 탭 4개(병역 탭 0) · 선수단 버튼/모달 0 · `fullTotal 1037` · 10구단 · MLB 포스팅 심사 박스 0 · 홈 OVR 0 / 허브 OVR 1(헤더 70 C) · 수비 난이도 1곳 · 매치업 2줄(상대 선발 ERA·구종 + 구장 + 수비 난이도) · 하단 2열(최근 경기 결과 3개 · 29승 2무 6패 · 승률 .829 · 🔥 2연승).
+  - B: 모멘텀 3연승 +0.80 · 5연승 +2.40 · 7연승 +4.00 · 3연패 −0.50 · 5연패 −1.50 · 10연패 −2.50 · KIA 5연승 → seasonScore 70.338 + 2.400 = 72.738(순위표 행 값 일치) · 순위표 OVR 숫자/▲보정/ovr 요소 0 · 뱃지 `🔥 5연승` `🔥 3연승` `🥶 4연패` `🥶 2연패`.
+  - C: 게시판 4건(메타 ok) · 글 클릭 모달(본문 75자 · 댓글 5개) · 추천 115→116(재클릭 중복 없음 · localStorage liked=true) · 홈런/호수비/실책/삼진/슬럼프/고타율/연패 연동 글 · 모든 글 댓글 4~7개(위반 0) · 드립 7종 모두 등장 · 새 글 11→12건.
+  - D: 템플릿 14종 · 선택지 2~3 · 역할 10종 · 첫·둘째 핵심 경기 확정 도착(`messages=2`) · 결과 카드 `새 메시지` 안내 · 헤더 뱃지 2 · 모달 답장 말풍선 + `🔥 인기 +7 · 🤝 팀 케미 +1 · 💬 커뮤니티 새 글`(pop 50→57 · chem 50→51) · localStorage chosen/reply/fxOut 저장 · 읽음 처리 후 뱃지 숨김 · 비핵심 경기 50회 0건 · 확률 477/800 = 59.6%.
+  - E: 22세 미필 비개최 해 = 상무/현역 2종(+블록 높이 138px) · 허브 pending·타이틀 현황 패널에도 2종 · 상무 클릭 → status sangmu/1시즌 저장 · 2034 개최 해 OVR 71·proYear 6 → `🏅 아시안게임 도전`(확률 70%) 클릭 → 우승 면제 · 고교 재학 중 0건 · 클럽 선택 후에도 유지(상무/현역) → 현역 클릭 → active · 실패/연폐 없음.
+  - F: 다이빙 포구(getUp 0.96s · diveT 0.66) → 기상 중 `1` → 즉시 aim(fromGetup · base 1) · timeScale 0.27 · 카메라 6프레임 내 yaw <5°(최종 0.1°) · 기상 실시간 진행(0.96→0.69s) · Space 확정 → windup(`getupHoldPose=ready`) · 슬로우 해제 · throw target 1 · 28.7 m/s · WASD/화살표 조준 이동(ax −0.119→0.179→−0.119) · 마우스 이동 레티클 이동 · 마우스 클릭 확정 · 다이빙 중 선입력 → 포구 순간 자동 aim · 앉아서 송구 해금 시 kneelThrow 레티클·무릎 자세 고정(0.96→0.96)·2루 31.0 m/s · 정밀 OFF 시 기상 후 자동 송구(pending 3 → target 3) · 방치 시 1.25s 자동 확정(75프레임).
+  - G: 3뷰포트(1280×720 · 390×844 · 844×390) 카드 넘침 0 · 카드/헤더 겹침 0 · 탭 4 · 게시판·글모달·메시지 모달·순위표 넘침 0 · pageerrors 0 · consoleErrors 0(benign shader 제외).
+- 회귀: `python3 /workspace/tmp/task17/verify17_fly.py` → **FAILS 0** · pageerrors 0.
+- 스크린샷 `/workspace/tmp/task30/shots/`: `hub_clean_1280.png`(대청소된 홈 — 4탭·2줄 매치업·2열 스텟/팀 현황) · `comm_post_1280.png`(야갤 개념글 본문+댓글 7개 모달) · `msg_kakao_1280.png`(에이전트·구단 홍보팀 메시지 모달) · `getup_precise_1280.png`(기상 중 정밀 송구 — `기상 중 정밀 송구! → 1루` 토스트 + 레티클 + 1루 카메라) + 보조 `comm_390.png` · `comm_land.png`.
+- 백업: `/workspace/backups/baseball-3d_before_30th/` · git tag `v0.27-before-30th` (`9e92bc8`).

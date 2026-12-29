@@ -94,6 +94,7 @@ function newCareer(name, pos, club) {
     skills: { kneelThrowUnlocked: false }, kneelThrowProg: 0, kneelTrainSessions: 1,
     popularity: 50, chemistry: 50, rings: [], postHistory: [], postStats: zeroCareerStats(), postseason: null, interviews: {},
     community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null,
+    kboLeague: null, messages: [],   // 30차: KBO 연승·연패 분위기 기록(kboLeague.streaks) · 카톡/메시지 이벤트(messages)
     xp: {},   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
     trainPts: CAREER_TRAIN_START,   // 25차: 집중 훈련 직접 실행 횟수(시작 2 · 경기 1판마다 +1 · 최대 5)
     arsenal: (p === "P") ? CAREER_PITCH_START_ARSENAL.slice() : null };   // 29차: 투수 보유 구종 — 신인은 3구종으로 한정(나머지는 허브 훈련 탭에서 해금)
@@ -156,9 +157,32 @@ function careerSanitize(c) {
   careerMil(c);
   if (!Array.isArray(c.community)) c.community = [];
   c.community = c.community.filter(function (x) { return x && typeof x === "object" && x.title; }).slice(0, 24).map(function (p) {
-    return { id: String(p.id || ("c" + Math.floor(Math.random() * 1e9))), src: String(p.src || "엠팍"), srcCls: p.srcCls || careerCommSrcCls(p.src || "엠팍"), tag: String(p.tag || "잡담"),
-      title: String(p.title).slice(0, 120), body: String(p.body || "").slice(0, 300), time: String(p.time || "방금 전"), likes: Math.max(0, Math.floor(Number(p.likes) || 0)),
-      comments: Array.isArray(p.comments) ? p.comments.map(function (s) { return String(s).slice(0, 120); }).slice(0, 5) : [] };
+    const likes = Math.max(0, Math.floor(Number(p.likes) || 0));
+    const id = String(p.id || ("c" + Math.floor(Math.random() * 1e9)));
+    return { id: id, src: String(p.src || "엠팍"), srcCls: p.srcCls || careerCommSrcCls(p.src || "엠팍"), tag: String(p.tag || "잡담"),
+      title: String(p.title).slice(0, 120), body: String(p.body || "").slice(0, 900), time: String(p.time || "방금 전"), likes: likes, liked: !!p.liked,
+      views: Math.max(0, Math.floor(Number(p.views) || 0)),
+      comments: Array.isArray(p.comments) ? p.comments.map(function (s) { return String(s).slice(0, 200); }).filter(Boolean).slice(0, 7) : [] };
+  });
+  // 30차: KBO 연승·연패 분위기 상태
+  if (!c.kboLeague || typeof c.kboLeague !== "object") c.kboLeague = null;
+  if (c.kboLeague) {
+    const lgY = Math.max(1, Math.floor(Number(c.kboLeague.year) || (c.year || 1)));
+    const stIn = (c.kboLeague.streaks && typeof c.kboLeague.streaks === "object") ? c.kboLeague.streaks : {};
+    const stOut = {};
+    for (const k in stIn) { const v = Math.floor(Number(stIn[k]) || 0); if (v) stOut[k] = clamp(v, -20, 20); }
+    c.kboLeague = { year: lgY, streaks: stOut };
+  }
+  // 30차: 카톡/메시지 이벤트 마이그레이션
+  if (!Array.isArray(c.messages)) c.messages = [];
+  c.messages = c.messages.filter(function (m) { return m && typeof m === "object" && m.id && m.text; }).slice(0, 24).map(function (m) {
+    const choices = Array.isArray(m.choices) ? m.choices.filter(function (ch) { return ch && ch.label != null; }).slice(0, 3).map(function (ch) {
+      return { label: String(ch.label).slice(0, 80), reply: String(ch.reply || "").slice(0, 200), fx: (ch.fx && typeof ch.fx === "object") ? ch.fx : {} };
+    }) : [];
+    const chosen = (m.chosen != null && choices[m.chosen]) ? Math.floor(Number(m.chosen)) : null;
+    return { id: String(m.id), tpl: String(m.tpl || ""), from: String(m.from || "메시지").slice(0, 20), emoji: String(m.emoji || "💬").slice(0, 4), time: String(m.time || "방금 전").slice(0, 12),
+      text: String(m.text).slice(0, 300), choices: choices, chosen: chosen, reply: m.reply != null ? String(m.reply).slice(0, 200) : null,
+      fxOut: (m.fxOut && typeof m.fxOut === "object") ? m.fxOut : null, read: !!m.read, at: Number(m.at) || 0 };
   });
   if (!Array.isArray(c.commFlags)) c.commFlags = [];
   c.commFlags = c.commFlags.map(String).slice(-80);
@@ -627,6 +651,7 @@ function careerApplyGame(result) {
       if (pre && pre.postseasonStart) {
         S.career = c;
         if (typeof careerCommAddState === "function") careerCommAddState(c);
+        if (typeof careerMsgMaybeSpawn === "function") { const nm = careerMsgMaybeSpawn(c, pre); if (nm) pre.newMessage = { id: nm.id, from: nm.from, emoji: nm.emoji, text: nm.text }; }
         saveCareer();
         careerResult = pre;
         return pre;
@@ -642,6 +667,8 @@ function careerApplyGame(result) {
     const iv = careerMakeInterview(c, out, { isKey: playedKey, keyTag: out.keyTag, isPost: false });
     if (iv) out.interview = iv;
   }
+  // 30차: 핵심 경기 후 카톡/메시지 이벤트 — 확률적 도착(첫 1~2경기 확정 + 이후 ~60%)
+  if (typeof careerMsgMaybeSpawn === "function") { const nm = careerMsgMaybeSpawn(c, out); if (nm) out.newMessage = { id: nm.id, from: nm.from, emoji: nm.emoji, text: nm.text }; }
   S.career = c;
   if (typeof careerCommAddState === "function") careerCommAddState(c);   // 6차: 평가·연승·실책·이적 루머 커뮤니티 글
   saveCareer();
@@ -871,6 +898,8 @@ function careerApplyPostseasonGame(result) {
   }
   out.seriesLog = ps.log.slice(-5);
   if (!out.postseasonOver && !out.draw) { const iv = careerMakeInterview(c, out, { isKey: true, isPost: true }); if (iv) out.interview = iv; }
+  // 30차: 가을야구 핵심 경기 후에도 카톡/메시지 이벤트
+  if (typeof careerMsgMaybeSpawn === "function") { const nm = careerMsgMaybeSpawn(c, out); if (nm) out.newMessage = { id: nm.id, from: nm.from, emoji: nm.emoji, text: nm.text }; }
   S.career = c;
   saveCareer();
   careerResult = out;
@@ -1135,7 +1164,13 @@ function showCareerResult() {
     }
   }
   if (o.trainPts && o.trainPts.gained > 0) tip += " · 🏋️ 훈련 포인트 +" + o.trainPts.gained + " (" + o.trainPts.after + "/" + CAREER_TRAIN_MAX + ")";
+  if (o.newMessage) tip += " · 💬 " + o.newMessage.from + "에게서 새 메시지 — 허브 💬 메시지";
   $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
+  // 30차: 시즌 결산 병역 이행 선택지 (고3 졸업 이후 KBO/성인 나이≥19 미필)
+  { const w = $cr("cr-mil-wrap"); if (w) {
+      w.innerHTML = (typeof careerMilSettleHtml === "function") ? careerMilSettleHtml(career || S.career, "cr", se) : "";
+      w.querySelectorAll(".hbm-btn").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; careerMilSettleAct(b.dataset.milSettle, "cr"); }));
+    } }
   const rq = $cr("cr-reqs");
   if (o.reqs) rq.innerHTML = o.reqs.map(reqRowHtml).join("");
   else if (o.goals) rq.innerHTML = o.goals.map((gl) => `<div class="cs-goal${gl.got ? " done" : ""}"><div class="cs-goal-head"><span>${gl.name}${gl.got ? " 🏆" : ""}</span><em>${gl.got ? "달성!" : (Math.min(o.games || 0, gl.gamesMin) + "/" + gl.gamesMin + "경기 · 진행")}</em></div>${gl.reqs.map(reqRowHtml).join("")}</div>`).join("");
@@ -1205,7 +1240,9 @@ function showPostseasonResultCard(o) {
   }
   const evEl = $cr("cr-eval"); if (evEl) evEl.classList.add("hidden");
   const clEl = $cr("cr-club"); if (clEl) clEl.classList.add("hidden");
+  { const w = $cr("cr-mil-wrap"); if (w) w.innerHTML = ""; }
   if (o.trainPts && o.trainPts.gained > 0) tip += " · 🏋️ 훈련 포인트 +" + o.trainPts.gained + " (" + o.trainPts.after + "/" + CAREER_TRAIN_MAX + ")";
+  if (o.newMessage) tip += " · 💬 " + o.newMessage.from + "에게서 새 메시지 — 허브 💬 메시지";
   $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
   const rq = $cr("cr-reqs");
   rq.innerHTML = (o.seriesLog || []).map((t) => `<div class="ps-logrow">${commEsc(t)}</div>`).join("");

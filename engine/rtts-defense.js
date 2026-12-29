@@ -105,6 +105,8 @@ function rttsInputVec() {
 function rttsClearKeys() { S.rttsKeys = {}; S.rttsJoy.x = 0; S.rttsJoy.y = 0; if (ui.rttsJoy) ui.rttsJoy.classList.remove("active"); if (ui.rttsJoyKnob) ui.rttsJoyKnob.style.transform = "translate(0px,0px)"; }
 function rttsKeydown(e) {
   const c = e.code || "";
+  // 30차: PC 정밀 송구 조준 중 — Space/Enter 로 즉시 확정 (숫자키 1~4 는 아래 rttsThrowInput → rttsAimCommit)
+  if (S.rttsAim && (c === "Space" || e.key === " " || c === "Enter" || c === "NumpadEnter" || e.key === "Enter")) { if (e.preventDefault) e.preventDefault(); rttsAimCommit(); return true; }
   if (c === "Space" || e.key === " ") { rttsDive(); return true; }
   if (c === "Digit1" || e.key === "1") { rttsThrowInput(1); return true; }
   if (c === "Digit2" || e.key === "2") { rttsThrowInput(2); return true; }
@@ -766,6 +768,8 @@ function rttsOnAirCatch(idx, ent) {
   if (S.rttsPending) {
     const base = S.rttsPending; S.rttsPending = 0;
     if ((wasDive || gettingUp) && S.mode === "rtts" && idx === rttsMyIdx()) {
+      // 30차: 다이빙·기상 중 선입력 정밀 송구 — 그 순간 슬로우 모션 + 레티클(일어나면서/앉아서), 확정 시 반동 그대로 레이저 송구
+      if (S.preciseThrow && rttsBeginGetupPreciseAim(base, { getupReady: true })) return;
       // 18차: '앉아서 송구' 해금 상태 + 빠른 송구 선택 → 일어서지 않고 무릎 상대로 레이저 송구
       if (rttsKneelThrowSkill()) { rttsBeginKneelThrow(idx, base); return; }
       // 다이빙·기상 중에는 일어서기 전에 던지지 않는다 — 눌러 둔 송구는 기상이 끝나면 실행
@@ -789,6 +793,8 @@ function rttsOnGroundPick(idx, ent) {
     // 땅볼 다이빙 포구(또는 기상 중 포구): 먼저 일어선다 — 눌러 둔 송구(선입력)는 기상이 끝나면 실행
     const base = S.rttsPending || 0;
     rttsHoldBall(idx, true, wasDive);
+    // 30차: 기상 중 선입력 정밀 송구 — 일어나면서(또는 앉은 자세로) 슬로우 모션 레티클
+    if (base && S.preciseThrow && rttsBeginGetupPreciseAim(base, { getupReady: true })) return;
     // 18차: '앉아서 송구' 해금 + 빠른 송구(선입력) → 일어서지 않고 무릎 상대로 빠른 레이저 송구
     if (base && rttsKneelThrowSkill()) { rttsBeginKneelThrow(idx, base); return; }
     if (base) { S.rttsPending = base; S.rttsPendingUntil = S.t + (ent._rttsGetUp || 0) + 3.0; }
@@ -856,6 +862,39 @@ function rttsBeginKneelThrow(idx, base) {
   S.rttsPending = 0; S.rttsPendingUntil = 0;
   rttsStartThrow(idx, base, { kneelThrow: true, prebuffered: true, ground: false });
   rttsShowToast("앉아서 송구! → " + baseName(base), "gold");
+  return true;
+}
+// 30차: 기상 중 선입력 정밀 송구 — 기상 도중 송구 버튼을 미리 누르면 그 순간 슬로우 모션(×0.27) + 타겟 베이스 카메라 회전 +
+//   레티클이 바로 떠서 조준 가능. 선수는 일어나면서(또는 kneelThrow 해금 시 무릎 자세로) 기다리고,
+//   확정 순간 일어선 반동 그대로(fromGetup) 또는 앉은 자세(kneelThrow)로 레이저 송구를 발사한다.
+function rttsBeginGetupPreciseAim(base, opts) {
+  const play = S.play;
+  if (!play || play.ended || play.kind !== "hit") return false;
+  if (S.mode !== "rtts" || S.rttsSteal) return false;
+  if (!(base >= 1 && base <= 4)) return false;
+  if (play.rttsPivot && play.rttsPivot.received) return false;   // 병살 피벗 즉시 송구는 기존 그대로
+  const my = rttsMyIdx(), me = rttsEntity();
+  if (!me || play.holder !== my) return false;
+  if (!((me.diveT || 0) > 0 || (me._rttsGetUp || 0) > 0)) return false;
+  if (S.rttsAim) return true;   // 이미 조준 중
+  const kneel = rttsKneelThrowSkill();
+  S.rttsPending = 0; S.rttsPendingUntil = 0;
+  const getupReady = (opts && opts.getupReady != null) ? !!opts.getupReady : !(play.stage === "air");
+  const ok = rttsAimBegin(base, play.stage === "caught", false, { fromGetup: true, kneelThrow: kneel, getupReady: getupReady });
+  if (!ok) return false;
+  if (kneel) {
+    // 앉아서 송구 해금: 일어서지 않고 무릎 자세 유지(기상 진행도 gu=0 고정 → 접수 직후 무릎 포즈)
+    me._rttsGetDp0 = 1.0;
+    me._rttsGetUpDur = me._rttsGetUpDur || rttsGetupDur();
+    me._rttsGetUp = me._rttsGetUpDur;
+    me.diveT = 0; me._diveRecover = 1;
+    S.rttsWasDiving = false;
+  } else {
+    if ((me._rttsGetUp || 0) <= 0) rttsBeginGetup(me);   // 다이빙 도중 포구라면 남은 다이빙 자세에서 이어 기상 시작
+    me.diveT = 0; me._diveRecover = 1;
+    S.rttsWasDiving = false;
+  }
+  rttsShowToast((kneel ? "앉아서 정밀 송구! → " : "기상 중 정밀 송구! → ") + baseName(base), "gold");
   return true;
 }
 function rttsStartThrow(idx, base, opts) {
@@ -979,6 +1018,10 @@ function rttsThrowInput(base) {
   // 다이빙 중·기상 중에는 바로 던지지 않는다 — 송구 버튼은 기상이 끝나면 실행되도록 버퍼에 쌓아 둔다 (일어나기 전에 서서 던지는 자세로 튀지 않게)
   const entMe = rttsEntity();
   if (entMe && (entMe.diveT > 0 || (entMe._rttsGetUp || 0) > 0) && S.phase === "play" && play && !play.ended && play.kind === "hit") {
+    // 30차: 기상 도중 송구 선입력 + 정밀 송구 ON — 그 순간 슬로우 모션 + 레티클(일어나면서/앉은 자세로)
+    if (play.holder === my && S.preciseThrow && !(play.rttsPivot && play.rttsPivot.received)) {
+      if (rttsBeginGetupPreciseAim(base, { getupReady: !(play.stage === "air") })) return;
+    }
     // 18차: '앉아서 송구' 해금 상태에서 공을 쥐고 있으면 — 다이빙/기상 중에도 빠르게 송구 버튼을 누르는 순간
     //   일어서지 않고 무릎 꿇은 자세(throw_seated)에서 바로 레이저 송구 발동! (미해금 시 기존 기상→송구 그대로)
     if (play.holder === my && rttsKneelThrowSkill()) { rttsBeginKneelThrow(my, base); return; }
@@ -1038,12 +1081,14 @@ function preciseThrowSet(on) {
   preciseThrowSyncUI();
   return S.preciseThrow;
 }
-function rttsAimBegin(base, fromAir, ground) {
+function rttsAimBegin(base, fromAir, ground, extra) {
   const play = S.play; if (!play || play.ended) return false;
   const _dt = rttsDefenseTuning();
   const r0 = _dt.startR0 + Math.random() * (_dt.startR1 - _dt.startR0);   // 시작 조준점은 골드 존 바깥(무작위 방향 · 리그별 0.72~0.94)
   const a0 = Math.random() * Math.PI * 2;
-  S.rttsAim = { base: base, t: 0, dur: _dt.aimDur, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground };
+  extra = extra || {};
+  S.rttsAim = { base: base, t: 0, dur: _dt.aimDur, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground,
+    fromGetup: !!extra.fromGetup, kneelThrow: !!extra.kneelThrow, getupReady: (extra.getupReady != null) ? !!extra.getupReady : true };   // 30차: 기상 중 정밀 송구 플래그
   S.timeScale = PRECISE_THROW_TS;
   S.preciseFx = null; S.preciseImpact = null;   // 21차: 새 조준 시작 — 이전 확정/임팩트 피드백 정리
   // 21차: 조준 시작 토스트는 생략 — 레티클 안내 배지·비네트·슬로모션이 이미 진입을 알려줌(작은 화면에서 레티클과 겹침 방지)
@@ -1079,6 +1124,18 @@ function rttsAimAccuracy(am) {
 function rttsAimTick(rawDt) {
   const am = S.rttsAim; if (!am) return;
   am.t += rawDt;
+  // 30차: 기상 중 정밀 송구 — 선수는 실시간(rawDt)으로 일어난다 (슬로우 모션에 끌려가지 않게)
+  //   · kneelThrow 해금 시에는 무릎 자세 고정(rttsBeginGetupPreciseAim 에서 gu=0 으로 설정)
+  if (am.fromGetup && !am.kneelThrow) {
+    const me = rttsEntity();
+    if (me) {
+      if ((me.diveT || 0) > 0) { me.diveT = 0; me._diveRecover = 1; }
+      if ((me._rttsGetUp || 0) > 0) {
+        me._rttsGetUp = Math.max(0, me._rttsGetUp - rawDt);
+        if (me._rttsGetUp <= 0) S.rttsWasDiving = false;
+      }
+    }
+  }
   const v = rttsAimVec();
   if (v.x || v.y) {
     const spd = rttsDefenseTuning().aimSpeed;   // 24차: 리그별 조준 민감도(고교 1.05 완화 · KBO 1.28 · MLB 1.50)
@@ -1104,6 +1161,14 @@ function rttsAimCommit() {
   if (!play || play.ended || play.holder !== rttsMyIdx()) return;
   if (typeof rttsShowToast === "function") rttsShowToast(ac.grade === "perfect" ? "완벽 조준! 레이저 송구!" : (ac.grade === "good" ? "좋은 조준! 송구!" : (ac.grade === "ok" ? "조준 흔들림… 송구!" : "악송구 위험!")), ac.grade === "perfect" ? "gold" : (ac.grade === "miss" ? "red" : "cyan"));
   if (typeof playSound === "function") playSound(ac.grade === "perfect" ? "nice" : (ac.grade === "miss" ? "boo" : "tick"));
+  // 30차: 기상 중 정밀 송구 확정 — 일어선 반동(fromGetup) 또는 앉은 자세(kneelThrow) 플래그 그대로 레이저 송구 발사
+  if (am.fromGetup) {
+    const me = rttsEntity();
+    if (me) { if ((me.diveT || 0) > 0) { me.diveT = 0; me._diveRecover = 1; } me._rttsGetUp = 0; }
+    S.rttsWasDiving = false;
+    rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, fromGetup: true, getupReady: (am.getupReady != null) ? !!am.getupReady : true, kneelThrow: !!am.kneelThrow, aimAcc: ac.acc, aimGrade: ac.grade });
+    return;
+  }
   rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, aimAcc: ac.acc, aimGrade: ac.grade });
 }
 function rttsAimRmax() { return 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35); }

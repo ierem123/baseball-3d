@@ -2828,3 +2828,227 @@ body.rtts-mode .rtts-toast {
   .hba-done { font-size: 8.5px; padding: 3px 5px; }
   .hb-unlock-result { padding: 2px 5px; margin-bottom: 3px; } .hb-unlock-result b { font-size: 9px; } .hb-unlock-result span { font-size: 8px; } .hb-unlock-result .hur-pts { font-size: 7.5px; }
 }
+
+/* ═══════════ 30차: 허브 대청소 · 야갤 게시판/본문·댓글 모달 · 카톡 메시지 이벤트 · 병역 결산 선택 · 연승/연패 분위기 ═══════════ */
+.hub-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hub-msg-btn { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; padding: 0 9px; border-radius: 10px; border: 1px solid rgba(255,209,102,0.5); background: rgba(255,209,102,0.12); color: #ffe6a6; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.hub-msg-btn:active { transform: translateY(1px); }
+.hub-msg-badge { display: inline-block; min-width: 15px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: #fff; font-family: "Barlow Condensed", sans-serif; font-size: 10px; line-height: 15px; font-weight: 900; text-align: center; box-shadow: 0 0 0 1px rgba(255,255,255,0.35); }
+.hub-msg-badge.hidden { display: none; }
+.hub-msg-btn:has(.hub-msg-badge:not(.hidden)) { border-color: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,0.45); }
+
+/* 홈: 매치업 2줄 심플 카드 */
+.hb-next { gap: 5px; }
+.hbn-row1 { display: flex; align-items: center; justify-content: space-between; gap: 5px 8px; flex-wrap: wrap; min-width: 0; }
+.hbn-info { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+.hbn-row2 { display: flex; align-items: center; justify-content: space-between; gap: 5px 8px; flex-wrap: wrap; min-width: 0; }
+.hbn-row2 .hbn-sp { flex: 1 1 auto; }
+.hbn-row2 .hbn-def { margin-left: auto; }
+
+/* 홈: 팀 현황 / 이번 시즌 카드 */
+.hb-team { display: flex; flex-direction: column; gap: 5px; }
+.hbt-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.hbt-rank { font-family: "Barlow Condensed", "Pretendard", sans-serif; font-size: 30px; font-weight: 900; color: var(--gold); line-height: 1; }
+.hbt-rank small { font-family: "Pretendard", sans-serif; font-size: 11px; color: #ffe6a6; margin-left: 1px; }
+.hbt-rec { font-size: 11px; font-weight: 800; color: #cfe3f3; min-width: 0; }
+.hbt-rec b { color: #fff; font-weight: 900; }
+.hb-mood { margin-left: auto; font-size: 10px; font-weight: 900; border-radius: 999px; padding: 2px 8px; white-space: nowrap; border: 1px solid transparent; }
+.hb-mood.hot { color: #1a1203; background: linear-gradient(90deg, #fde68a, #fb923c); }
+.hb-mood.cold { color: #e0f2fe; background: rgba(59,130,246,0.4); border-color: rgba(147,197,253,0.6); }
+.hb-mood.mid { color: #cfe3f3; background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.14); }
+.hbt-note { font-size: 9.5px; font-weight: 700; color: #9db3c8; }
+.hbt-recent-cap { margin-top: 2px; font-size: 9px; font-weight: 800; color: #8fb0cb; letter-spacing: 0.02em; }
+.hbt-recent { display: flex; flex-direction: column; gap: 3px; }
+.hbtr-res { display: flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 8px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); font-size: 10px; font-weight: 800; color: #cfe3f3; min-width: 0; }
+.hbtr-res i { font-style: normal; font-size: 8.5px; color: #8fb0cb; }
+.hbtr-res b { color: #fff; }
+.hbtr-res em { font-style: normal; margin-left: auto; font-weight: 900; }
+.hbtr-res small { font-family: "Barlow Condensed", sans-serif; font-size: 11px; color: #cfe3f3; }
+.hbtr-res.w em { color: #86efac; } .hbtr-res.l em { color: #fca5a5; } .hbtr-res.d em { color: #cbd5e1; }
+.hbtr-empty { font-size: 10px; color: #8fb0cb; }
+
+/* 순위표: 팀 OVR 숫자 대신 연승/연패 분위기 뱃지 */
+.hb-tr .tm .hb-tm-mood { flex: none; margin-left: auto; font-style: normal; font-size: 8px; font-weight: 900; border-radius: 999px; padding: 0 5px; white-space: nowrap; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; max-width: 62px; }
+.hb-tr .tm .hb-tm-mood.hot { color: #1a1203; background: linear-gradient(90deg, #fde68a, #fb923c); }
+.hb-tr .tm .hb-tm-mood.cold { color: #e0f2fe; background: rgba(59,130,246,0.45); }
+
+/* 커뮤니티 게시판 리스트 */
+.hb-board { display: flex; flex-direction: column; }
+.comm-list { display: flex; flex-direction: column; gap: 2px; }
+.comm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; width: 100%; padding: 4px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.035); color: #e7f0f7; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; min-width: 0; }
+.comm-row:hover { background: rgba(56,189,248,0.10); border-color: rgba(125,211,252,0.35); }
+.comm-row.top { border-color: rgba(255,209,102,0.45); background: rgba(255,209,102,0.08); }
+.cr-board { flex: none; font-size: 8px; font-weight: 900; border-radius: 4px; padding: 0 4px; line-height: 1.5; color: #062033; background: #93c5fd; }
+.cr-board.s-news { background: #fca5a5; color: #3a0505; }
+.cr-board.s-fm { background: #86efac; color: #052e16; }
+.cr-board.s-yg { background: #c4b5fd; color: #21083a; }
+.cr-tag { flex: none; font-size: 8.5px; font-weight: 900; }
+.cr-tag.t-concept { color: #86efac; }
+.cr-tag.t-breaking { color: #fca5a5; }
+.cr-tag.t-analysis { color: #7dd3fc; }
+.cr-tag.t-chat { color: #ffe6a6; }
+.cr-title { flex: 1 1 60%; min-width: 0; font-size: 10.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-meta { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 8px; font-weight: 700; color: #8fb0cb; white-space: nowrap; }
+.cr-meta i { font-style: normal; }
+.cr-meta b { color: #ffe6a6; }
+.cr-meta .cr-cmt.has { color: #ffd166; font-weight: 900; }
+.comm-empty { font-size: 10px; font-weight: 700; color: #8fb0cb; padding: 8px 4px; text-align: center; }
+.hb-moodbars { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; padding: 4px 6px; border-radius: 9px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); }
+.hb-moodbars .mm { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 800; color: #b9cde0; white-space: nowrap; }
+.hb-moodbars .mm b { font-family: "Barlow Condensed", sans-serif; font-size: 12px; color: #ffe6a6; }
+.hb-moodbars .mbar { display: inline-block; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.hb-moodbars .mbar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #ffd166); }
+
+/* 커뮤니티 본문/댓글 모달 */
+.comm-modal, .msg-modal { position: absolute; inset: 0; z-index: 97; display: none; align-items: center; justify-content: center; padding: 10px; background: rgba(2,8,16,0.78); backdrop-filter: blur(6px); font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; }
+.comm-modal.show, .msg-modal.show { display: flex; }
+.cm-card, .msg-card { width: 100%; max-width: 430px; max-height: 100%; min-height: 0; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid rgba(125,211,252,0.45); background: linear-gradient(180deg, rgba(16,40,66,0.98), rgba(6,18,32,0.98)); box-shadow: 0 18px 50px rgba(0,0,0,0.6); padding: 10px 12px 11px; color: #e7f0f7; }
+.cm-head, .msg-head { flex: none; display: flex; align-items: center; gap: 6px; }
+.cm-board { font-size: 10px; font-weight: 900; color: #04202f; background: #7dd3fc; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+.cm-time { font-size: 9px; font-weight: 700; color: #8fb0cb; }
+.cm-x, .msg-x { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(25,45,70,0.9); color: #e7f0f7; font-size: 13px; cursor: pointer; }
+.cm-title { margin: 6px 0 2px; font-size: 15px; font-weight: 900; color: #fff; line-height: 1.3; word-break: keep-all; }
+.cm-meta { flex: none; font-size: 9px; font-weight: 700; color: #8fb0cb; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 7px 1px 4px; font-size: 11.5px; font-weight: 600; color: #dbe8f4; line-height: 1.55; word-break: keep-all; }
+.cm-body p { margin: 0 0 5px; }
+.cm-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 0 6px; border-top: 1px solid rgba(255,255,255,0.1); }
+.cm-like-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,209,102,0.6); background: rgba(255,209,102,0.14); color: #ffe6a6; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+.cm-like-btn:active { transform: translateY(1px); }
+.cm-like-btn.on { background: linear-gradient(180deg, #ffe28a, #ffc233); color: #1b1303; border-color: #ffc233; }
+.cm-like-btn b { font-family: "Barlow Condensed", sans-serif; font-size: 13px; }
+.cm-cmt-count { margin-left: auto; font-size: 10px; font-weight: 800; color: #9db3c8; }
+.cm-comments { flex: 1 1 auto; min-height: 90px; max-height: 42%; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.cm-cmt { padding: 5px 8px 6px; border-radius: 9px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+.cm-cmt.best { border-color: rgba(255,209,102,0.45); background: rgba(255,209,102,0.08); }
+.cm-cmt-id { display: block; font-size: 8.5px; font-weight: 900; color: #7dd3fc; margin-bottom: 1px; }
+.cm-cmt.best .cm-cmt-id { color: #ffd166; }
+.cm-cmt p { margin: 0; font-size: 10.5px; font-weight: 700; color: #e7f0f7; line-height: 1.4; word-break: keep-all; }
+
+/* 카톡/메시지 모달 */
+.msg-card { max-width: 420px; border-color: rgba(255,209,102,0.5); background: linear-gradient(180deg, rgba(16,34,54,0.98), rgba(6,16,28,0.98)); }
+.msg-title { display: flex; flex-direction: column; gap: 1px; font-size: 16px; font-weight: 900; color: #fff; }
+.msg-title small { font-size: 9px; font-weight: 700; color: #9db3c8; }
+.msg-title b { color: #ffd166; font-family: "Barlow Condensed", sans-serif; font-size: 12px; }
+.msg-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 7px; padding: 2px 2px 4px; }
+.msg-item { display: flex; flex-direction: column; gap: 4px; padding: 7px 8px 8px; border-radius: 12px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09); }
+.msg-item.done { border-color: rgba(255,209,102,0.22); }
+.msg-from { display: flex; align-items: center; gap: 5px; }
+.msg-av { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.12); font-size: 12px; }
+.msg-from b { font-size: 11.5px; font-weight: 900; color: #fff; }
+.msg-time { margin-left: auto; font-size: 8.5px; font-weight: 700; color: #8fb0cb; }
+.msg-bubble { max-width: 88%; padding: 6px 9px; font-size: 11px; font-weight: 700; line-height: 1.45; word-break: keep-all; }
+.msg-bubble.them { align-self: flex-start; border-radius: 4px 12px 12px 12px; background: rgba(24,44,68,0.95); border: 1px solid rgba(125,211,252,0.25); color: #e7f0f7; }
+.msg-bubble.me { align-self: flex-end; border-radius: 12px 4px 12px 12px; background: #fee500; border: 1px solid #e6cf00; color: #1a1a1a; font-weight: 800; }
+.msg-choices { display: flex; flex-direction: column; gap: 3px; }
+.msg-choice { min-height: 30px; padding: 4px 9px; border-radius: 9px; border: 1px solid rgba(255,209,102,0.5); background: rgba(255,209,102,0.1); color: #ffe6a6; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.msg-choice b { font-size: 10.5px; font-weight: 800; }
+.msg-choice:active { transform: translateY(1px); }
+.msg-fx { padding: 4px 7px; border-radius: 8px; background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.45); font-size: 9px; font-weight: 800; color: #86efac; line-height: 1.35; word-break: keep-all; }
+.msg-chosen-label { font-size: 8.5px; font-weight: 700; color: #8fb0cb; }
+
+/* 시즌 결산 병역 이행 선택지 */
+.hub-mil-settle { margin-top: 6px; padding: 6px 8px 7px; border-radius: 11px; border: 1px solid rgba(255,209,102,0.45); background: rgba(255,209,102,0.07); }
+.hbm-head { font-size: 10.5px; font-weight: 900; color: #ffe6a6; margin-bottom: 4px; }
+.hbm-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.hbm-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 5px; row-gap: 1px; align-items: center; padding: 5px 7px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(180deg, rgba(22,48,76,0.92), rgba(8,22,38,0.92)); color: #e7f0f7; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; min-width: 0; }
+.hbm-btn b { font-size: 10.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbm-btn small { grid-column: 1 / -1; font-size: 8.5px; font-weight: 700; color: #9db3c8; line-height: 1.3; word-break: keep-all; }
+.hbm-btn em { grid-column: 2; grid-row: 1; font-style: normal; font-size: 8px; font-weight: 900; color: #1a1203; background: var(--gold); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+.hbm-btn[disabled] { opacity: 0.45; cursor: default; }
+.hbm-btn.active em { background: #fca5a5; }
+.hbm-btn.ag { border-color: rgba(255,209,102,0.6); }
+.hbm-note { margin-top: 4px; font-size: 8.5px; font-weight: 700; color: #9db3c8; line-height: 1.35; word-break: keep-all; }
+.hub-mil-done { margin-top: 6px; padding: 5px 8px; border-radius: 9px; border: 1px solid rgba(74,222,128,0.5); background: rgba(74,222,128,0.1); font-size: 10px; font-weight: 800; color: #86efac; }
+.hub-mil-done b { color: #fff; }
+.cr-mil-wrap:empty { display: none; }
+.cr-mil-wrap .hub-mil-settle, .cr-mil-wrap .hub-mil-done { margin-top: 0; }
+
+@media (min-width: 900px) {
+  .hub-msg-btn { min-height: 46px; padding: 0 16px; font-size: 14px; border-radius: 13px; }
+  .hub-msg-badge { font-size: 12px; line-height: 17px; min-width: 17px; }
+  .hbn-row1, .hbn-row2 { gap: 8px 12px; }
+  .hb-team { gap: 8px; }
+  .hbt-rank { font-size: 44px; } .hbt-rank small { font-size: 15px; }
+  .hbt-rec { font-size: 15px; }
+  .hb-mood { font-size: 13px; padding: 4px 12px; }
+  .hbt-note { font-size: 12px; }
+  .hbt-recent-cap { font-size: 11.5px; }
+  .hbtr-res { font-size: 13px; padding: 5px 10px; border-radius: 10px; gap: 7px; }
+  .hbtr-res i { font-size: 10.5px; } .hbtr-res small { font-size: 14px; }
+  .hb-tr .tm .hb-tm-mood { font-size: 10.5px; padding: 1px 7px; max-width: 88px; }
+  .comm-row { padding: 7px 10px; gap: 4px 8px; border-radius: 10px; }
+  .cr-board { font-size: 10px; padding: 1px 6px; }
+  .cr-tag { font-size: 11px; }
+  .cr-title { font-size: 14px; }
+  .cr-meta { font-size: 10.5px; gap: 8px; }
+  .hb-moodbars .mm { font-size: 11.5px; } .hb-moodbars .mm b { font-size: 15px; } .hb-moodbars .mbar { width: 56px; height: 5px; }
+  .cm-card, .msg-card { max-width: 620px; padding: 16px 18px 17px; border-radius: 20px; }
+  .cm-board { font-size: 12.5px; padding: 2px 9px; } .cm-time { font-size: 11.5px; } .cm-x, .msg-x { width: 34px; height: 34px; font-size: 16px; }
+  .cm-title { font-size: 20px; } .cm-meta { font-size: 11.5px; } .cm-body { font-size: 14px; } .cm-cmt p { font-size: 13px; }
+  .cm-cmt-id { font-size: 10px; } .cm-like-btn { min-height: 38px; font-size: 14px; padding: 0 18px; } .cm-like-btn b { font-size: 17px; }
+  .cm-cmt-count { font-size: 12.5px; }
+  .msg-title { font-size: 20px; } .msg-title small { font-size: 11.5px; } .msg-title b { font-size: 15px; }
+  .msg-av { width: 28px; height: 28px; font-size: 15px; } .msg-from b { font-size: 14px; } .msg-time { font-size: 10.5px; }
+  .msg-bubble { font-size: 13.5px; padding: 8px 12px; } .msg-choice { min-height: 38px; padding: 6px 12px; } .msg-choice b { font-size: 13px; }
+  .msg-fx { font-size: 11.5px; } .msg-chosen-label { font-size: 10.5px; }
+  .hbm-head { font-size: 14px; } .hbm-btn b { font-size: 14px; } .hbm-btn small { font-size: 11.5px; } .hbm-btn em { font-size: 10.5px; padding: 2px 7px; }
+  .hbm-note { font-size: 11px; } .hub-mil-done { font-size: 13px; padding: 8px 11px; }
+  .hbm-btns { gap: 7px; } .hbm-btn { padding: 8px 11px; border-radius: 12px; }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .hub-msg-btn { min-height: 30px; padding: 0 8px; font-size: 10.5px; border-radius: 9px; }
+  .hub-msg-badge { font-size: 9px; line-height: 13px; min-width: 13px; }
+  .hbn-info { gap: 3px; }
+  .cr-title { flex: 1 1 50%; font-size: 10px; }
+  .cr-meta { font-size: 7.5px; gap: 4px; }
+  .hbm-btns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 480px) {
+  .hub-msg-btn { min-height: 26px; padding: 0 6px; font-size: 9.5px; border-radius: 8px; }
+  .hub-msg-badge { font-size: 8px; line-height: 11px; min-width: 11px; padding: 0 3px; }
+  .hb-next { gap: 3px; }
+  .hbn-row1, .hbn-row2 { gap: 2px 5px; }
+  .hb-team { gap: 3px; padding: 4px 6px 5px; }
+  .hbt-rank { font-size: 22px; } .hbt-rank small { font-size: 8px; }
+  .hbt-rec { font-size: 8.5px; } .hb-mood { font-size: 8px; padding: 1px 5px; }
+  .hbt-note { font-size: 7.5px; }
+  .hbt-recent-cap { font-size: 7.5px; margin-top: 1px; }
+  .hbtr-res { font-size: 8px; padding: 1px 4px; border-radius: 6px; gap: 3px; } .hbtr-res i { font-size: 7px; } .hbtr-res small { font-size: 8.5px; }
+  .hb-tr .tm .hb-tm-mood { font-size: 7px; padding: 0 4px; max-width: 52px; }
+  .comm-row { padding: 2px 4px; gap: 1px 4px; border-radius: 6px; }
+  .cr-board { font-size: 6.5px; padding: 0 3px; } .cr-tag { font-size: 7.5px; } .cr-title { font-size: 8.5px; } .cr-meta { font-size: 6.5px; gap: 4px; }
+  .hb-moodbars { margin-top: 2px; padding: 2px 4px; } .hb-moodbars .mm { font-size: 7.5px; } .hb-moodbars .mm b { font-size: 9px; } .hb-moodbars .mbar { width: 28px; height: 3px; }
+  .cm-card, .msg-card { max-width: 640px; padding: 6px 9px 7px; border-radius: 12px; }
+  .cm-title { font-size: 12px; margin: 3px 0 1px; } .cm-meta { font-size: 7.5px; padding-bottom: 3px; } .cm-body { font-size: 9px; padding: 4px 1px 2px; line-height: 1.4; }
+  .cm-like-btn { min-height: 24px; font-size: 9px; padding: 0 10px; } .cm-cmt-count { font-size: 8px; }
+  .cm-comments { min-height: 40px; max-height: 44%; gap: 2px; } .cm-cmt { padding: 2px 5px 3px; } .cm-cmt-id { font-size: 6.5px; } .cm-cmt p { font-size: 8px; }
+  .cm-actions { padding: 3px 0; }
+  .msg-title { font-size: 11.5px; } .msg-title small { display: none; }
+  .msg-list { gap: 4px; margin-top: 3px; }
+  .msg-item { padding: 3px 5px 4px; gap: 2px; border-radius: 8px; }
+  .msg-av { width: 16px; height: 16px; font-size: 9px; } .msg-from b { font-size: 9px; } .msg-time { font-size: 7px; }
+  .msg-bubble { font-size: 8.5px; padding: 3px 6px; } .msg-choice { min-height: 20px; padding: 2px 6px; border-radius: 6px; } .msg-choice b { font-size: 8px; }
+  .msg-fx { font-size: 7.5px; padding: 2px 5px; } .msg-chosen-label { font-size: 7px; }
+  .hbm-head { font-size: 8.5px; margin-bottom: 2px; } .hbm-btns { gap: 3px; } .hbm-btn { padding: 3px 5px; border-radius: 7px; } .hbm-btn b { font-size: 8.5px; } .hbm-btn small { font-size: 7px; } .hbm-btn em { font-size: 6.5px; padding: 0 3px; }
+  .hbm-note { font-size: 6.8px; margin-top: 2px; } .hub-mil-done { font-size: 8px; padding: 2px 5px; margin-top: 3px; }
+}
+
+/* 30차: 시즌 결산 카드 2단 레이아웃에서 병역 이행 선택지 배치 (오른쪽 열 — 클럽 선택 아래) */
+@media (min-width: 900px) {
+  .cr-card.season #cr-mil-wrap { grid-column: 2; grid-row: 6; margin: 8px 0 0; text-align: left; }
+}
+@media (max-height: 480px) {
+  .cr-card.season #cr-mil-wrap { grid-column: 2; grid-row: 6; margin: 3px 0 0; text-align: left; }
+}
+.cr-mil-wrap { text-align: left; }
+
+/* 30차: 데스크톱 홈 2열 호흡 — 매치업 카드 아래 내 스텟 · 팀 현황 카드가 남은 높이를 채워 빈 공간 없이 시원하게 */
+@media (min-width: 900px) and (min-height: 481px) {
+  #hub-pane-home.active { grid-template-rows: auto minmax(0, 1fr); }
+  #hub-pane-home.active .hb-stats, #hub-pane-home.active .hb-team { min-height: 0; display: flex; flex-direction: column; }
+  #hub-pane-home.active .hb-bars { flex: 1 1 auto; align-content: space-evenly; }
+  #hub-pane-home.active .hb-team .hbt-recent { flex: 1 1 auto; justify-content: space-evenly; }
+}
+@media (max-height: 480px) {
+  #hub-pane-home.active:has(.hb-pending) { grid-template-rows: auto auto; overflow-y: auto; }
+}

@@ -103,7 +103,7 @@ function startCareerGame() {
   if (!career) return;
   if (career.pending) { careerResult = career.pending; hideCareerResult(); openCareerHub("home"); return; }   // 6차: 계약서 선택은 커리어 허브에서
   const _milNow = careerMil(career);
-  if (_milNow.status === "sangmu" || _milNow.status === "active") { careerMilAct(career, "serve"); hideCareerResult(); openCareerHub("mil"); return; }   // 6차: 복무 중이면 복무 시즌 진행
+  if (_milNow.status === "sangmu" || _milNow.status === "active") { careerMilAct(career, "serve"); hideCareerResult(); openCareerHub("home"); return; }   // 6차: 복무 중이면 복무 시즌 진행 (30차: 병역 탭 삭제 → 홈)
   if (typeof closeCareerHub === "function") closeCareerHub();
   hideCareerResult();
   S.career = career; S.careerOn = true;
@@ -233,10 +233,13 @@ function renderCareerStatus() {
       `<div class="cs-pend-head"><span class="cs-grade ${careerGradeClass(p.grade)}">${p.grade}</span><div><b>${pHeadTxt}</b><small>${resTxt} · ${L.name} · ${commEsc(careerClubName(p.seasonClub || c.club))} · OVR ${p.ovrBefore} → ${p.ovrAfter} (${p.ovrGrade || og})</small><small>${commEsc(careerStatLine(c))}</small></div></div>` +
       `<div class="cs-pend-title">${commEsc(careerClubTitleText(p))}</div>` +
       `<div class="club-list" id="status-club-list">${careerClubOptionsHtml(p)}</div>` +
+      (typeof careerMilSettleHtml === "function" ? careerMilSettleHtml(c, "status") : "") +
       `<div class="cs-note">${pNote}</div>` +
       `</div>`;
     const list = document.getElementById("status-club-list");
     if (list) list.querySelectorAll(".club-opt").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromStatus(b.dataset.club); }));
+    const pms = document.getElementById("status-mil");
+    if (pms) pms.querySelectorAll(".hbm-btn").forEach((b) => b.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; careerMilSettleAct(b.dataset.milSettle, "status"); renderCareerStatus(); }));
     if (playBtn) { playBtn.textContent = "클럽 선택 후 시작 ▶"; playBtn.style.display = "none"; }
     return;
   }
@@ -410,13 +413,19 @@ function initTitleUI() {
     if (typeof careerHubPlayMain === "function") { careerHubPlayMain(); return; }   // 18차: 핵심 경기 / 자동 시뮬 / 가을야구 분기
     startCareerGame();
   });
-  // 18차: 선수단 모달 · 자동 시뮬 요약 모달
-  on("hub-roster-btn", () => { openRosterModal(career ? career.club : null); });
+  // 18차: 선수단 모달 · 자동 시뮬 요약 모달 (30차: 선수단 화면 진입 제거 — 데이터는 내부 100% 보존)
   on("rm-close-btn", () => { closeRosterModal(); });
   on("sm-close-btn", () => { closeSimSummaryModal(); });
   on("sm-ok-btn", () => { playSound("ui"); closeSimSummaryModal(); });
-  const rmModal = document.getElementById("roster-modal");
-  if (rmModal) rmModal.addEventListener("click", (e) => { if (e && e.target === rmModal) closeRosterModal(); });
+  // 30차: 커뮤니티 게시글 모달 ↔ 카톡/메시지 모달
+  on("cm-close-btn", () => { playSound("ui"); commModalClose(); });
+  on("cm-like-btn", () => { if (typeof commModalLike === "function") commModalLike(); });
+  const cmModal = document.getElementById("comm-modal");
+  if (cmModal) cmModal.addEventListener("click", (e) => { if (e && e.target === cmModal) commModalClose(); });
+  on("hub-msg-btn", () => { if (typeof msgModalOpen === "function") msgModalOpen(); });
+  on("msg-close-btn", () => { playSound("ui"); msgModalClose(); });
+  const msgModal = document.getElementById("msg-modal");
+  if (msgModal) msgModal.addEventListener("click", (e) => { if (e && e.target === msgModal) msgModalClose(); });
   const smModal = document.getElementById("sim-modal");
   if (smModal) smModal.addEventListener("click", (e) => { if (e && e.target === smModal) closeSimSummaryModal(); });
   // 20차: 라이브 시뮬 티커 — ⚡ 즉시 끝내기 / 확인

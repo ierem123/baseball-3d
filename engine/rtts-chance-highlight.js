@@ -1166,8 +1166,10 @@ function rttsDiveRecoverTick(dt) {
   if (S.rttsWasDiving) {
     S.rttsWasDiving = false;
     // 공중 다이빙 캐치(RTTS 내 선수)는 onCatch에서 _diveRecover = 1 로 AI용 회복 분기를 끄고, 여기서 같은 기상 타이머를 시작한다
-    if (!(ent._diveRecover != null && ent._diveRecover < 1) && !((ent._rttsGetUp || 0) > 0) && !(S.play && S.play.kneelThrow)) rttsBeginGetup(ent);   // 13차: 다이빙 도중 포구로 이미 기상이 시작됐으면(dp0 보존) 다시 시작하지 않는다 · 18차: 앉아서 송구(무릎 송구) 중이면 기상 시작 금지
+    // 30차: 기상 중 정밀 송구 조준(S.rttsAim.fromGetup)은 rttsAimTick 이 실시간으로 기상을 진행하므로 여기서 다시 시작하지 않는다
+    if (!(S.rttsAim && S.rttsAim.fromGetup) && !(ent._diveRecover != null && ent._diveRecover < 1) && !((ent._rttsGetUp || 0) > 0) && !(S.play && S.play.kneelThrow)) rttsBeginGetup(ent);   // 13차: 다이빙 도중 포구로 이미 기상이 시작됐으면(dp0 보존) 다시 시작하지 않는다 · 18차: 앉아서 송구(무릎 송구) 중이면 기상 시작 금지
   }
+  if (S.rttsAim && S.rttsAim.fromGetup) return;   // 30차: 기상 중 정밀 송구 조준 중에는 rttsAimTick(실시간 rawDt)이 기상 타이머를 진행
   if (ent._rttsGetUp > 0) {
     ent._rttsGetUp = Math.max(0, ent._rttsGetUp - dt);
     if (ent._rttsGetUp <= 0) rttsFinishGetup(ent);

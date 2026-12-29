@@ -207,7 +207,7 @@ if (window.__BB) {
     simOne: function () { return careerKboSimOne(career); }
   };
   window.__BB.rtts20 = {
-    aim: function () { return S.rttsAim ? { base: S.rttsAim.base, t: S.rttsAim.t, dur: S.rttsAim.dur, ax: S.rttsAim.ax, ay: S.rttsAim.ay } : null; },
+    aim: function () { return S.rttsAim ? { base: S.rttsAim.base, t: S.rttsAim.t, dur: S.rttsAim.dur, ax: S.rttsAim.ax, ay: S.rttsAim.ay, fromGetup: !!S.rttsAim.fromGetup, kneelThrow: !!S.rttsAim.kneelThrow, getupReady: !!S.rttsAim.getupReady } : null; },
     aimSet: function (ax, ay) { if (S.rttsAim) { S.rttsAim.ax = ax; S.rttsAim.ay = ay; } },
     aimAccOf: function (ax, ay) { return rttsAimAccuracy({ ax: ax, ay: ay }); },
     aimCommit: function () { rttsAimCommit(); },
@@ -369,7 +369,7 @@ if (window.__BB) {
     colStops: function () { return aimColStops(); },
     assist: function () { return rttsAssistTarget(rttsEntity()); },
     chip: function () { const e = document.getElementById("rtts-def-chip"); return e ? { text: e.textContent, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height } : null; },
-    hubChip: function () { const e = document.getElementById("hub-def-chip"); return e ? { text: e.textContent } : null; }
+    hubChip: function () { const e = document.getElementById("hbn-def-chip") || document.getElementById("hub-def-chip"); return e ? { text: e.textContent } : null; }
   };
 }
 
@@ -428,5 +428,50 @@ if (window.__BB) {
     html: function () { return (career && typeof careerPitchUnlockHtml === "function") ? careerPitchUnlockHtml(career) : ""; },
     homeArsenal: function () { const p = pitcherOf("home"); return (p && p.arsenal ? p.arsenal.slice() : []); },
     applyTeams: function () { if (typeof careerApplyTeamsForMatch === "function") careerApplyTeamsForMatch(); return true; }
+  };
+}
+
+// ── 30차 테스트 훅: 연승/연패 모멘텀 · 병역 결산 선택 · 야갤 커뮤니티 · 카톡 메시지 이벤트 · 기상 중 정밀 송구 ──
+if (window.__BB) {
+  window.__BB.career30 = {
+    streak: function (id) { return career ? careerKboStreak(id || career.club, career) : 0; },
+    allStreaks: function () { return career && career.kboLeague ? JSON.parse(JSON.stringify(career.kboLeague)) : null; },
+    momentum: function (id, yr) { return career ? careerKboMomentum(id || career.club, yr) : 0; },
+    momentumOf: function (n) { return careerKboMomentumOf(n); },
+    seasonScore: function (id, yr) { return careerKboSeasonScore(id, yr || (career ? career.year : 1)); },
+    basePlusForm: function (id, yr) { return careerClubBaseOvr(id) + careerKboSeasonForm(id, yr || (career ? career.year : 1)); },
+    applyStreak: function (id, res) { return careerKboStreakApply(career, id, res); },
+    milSettleApplies: function (force) { return career ? careerMilSettleApplies(career, force) : false; },
+    milSettleHtml: function (ctx, force) { return career ? careerMilSettleHtml(career, ctx || "hub", force) : ""; },
+    milSettleAct: function (action, ctx) { return careerMilSettleAct(action, ctx || "hub"); },
+    community: function () { return career ? JSON.parse(JSON.stringify(career.community || [])) : []; },
+    commOpen: function (id) { return commModalOpen(id); },
+    commClose: commModalClose,
+    commLike: commModalLike,
+    commModal: function () {
+      const m = document.getElementById("comm-modal");
+      const t = document.getElementById("cm-title"), b = document.getElementById("cm-body"), cs = document.getElementById("cm-comments"), lc = document.getElementById("cm-like-count");
+      const like = document.getElementById("cm-like-btn");
+      return { open: !!(m && m.classList.contains("show")), title: t ? t.textContent : null, body: b ? b.innerText : null, cmtN: cs ? cs.querySelectorAll(".cm-cmt").length : 0, likes: lc ? Number(lc.textContent) : 0, liked: !!(like && like.classList.contains("on")) };
+    },
+    msgList: function () { return career ? JSON.parse(JSON.stringify(career.messages || [])) : []; },
+    msgUnread: function () { return career ? careerMsgUnread(career) : 0; },
+    msgSpawn: function (key) { return careerMsgSpawn(career, key || null); },
+    msgMaybeSpawn: function (out) { return careerMsgMaybeSpawn(career, out || { keyGame: true }); },
+    msgChoose: function (id, idx) { return careerMsgChoose(career, id, idx); },
+    msgOpen: msgModalOpen,
+    msgClose: msgModalClose,
+    msgModal: function () {
+      const m = document.getElementById("msg-modal");
+      return { open: !!(m && m.classList.contains("show")), items: document.querySelectorAll("#msg-list .msg-item").length, choices: document.querySelectorAll("#msg-list .msg-choice").length, bubbles: document.querySelectorAll("#msg-list .msg-bubble").length, fx: Array.prototype.map.call(document.querySelectorAll("#msg-list .msg-fx"), function (e) { return e.textContent; }) };
+    },
+    msgFxText: careerMsgFxText,
+    templates: function () { return CAREER_MSG_TEMPLATES.map(function (t) { return t.key; }); }
+  };
+  window.__BB.rtts30 = {
+    getup: function () { const e = rttsEntity(); return e ? { diveT: +(e.diveT || 0).toFixed(3), getUp: +((e._rttsGetUp || 0)).toFixed(3), getUpDur: +(e._rttsGetUpDur || 0).toFixed(3), seated: !!e.seatedThrow, kneel: rttsKneelThrowSkill() } : null; },
+    aimed: function () { return !!S.rttsAim; },
+    aimFlags: function () { return S.rttsAim ? { base: S.rttsAim.base, fromGetup: !!S.rttsAim.fromGetup, kneelThrow: !!S.rttsAim.kneelThrow, getupReady: !!S.rttsAim.getupReady, dur: S.rttsAim.dur, t: S.rttsAim.t } : null; },
+    play: function () { const p = S.play; return p ? { stage: p.stage, holder: p.holder, kneelThrow: !!p.kneelThrow, getupHoldPose: p.getupHoldPose || null, throwBase: p.rttsThrowBase || 0, throwGrade: p.throwGrade || null, throwAcc: p.throwAcc != null ? p.throwAcc : null, userThrow: !!p.rttsUserThrow, isRelay: !!p.isRelay, windupDur: p.windupDur || 0, throwFactor: p.throwFactor || 0 } : null; }
   };
 }
