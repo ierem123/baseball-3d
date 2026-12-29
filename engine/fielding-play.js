@@ -619,7 +619,10 @@ function beginThrow(idx) {
   const br = S.runners.find((r) => r.isBatter && r.state !== "out" && r.state !== "score");
   // 앞선 주자가 더 먼 베이스로 뛰고 있으면 송구는 그쪽(3루/홈)으로 간다 — 그 타구의 배터 2루는 승부 대상이 아니므로
   // 브레이크 없이 그대로 달려 2루타를 노린다(예전 동작과 동일).
-  const brIsLead = br && !S.runners.some((r) => r !== br && r.state !== "out" && r.state !== "score" && r.dest >= br.dest && r.cur < r.dest);
+  // 35차: `>=` → `>` — 앞선 주자가 타자주자와 '같은 베이스'로 향하는 경우(예: 깊은 타구에서 1루 주자가 3루를 포기하고
+  //   2루로 되돌아온 dest=2)까지 여기서 걸러 버리면 타자주자의 2루 ETA 판정이 통째로 건너뛰어져, 1루 주자가 이미 2루에
+  //   안착한 뒤에도 타자주자가 dest=2 로 남아 뒤늦은 2루 송구 도착 순간 '2루 송구 아웃'으로 오판됐다.
+  const brIsLead = br && !S.runners.some((r) => r !== br && r.state !== "out" && r.state !== "score" && r.dest > br.dest && r.cur < r.dest);
   if (br && brIsLead && br.state === "run" && br.cur <= 1 && br.dest >= 2) {
     const dTo1B = Math.hypot(BASE_POS[1].x - br.x, BASE_POS[1].z - br.z);
     const dTo2B = br.cur === 0 ? dTo1B + 27.4 : Math.hypot(BASE_POS[2].x - br.x, BASE_POS[2].z - br.z);
@@ -635,6 +638,14 @@ function beginThrow(idx) {
   } else if (br && brIsLead && br.state === "run" && br.cur === 2 && br.dest >= 3) {
     const eta3B = Math.hypot(BASE_POS[3].x - br.x, BASE_POS[3].z - br.z) / (br.speed || 9.3);
     if (eta3B > throwEtaTo(3) - 0.32) { br.dest = 2; br.state = "retreat"; }
+  }
+  // 35차: 앞선 주자의 최종 목적지가 타자주자와 같은 베이스면 타자주자는 그 베이스로 더 진루하지 않는다(직전 베이스로 복귀).
+  //   · 위 3루 ETA 루프에서 1루 주자가 3루를 포기하고 dest=2 로 돌아온 경우, 타자주자가 2루 ETA 승부에서 이기면(eta2B ≤ 송구 ETA)
+  //     타자주자도 dest=2 로 남아 이미 2루에 안착한 주자와 겹치거나, 2루 송구 도착 시 타자주자가 '2루 송구 아웃'으로 오판됐다.
+  //   · 같은 목적지의 앞선 주자가 있으면 타자주자는 진루를 포기하고 직전 베이스(1루)로 돌아간다.
+  if (br && br.state === "run" && br.dest > 1 && br.cur < br.dest && S.runners.some((r) => r !== br && r.state !== "out" && r.state !== "score" && r.dest === br.dest)) {
+    br.dest = Math.max(1, br.cur);
+    if (br.cur >= 1) br.state = "retreat";
   }
   const lead = pickLeadThreat();
   if (!lead) {

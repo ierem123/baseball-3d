@@ -975,3 +975,24 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - `engine/present.js` `replayTrigger`: `S.mode === "rtts"` 이면 `return false` · `replayCaptureHR`: `S.mode === "rtts"` 이면 클립 보관 안 함. → 수비 플레이에서 홈런·다이빙·접전이 나와도 ● REPLAY 0회. 타자 모드(`bat`)·투수 모드(`pitch`)·커리어 내 타석 하이라이트(`hlEnterBatting` 이 `S.mode="bat"` 전환)는 기존 그대로.
 
 - 검증: `python3 /workspace/tmp/task34/verify34.py` (같은 타석 볼·스트라이크·파울 3구 연속 walkup 재발 0 · 새 타석 walkup 1회 · bat/pitch 모드 × default/top/overhand/low3q/submarine 투구 프레임별 anim·관절 변위 · RTTS 수비 replay 0회 · 회귀 verify17_fly 0 FAIL · 3뷰포트 · pageerrors 0) · 스크린샷 `/workspace/tmp/task34/shots/`.
+
+## 24. 35차 — 긴급 핫픽스: 주자가 베이스에 먼저 도착했는데 송구 도착 시 아웃되던 버그 (v0.33)
+
+> 작업 전 백업: git 태그 `v0.32-stable`(6c26f18) 그대로 보존 · 작업 후 `/workspace/backups/baseball-3d_35th_stable`. 수정 범위: `engine/fielding-play.js`(`beginThrow` 타자주자 ETA 판정 2곳) · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+### 근본 원인 — `engine/fielding-play.js` `beginThrow()`
+- 유진님 제보: `"1루 주자가 2루 잘 갔는데 송구 했더니만 아웃 되는 버그있음"` (라이브 v0.32 · `6c26f18`).
+- 재현(결정론 시드 · 타자/수비 AI 모드 · RTTS 유격수에서 AI 외야수 처리): 1루 주자 + 깊은 갭 타구(공이 굴러 `depth ≥ 80m` → `goOnHit` 이 1루 주자 `dest=3`(3루 도전) · 타자주자 `dest=2`(2루 도전) 로 세팅) → 외야수가 공을 잡는 순간 `beginThrow` 의 3루 ETA 루프(`fielding-play.js:601~618`)가 1루 주자를 "3루는 무리"로 보고 `dest=2` 로 되돌림(2루로 복귀·안착) → 그런데 바로 아래 타자주자 2루 ETA 판정의 진입 조건
+  `brIsLead = br && !S.runners.some((r) => ... r.dest >= br.dest && r.cur < r.dest)` 가 **`>=`** 라서, 같은 2루로 향하는 1루 주자(dest 2 · cur 1) 때문에 `brIsLead=false` → **타자주자의 2루 ETA 판정(1루로 복귀)이 통째로 건너뛰어짐** → 타자주자가 `dest=2` 로 남음 → 외야수가 (복귀한 1루 주자/타자주자 중) 2루로 송구 → `resolveThrowArrival` 의 `list(dest === 2)` 에 1루 주자(hold·cur 2 = safeRunner)와 타자주자(cur 1 < 2 = **outRunner**)가 함께 들어가, **2루에 안착한 1루 주자가 있는데도 타자주자가 '2루 송구 아웃'으로 오판**되고 아웃카운트가 +1 됐다. 같은 상태에서 타자주자가 2루 ETA 승부를 이기면(eta2B ≤ 송구 ETA) 둘 다 2루에 hold 로 남아 **같은 베이스에 두 주자**가 겹치기도 했다(랜덤 160타구 중 4건).
+- 확인: `beginThrow` 가 아니라 `resolveThrowArrival` 자체의 `cur < tb` 판정은 정상 — 이미 `cur === tb · state === hold` 로 안착한 주자는 `safeRunner` 로 분류되어 절대 `outRunner` 가 되지 않는다(1루/2루/3루/홈 공통). 문제는 **같은 베이스 목적지 `dest` 를 가진 앞선 주자 때문에 타자주자가 2루로 진루한 채 남는 것**.
+
+### 수정 (최소 2곳 · `beginThrow` 안에서만)
+1. `brIsLead` 조건 `r.dest >= br.dest` → **`r.dest > br.dest`** — `brIsLead` 의 의도(앞선 주자가 *더 먼* 베이스인 3루·홈으로 뛸 때만 송구가 그쪽으로 가니 타자주자 2루는 승부 대상이 아니라는 예외)대로 되돌림. 같은 베이스(dest 동일)면 예외를 적용하지 않고 타자주자 2루 ETA 판정이 정상 작동.
+2. 같은 목적지 복귀 캡 추가 — `br.state === "run" && br.dest > 1 && br.cur < br.dest` 이고 다른 활성 주자 중 `dest === br.dest` 인 주자가 있으면 타자주자는 그 베이스로 더 진루하지 않는다(`br.dest = Math.max(1, br.cur)` · `cur ≥ 1` 이면 `state = "retreat"`). ①의 ETA 승부에서 타자주자가 이기는 경우에도 같은 베이스 겹침·오판 0.
+
+### 검증 — `python3 /workspace/tmp/task35/verify35.py`
+- ① 1루 주자 2루 선착 → 2루 송구 도착 = **세이프(아웃 +0 · 주자 2루 유지)**: AI 수비 · RTTS 수비(SS/2B/3B/OF) · 정밀 송구 늦은 타이밍(×0.19 슬로우 조준 후 확정) · 원바운드 송구(32차 `throwBounce`) · 병살 피벗(`rttsPivot`) 전부.
+- ② 반대로 공이 먼저 도착 → 정상 **아웃(+1)** (1루 주자 2루 · 타자주자 1루 · 2루 주자 3루 · 3루 주자 홈).
+- ③ 1루/2루/3루/홈 **전 베이스 양방향**(AI 수비 + RTTS 수비).
+- ④ 제보 시나리오 회귀: 깊은 갭 타구에서 1루 주자 2루 안착 + AI 2루 송구 → **아웃 0 · "세이프! 2루 세이프"** · 타자주자 1루 복귀(dest 1). 랜덤 40타구(깊은 타구) + 전체 베이스 구성 160타구 스윕 → **오판 0 · 같은 베이스 충돌 0**.
+- ⑤ 회귀: `verify17_fly.py` 0 FAIL · `esprima` 0 · `scope_check` 0 · `pageerrors 0` / `consoleErrors 0`. 패치노트 v0.33 · `index.html` v0.33.

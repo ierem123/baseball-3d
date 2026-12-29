@@ -1,5 +1,5 @@
 /**
- * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.32) + 타이틀 패치노트 모달(#pn-list) 렌더
+ * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.33) + 타이틀 패치노트 모달(#pn-list) 렌더
  *   · PATCH_NOTES: 최신순 배열. 각 항목 { v, date, latest, newLabel, items[] } — items는 <li> 안에 들어가는 HTML.
  *   · 새 차수 추가: PATCH_NOTES 맨 앞에 항목을 넣고 이전 항목의 latest를 지운다.
  *   · index.html의 #patch-notes-modal > #pn-list 에 로드 직후 innerHTML로 그려진다.
@@ -8,7 +8,16 @@
 "use strict";
 const PATCH_NOTES = [
   {
-    v: "v0.32", date: "2026.12.29", latest: true, newLabel: "최신",
+    v: "v0.33", date: "2026.12.29", latest: true, newLabel: "최신",
+    items: [
+      "<b>⚡ (긴급 수정) 1루 주자가 2루에 먼저 도착했는데 송구가 오면 아웃되던 버그</b> — 유진님 \"1루 주자가 2루 잘 갔는데 송구 했더니만 아웃 되는 버그있음\": 깊은 외야 타구에서 1루 주자가 2루를 돌아 3루를 노렸다가 송구 ETA에 밀려 <b>2루로 되돌아와 안착(hold)</b>하면, <code>beginThrow</code>의 타자주자 2루 ETA 판정이 <code>brIsLead</code>(앞선 주자 조건 <code>dest &gt;= br.dest</code>)에 걸려 통째로 건너뛰어졌습니다. 그래서 타자주자가 <code>dest=2</code> 로 남은 채 외야수가 2루로 송구 → <b>이미 2루에 안착한 1루 주자 옆에서 뒤늦은 2루 송구가 '아웃(2루 송구 아웃)'으로 오판</b>되고, 같은 베이스에 두 주자가 겹치기도 했습니다(타자·수비 AI 수비 · RTTS 유격수 등 내야수일 때 AI 외야수 처리 포함). 이제 앞선 주자가 <b>같은 베이스</b>로 향하거나 머물면 타자주자는 2루 진루를 포기하고 1루로 복귀합니다(<code>dest &gt; br.dest</code> 일 때만 '앞선 주자가 더 먼 베이스로 뛰는' 기존 예외 유지 + 같은 목적지면 직전 베이스 복귀 캡). 1루 주자가 2루에 먼저 도착하면 어떤 송구가 늦게 와도 <b>세이프(아웃카운트 0, 주자 2루 유지)</b>입니다.",
+      "<b>🔎 검증</b> — <code>verify35.py</code>: ① 1루 주자 2루 선착 → 2루 송구 도착 <b>세이프</b>(AI 수비 · RTTS 수비 · 정밀 송구 늦은 타이밍(×0.19) · 원바운드 송구 · 병살 피벗 모두) ② 반대로 공이 먼저 도착 → 정상 <b>아웃(+1)</b> ③ 1루·2루·3루·홈 <b>전 베이스 양방향</b> ④ 깊은 갭 타구(랜덤 40타구 + 전체 베이스 구성 160타구) <b>오판 0 · 같은 베이스 충돌 0</b> ⑤ 회귀 verify17_fly 0 FAIL · esprima·scope_check 0 · pageerrors 0 / consoleErrors 0.",
+      "<b>백업 완료</b> — 기존 <b>v0.32-stable</b>(6c26f18) 태그는 그대로 두었고(건드리지 않음), 작업 후 <b>/workspace/backups/baseball-3d_35th_stable</b> 저장본도 남겼습니다.",
+      "기존 기능 100% 보존(타자 폼 마크 3 · 투수 폼 704b38e · 시그니처 폼 6+5종 · 32차 송구 8종+스파크 0개 · 31차 정밀 송구 ×0.19 · 34차 투구 모션·매투구 등장 방지·수비 REPLAY 차단 · rttsAssistTarget null · 30차 커뮤/카톡 이벤트 · 19차 10구장) · 60fps 저소사양·태블릿 최적화 유지 · 검증 verify35.py + verify17_fly 0 FAIL · 패치노트 v0.33 · 타이틀 버전 동기화",
+    ]
+  },
+  {
+    v: "v0.32", date: "2026.12.29", latest: false, newLabel: "",
     items: [
       "<b>⚡ (긴급 수정) 매 투구마다 타자가 다시 들어오던 버그</b> — 유진님 \"공 한번 던질때마다 다시 들어오는 버그\": 같은 타석의 <b>볼·스트라이크·파울</b> 뒤 다음 투구를 준비할 때마다 <code>beginAtBat()</code> 이 타석 등장 연출(<code>walkupOnAtBat</code>)을 다시 켜서, 공을 한 번 던질 때마다 타자가 더그아웃에서 다시 걸어 들어왔습니다. 이제 같은 타석의 다음 투구(볼·스트라이크·파울 뒤)는 <code>beginAtBat(true)</code> 로 이어 가며 등장·퇴장 연출을 재실행하지 않고, <b>실제로 새 타자가 들어오는 타석(아웃·안타·볼넷·삼진·이닝 교대)에서만</b> 딱 한 번 등장 연출이 나옵니다(투수 모드 아웃 시 퇴장→등장 1세트 유지 · 타자 모드 내 타석 입장 유지).",
       "<b>⚡ (긴급 수정) 투수가 공 던지는 모션이 멈춰 보이던 버그</b> — 유진님 \"투수가 공 던지는 모션을 안하는 버그\": 33차에서 공 릴리스 지점(<code>pitcherReleasePoint</code>)을 구할 때 실제 마운드 투수(<code>RIGS.pitcher</code>)를 릴리스 자세로 덮어썼는데, 렌더 중 투구 미리보기 계산(<code>syncOverlays</code>·<code>drawFxOverlay</code> → <code>pitchPreviewParams</code>)이 그 경로를 매 프레임 다시 불러, 시그니처 투구폼(탑·오버핸드·로우3Q·잠수함)이 켜진 투수가 <b>와인드업→레그리프트→릴리스→팔로우스루 모션 없이 릴리스 자세로 굳어</b> 있었습니다. 이제 릴리스 손 좌표를 포즈 수식만으로 계산하는 순수 함수 <code>pitcherReleaseHand(form)</code> 로 구해 실제 리그를 건드리지 않습니다. <b>기본 폼 0.000 · 5종 폼 릴리스 좌표 기존과 소수점까지 동일</b>(고영표 잠수함 97cm · 신민혁 탑 177cm · 곽빈 184cm · 원태인 165cm), 타자(AI 투수)·투수(내 투수) 모드 모두에서 투구 모션이 정상 재생됩니다.",
