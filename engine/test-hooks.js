@@ -332,6 +332,29 @@ if (window.__BB) {
   };
 }
 
+// ── 25차 테스트 훅: 커리어 허브 집중 훈련 직접 실행(훈련 포인트 · 즉시 XP · 결과 배너) ──
+if (window.__BB) {
+  window.__BB.train25 = {
+    pts: function () { return career ? careerTrainPts(career) : 0; },
+    max: function () { return CAREER_TRAIN_MAX; },
+    start: function () { return CAREER_TRAIN_START; },
+    exec: function (key) { return careerTrainExecute(key); },
+    gain: function (key) { return career ? careerTrainXpGain(career.pos, key || career.training) : {}; },
+    earn: function (n) { const r = careerTrainEarnPt(career, n == null ? 1 : n); saveCareer(); return r; },
+    last: function () { return (typeof careerTrainLast !== "undefined" && careerTrainLast) ? JSON.parse(JSON.stringify(careerTrainLast)) : null; },
+    resetLast: function () { careerTrainLast = null; },
+    note: function () { return career ? careerTrainPtsNote(careerTrainPts(career)) : ""; },
+    html: function () { return (typeof careerHubTrainHtml === "function" && career) ? careerHubTrainHtml(career) : ""; },
+    badge: function () { const e = document.getElementById("hub-train-badge"); return e ? { text: e.textContent, hidden: e.classList.contains("hidden") } : null; },
+    row: function () { const e = document.getElementById("hb-train-pts-row"); if (!e) return null; const r = e.getBoundingClientRect(); return { text: e.innerText.replace(/\s+/g, " ").trim(), x: r.x, y: r.y, w: r.width, h: r.height }; },
+    resultBox: function () { const e = document.getElementById("hb-train-result"); if (!e) return null; const r = e.getBoundingClientRect(); return { text: e.innerText.replace(/\s+/g, " ").trim(), x: r.x, y: r.y, w: r.width, h: r.height }; },
+    runBtns: function () { return Array.prototype.map.call(document.querySelectorAll("#hub-pane-train .hb-train-run"), function (b) { return { key: b.dataset.run, disabled: b.disabled, text: b.innerText.replace(/\s+/g, " ").trim() }; }); }
+  };
+  window.__BB.career.trainPts = function () { return career ? careerTrainPts(career) : 0; };
+  window.__BB.career.trainExec = careerTrainExecute;
+  window.__BB.career.trainGain = function (key) { return career ? careerTrainXpGain(career.pos, key) : {}; };
+}
+
 // ── 24차 테스트 훅: 커리어 리그별 수비 난이도(rttsDefenseTuning) · 리그별 존·반경 ──
 if (window.__BB) {
   const _t24 = function (T) { return { key: T.key, label: T.label, tier: T.tier, text: T.label + " · " + T.tier, catchR: T.catchR, foulCatchR: T.foulCatchR, diveAirR: T.diveAirR, diveGroundR: T.diveGroundR, aimDur: T.aimDur, perfect: T.perfect, good: T.good, ok: T.ok, aimSpeed: T.aimSpeed, startR0: T.startR0, startR1: T.startR1 }; };

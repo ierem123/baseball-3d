@@ -49,6 +49,53 @@ function careerTrainingBonus(pos, key) {
   return out;
 }
 
+// ── 25차: 집중 훈련 직접 실행(훈련 포인트 1 소모 → 스텟 XP 즉시 지급 · 100 도달 시 스텟 +1 영구 상승) ──
+//   특화 훈련: 주 스텟 +60 · 부 스텟 +35 / 균형 성장('bal'): 전 스텟 +25
+function careerTrainXpGain(pos, key) {
+  const o = careerTrainingOption(pos, key), out = {};
+  if (!o || o.key === "none") return out;
+  const keys = careerStatKeys(pos);
+  if (o.bonus === "all") { keys.forEach(function (k) { out[k] = CAREER_TRAIN_XP_BAL; }); return out; }
+  const bk = Object.keys(o.bonus || {});
+  bk.forEach(function (k, i) { out[k] = (i === 0) ? CAREER_TRAIN_XP_MAIN : CAREER_TRAIN_XP_SUB; });
+  return out;
+}
+let careerTrainLast = null;   // 마지막 직접 훈련 결과(인라인 결과 배너용 — 세션 메모리)
+function careerTrainExecute(key) {
+  const c = (typeof career !== "undefined" && career) || (typeof S !== "undefined" && S.career) || null;
+  if (!c) return { ok: false, reason: "커리어가 없습니다", pts: 0 };
+  const opt = careerTrainingOption(c.pos, key);
+  if (!opt || opt.key === "none") return { ok: false, reason: "훈련 항목을 골라 주세요", pts: careerTrainPts(c) };
+  const pts = careerTrainPts(c);
+  if (pts < 1) return { ok: false, reason: "훈련 기회가 없어요 — 다음 핵심 경기를 뛰면 +1 충전돼요", pts: 0 };
+  c.trainPts = pts - 1;
+  c.training = opt.key;   // 직접 실행한 훈련이 이번 시즌 집중 훈련으로도 선택됨
+  const gain = careerTrainXpGain(c.pos, opt.key);
+  const ovrBefore = careerOvr(c);
+  const items = [];
+  for (const k in gain) {
+    if (c.stats[k] == null) continue;
+    const it = careerXpGrant(c, k, gain[k]);
+    if (it) { it.label = CAREER_STAT_LABEL[k] || it.label; items.push(it); }
+  }
+  const res = { ok: true, key: opt.key, name: opt.name, items: items, pts: c.trainPts, max: CAREER_TRAIN_MAX, ovrBefore: ovrBefore, ovrAfter: careerOvr(c), t: Date.now() };
+  careerTrainLast = res;
+  if (typeof saveCareer === "function") saveCareer();
+  return res;
+}
+function careerTrainResultHtml(res) {
+  if (!res || !res.ok) return "";
+  const parts = res.items.map(function (it) {
+    const lv = it.leveled ? ` <em class="htr-lv">${commEsc(it.label)} ${it.statBefore} → ${it.stat}!</em>` : "";
+    return `<span class="htr-it">${commEsc(it.label)} <b>XP +${it.delta}</b>${lv}</span>`;
+  }).join("");
+  const ovr = (res.ovrAfter > res.ovrBefore) ? (" · OVR " + res.ovrBefore + " → " + res.ovrAfter) : "";
+  return `<div class="hb-train-result" id="hb-train-result" role="status">` +
+    `<b class="htr-head">🏋️ ${commEsc(res.name)} 집중 훈련 완료!</b>` +
+    `<span class="htr-items">${parts}</span>` +
+    `<span class="htr-pts">훈련 기회 ${res.pts} / ${res.max}${ovr}</span></div>`;
+}
+
 // ── 나이(19세 시작 · 연차마다 +1세) · 연봉 표기 ────────────────
 // 9차: 나이 — 새 커리어는 고교 1학년 17세(ageBase 16 + 연차: 2학년 18세 → 3학년 19세 → 20세 KBO 데뷔). 기존 프로 세이브는 옛 기준(18 + 연차) 유지
 function careerAge(c) {
@@ -289,6 +336,7 @@ function careerHubTopHtml(c) {
   // 24차: 커리어 허브 헤더 — 현재 리그 수비 난이도 단계(고교 · 쉬움 / KBO · 보통 / MLB · 어려움)
   { const dfc = $("hub-def-chip"); if (dfc && typeof rttsDefenseTierText === "function") dfc.textContent = "🧤 수비 난이도 " + rttsDefenseTierText(c.league); }
   set("hub-ovr", String(ovr));
+  { const tb = $("hub-train-badge"); if (tb) { const tp = (typeof careerTrainPts === "function") ? careerTrainPts(c) : 0; tb.textContent = String(tp); tb.classList.toggle("hidden", tp <= 0); } }   // 25차: 집중 훈련 탭 숫자 뱃지
   const ogEl = $("hub-ovr-grade"); if (ogEl) { ogEl.textContent = og; ogEl.className = "g-" + og.toLowerCase(); }
   const mc = $("hub-mil-chip"); if (mc) { mc.textContent = careerMilLabel(c); mc.className = "hub-chip hub-mil-chip " + careerMilChipClass(c); }
   set("hub-salary", careerSalaryLabel(c));
@@ -425,20 +473,29 @@ function careerSpecialTrainHtml(c) {
 }
 function careerHubTrainHtml(c) {
   const list = careerTrainingList(c.pos); const cur = careerTrainingKey(c);
-  const opts = list.map((o) => `<button class="hb-train-opt${o.key === cur ? " on" : ""}" data-train="${o.key}" type="button"><b>${commEsc(o.name)}</b><small>${commEsc(o.desc)}</small></button>`).join("");
+  const pts = careerTrainPts(c), canTrain = pts > 0;
+  const opts = list.map((o) => `<div class="hb-train-cell${o.key === cur ? " on" : ""}">` +
+    `<button class="hb-train-opt${o.key === cur ? " on" : ""}" data-train="${o.key}" type="button"><b>${commEsc(o.name)}</b><small>${commEsc(o.desc)}</small></button>` +
+    `<button class="hb-train-run" data-run="${o.key}" type="button"${canTrain ? "" : " disabled"} title="${canTrain ? "훈련 기회 1회를 써서 스텟 XP를 바로 올립니다" : "다음 핵심 경기를 뛰면 +1 충전돼요"}">🏋️ 훈련 실행 (-1회)</button></div>`).join("");
+  const pips = Array.from({ length: CAREER_TRAIN_MAX }, function (_, i) { return `<i class="${i < pts ? "on" : ""}"></i>`; }).join("");
+  const ptsBar = `<div class="hb-train-pts" id="hb-train-pts-row">` +
+    `<span class="htp-badge">🏋️ 남은 훈련 기회: <b id="hb-train-pts">${pts}</b> / ${CAREER_TRAIN_MAX}</span>` +
+    `<span class="htp-pips" aria-hidden="true">${pips}</span>` +
+    `<span class="htp-note${canTrain ? "" : " empty"}" id="hb-train-pts-note">${careerTrainPtsNote(pts)}</span></div>`;
   const curLine = cur === "none" ? `<div class="hb-train-cur"><b>미선택</b><span>위에서 집중 훈련을 하나 골라 주세요 — 고른 항목에 시즌 결산 보너스가 붙습니다</span><em>보너스 없음</em></div>` : "";
   const co = careerTrainingOption(c.pos, cur);
   const keys = careerStatKeys(c.pos); const bonus = careerTrainingBonus(c.pos, cur);
   const bonusText = keys.filter((k) => bonus[k]).map((k) => CAREER_STAT_LABEL[k] + " +" + bonus[k]).join(" · ");
-  const preview = keys.map((k) => `<span><b>${CAREER_STAT_LABEL[k]}</b> ${c.stats[k]}${bonus[k] ? `<em>+${bonus[k]}</em>` : ""}</span>`).join("");
+  const preview = keys.map((k) => { const xg = careerXpGauge(c, k); return `<span><b>${CAREER_STAT_LABEL[k]}</b> ${c.stats[k]}${bonus[k] ? `<em>+${bonus[k]}</em>` : ""}<i class="htp-xpbar" title="스텟 XP 게이지 ${xg} / 100 — 100에서 스텟 +1"><i style="width:${xg}%"></i></i></span>`; }).join("");
   return `<div class="hub-card hb-train">` +
     `<div class="hub-card-title"><span>🎯 집중 훈련 — 무엇을 집중할까?</span><small>시즌 결산 때 추가 성장</small></div>` +
+    ptsBar + careerTrainResultHtml(careerTrainLast) +
     `<div class="hb-train-grid">${opts}</div></div>` +
     `<div class="hub-card hb-train-plan">` +
     `<div class="hub-card-title"><span>이번 시즌 훈련 계획</span><small>${cur === "none" ? "아직 미선택" : (commEsc(co.name) + " · " + commEsc(co.sub || ""))}</small></div>` +
     (curLine || `<div class="hb-train-cur"><b>${commEsc(co.name)}</b><span>${commEsc(co.desc)}</span><em>${commEsc(bonusText)}</em></div>`) +
     `<div class="hb-train-preview">${preview}</div>` +
-    `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. <b>특화 훈련</b>은 핵심 스텟 +2~+3, <b>균형 성장</b>은 전 스텟 +1씩(안정형)이라 개별 스텟은 특화가 더 크게 오릅니다. 선택은 자동 저장.</div>` +
+    `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. <b>특화 훈련</b>은 핵심 스텟 +2~+3, <b>균형 성장</b>은 전 스텟 +1씩(안정형)이라 개별 스텟은 특화가 더 크게 오릅니다. 선택은 자동 저장.<span class="htn-direct"><br><b>🏋️ 훈련 실행</b>은 훈련 기회 1회를 써서 <b>스텟 XP를 바로</b> 지급합니다(특화 주 +60 · 부 +35 · 균형 각 +25 · XP 100에서 스텟 +1, 상한 99/하한 30). 기회는 직접 뛴 핵심 경기 1판마다 +1 충전(최대 5).</span></div>` +
     `<div class="hub-card-sub">등급별 기본 성장</div><div class="hb-grade-row"><span>S <b>+5</b></span><span>A <b>+4</b></span><span>B <b>+3</b></span><span>C <b>+2</b></span><span>D <b>+1</b></span><span>E <b>±0</b></span><span>F <b>−1</b></span></div>` +
     `</div>` + careerSpecialTrainHtml(c);
 }
@@ -583,6 +640,7 @@ function renderCareerHub() {
   // 이벤트 연결
   const tr = document.getElementById("hub-pane-train");
   if (tr) tr.querySelectorAll(".hb-train-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerSetTraining(b.dataset.train); }); });
+  if (tr) tr.querySelectorAll(".hb-train-run").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); if (b.disabled) return; const r = careerTrainExecute(b.dataset.run); if (r && r.ok && typeof playSound === "function") playSound("nice"); renderCareerHub(); }); });   // 25차: 집중 훈련 직접 실행 버튼
   const hp = document.getElementById("hub-club-list");
   if (hp) hp.querySelectorAll(".club-opt").forEach(function (b) { b.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); careerClubPickFromHub(b.dataset.club); }); });
   const mp = document.getElementById("hub-pane-mil");

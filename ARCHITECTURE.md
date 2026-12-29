@@ -511,3 +511,46 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 스크린샷 `/workspace/tmp/task24/shots/`: `def_hs_aim_1280.png`(고교 골드 존 넓음·PERFECT) · `def_mlb_aim_1280.png`(MLB 좁음·GOOD) · `def_hs_hub_1280.png`(허브 헤더+홈 매치업 칩) · `def_kbo_rtts_land.png` · `def_hs_rtts_port.png`.
 - 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task23/verify23.py` 67 OK / 3 FAIL(v0.22 버전 문자열 단언만 — v0.23 범프로 인한 예상된 것) · esprima 24파일 ALL OK.
 - 백업: `/workspace/backups/baseball-3d_before_24th/` · git tag `v0.22-before-24th` (45204d9).
+
+---
+
+## 15. 25차 — 커리어 허브 집중 훈련 버튼 직접 실행 시스템 (v0.24)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+유진님 원문: **"시즌 결산때마다 집중 훈련 되는건 좀 너무 빈도가 작지않아?"**
+선택 카드 답변: **"커리어 허브에서 훈련 버튼으로 직접 실행 (횟수/쿨타임 제한)"**
+
+### 1) 훈련 포인트(훈련 기회) 시스템 — `ui/career-core.js`
+- **상수** `CAREER_TRAIN_START = 2` · `CAREER_TRAIN_MAX = 5` · `CAREER_TRAIN_XP_MAIN = 60` · `CAREER_TRAIN_XP_SUB = 35` · `CAREER_TRAIN_XP_BAL = 25`.
+- **`newCareer`** — 새 커리어에 `trainPts: CAREER_TRAIN_START`(2) 부여 → 처음 허브에 들어오자마자 바로 눌러볼 수 있다.
+- **`careerSanitize` 마이그레이션** — `trainPts == null`(25차 이전 세이브)이면 `2`로 자동 채움, 모든 경우 `clamp(0, 5)`.
+- **`careerTrainPts(c)` / `careerTrainEarnPt(c, n)`** — 보유량 조회·가산(상한 5 클램프, `{ before, after, gained, capped }` 반환) · **`careerTrainPtsNote(pts)`** 안내 문구(`"핵심 경기 1판마다 +1 충전"` / 0이면 `"다음 핵심 경기를 뛰면 +1 충전돼요"`).
+- **경기 종료 +1 충전** — `careerApplyGame()`(고교·KBO 핵심·MLB 직접 경기)과 `careerApplyPostseasonGame()`(가을야구)에서 `careerTrainEarnPt(c, 1)`. 결과 객체에 `out.trainPts` 기록 → 결과 카드 `cr-verdict` 끝에 `· 🏋️ 훈련 포인트 +1 (N/5)` 표시(`showCareerResult` / `showPostseasonResultCard`).
+- **자동 시뮬 미충전** — `careerKboSimOne/Finalize/ToNextKey` 는 `careerApplyGame`·`careerTrainEarnPt` 를 호출하지 않는다(자동 시뮬 경기 수만큼은 지급 0).
+- 기존 **시즌 결산 집중 훈련 보너스**(`careerApplySeasonGrowth` · `careerTrainingBonus`)는 그대로 유지 — 연말 추가 성장은 변경 0.
+
+### 2) 집중 훈련 직접 실행 — `ui/career-hub.js`
+- **`careerTrainXpGain(pos, key)`** — 훈련 옵션(`CAREER_TRAINING`)에서 XP 지급표 계산. **특화**: 주 스텟 +60 · 부 스텟 +35(`Object.keys(bonus)` 첫 항목이 주) / **균형 성장(`bal`)**: 전 스텟 각 +25.
+  - 야수: 타격 `con+60·pow+35` · 수비/어깨 `fld+60·arm+35` · 주력 `spd+60` · 선구안 `eye+60` · 균형 각 +25
+  - 투수: 구속/제구/변화구/체력 각 +60 · 균형 각 +25
+- **`careerTrainExecute(key)`** — `trainPts ≥ 1` 검사 → 1 소모 → 그 훈련을 `c.training`(이번 시즌 집중 훈련)으로 자동 선택 → `careerXpGrant(c, k, gain)` 로 스텟 XP 즉시 지급(**XP 100 도달 시 스텟 +1 영구 상승** · 상한 99 / 하한 30 · `careerXpGrant` 기존 롤오버 규칙 그대로) → OVR 재계산 → `saveCareer()` 즉시 저장 → 결과 `{ ok, key, name, items[], pts, max, ovrBefore, ovrAfter }` 반환 및 `careerTrainLast`(세션 메모리) 보관. `trainPts === 0` 이면 `{ ok:false, reason:"훈련 기회가 없어요 — 다음 핵심 경기를 뛰면 +1 충전돼요" }` 가드(이중 차감 0).
+- **`careerHubTrainHtml(c)` 개편**
+  - 상단에 **`🏋️ 남은 훈련 기회: N / 5`** 배지(`#hb-train-pts`) + 5칸 핍(`.htp-pips i.on`) + 안내 문구(`#hb-train-pts-note`).
+  - 결과 배너 **`careerTrainResultHtml(careerTrainLast)`** (`#hb-train-result`): `"🏋️ 타격 집중 훈련 완료! 컨택 XP +60 · 파워 XP +35 · 파워 62 → 63! · 훈련 기회 1 / 5"` — 스텟 상승분은 `em.htr-lv` 골드 강조, 등장 팝 애니메이션 `@keyframes htr-pop`.
+  - 훈련 카드 5개를 `.hb-train-cell` 래퍼로 감싸 각 카드마다 기존 선택 버튼 `.hb-train-opt` + **`🏋️ 훈련 실행 (-1회)`** 버튼 `.hb-train-run[data-run]` 배치. `trainPts === 0` 이면 5개 모두 `disabled` + 비활성 스타일.
+  - 이번 시즌 훈련 계획의 스텟 미리보기에 **XP 미니 게이지**(`.htp-xpbar` · `careerXpGauge` 0~99%) 추가 — 실행 직후 즉시 갱신.
+  - `renderCareerHub()` 에서 `.hb-train-run` 클릭 바인딩(`careerTrainExecute` → `playSound("nice")` → `renderCareerHub()`), `.hb-train-opt` 선택 바인딩은 그대로.
+- **탭 숫자 뱃지** — `index.html` `#hub-tab-train` 안에 `<b class="hub-tab-badge hidden" id="hub-train-badge">` · `careerHubTopHtml` 에서 `trainPts > 0` 이면 숫자 표시(빨간 pill) · 0이면 `hidden`.
+
+### 3) CSS — `assets/styles.css`
+- `.hub-tab-badge`(탭 숫자 pill) · `.hb-train-cell` · `.hb-train-run`(골드 버튼 / disabled 회색) · `.hb-train-pts` · `.htp-badge` · `.htp-pips` · `.htp-note(.empty)` · `.hb-train-result` · `.htr-head/.htr-items/.htr-it/.htr-lv/.htr-pts` · `.hb-train-preview .htp-xpbar` + `@keyframes htr-pop`.
+- 데스크톱(`min-width:900px`) 확대 사이즈 · 가로 폰(`max-height:480px`) 압축 블록을 파일 끝에 추가(훈련 그리드 gap·버튼·미리보기 3열·긴 설명문 `.htn-direct` 숨김·등급표 숨김) → **가로 폰에서 카드 내부 잘림 0**(기존 `.hb-train-plan` 52px 넘침도 함께 해소).
+- `.hb-train-pts` 는 flex-wrap 으로 390px 세로에서도 배지·핍·안내 1줄 안에 들어감.
+
+### 4) 테스트 훅 · 패치노트 · 문서 · 검증
+- **`engine/test-hooks.js`** — `__BB.train25` (`pts/max/start/exec/gain/earn/last/resetLast/note/html/badge/row/resultBox/runBtns`) + `__BB.career.trainPts/trainExec/trainGain`.
+- `data/patch-notes.js` v0.24 추가(v0.23 `latest:false`, 7개 항목) · `index.html` 타이틀 버튼/부제 `v0.24` · `ARCHITECTURE.md` 15장(이 문서).
+- 검증: `python3 /workspace/tmp/task25/verify25.py` → **74 OK / 0 FAIL** — 새 커리어 `trainPts=2`·탭 뱃지 '2'·상단 배지 '2 / 5'·핍 2/5 · 옛 세이브 마이그레이션 2 · 클램프 0~5 · XP 규칙(야수·투수 전 항목) · 실제 DOM 클릭 `trainPts 2→1`·컨택 XP 10→70·파워 90→125 롤오버(파워 62→63)·결과 배너·미니 게이지[70,25,0…]·`training='hit'` 자동 선택·localStorage 즉시 저장·새로고침 후 유지 · `trainPts=0` 버튼 5개 disabled·안내 문구·뱃지 숨김·직접 호출 가드·중복 차감 0 · 고교/KBO/MLB 경기 종료 +1·상한 5 클램프·상한에서 +0·KBO 자동 시뮬 17경기 미충전·결과 카드 `🏋️ 훈련 포인트 +1 (3/5)` · 실제 settle `growth.con.bonus=2`(컨택 60→67)·`trainingGrowth` 비교 · 3뷰포트 겹침/잘림/카드 내부 잘림 0 · pageerrors 0 · consoleErrors 0.
+- 스크린샷 `/workspace/tmp/task25/shots/`: `train_tab_1280.png`(배지 2 · 미선택) · `train_done_1280.png`(결과 배너 · 파워 62→63) · `train_empty_390.png`(0회 · 버튼 비활성 · 주력 57→58) · `train_tab_land.png` · `train_done_land.png`.
+- 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task24/verify24.py` 83 OK / 4 FAIL(v0.23 버전 문자열·패치노트 단언만 — v0.24 범프로 인한 예상된 것) · esprima 24파일 ALL OK.
+- 백업: `/workspace/backups/baseball-3d_before_25th/` · git tag `v0.23-before-25th` (986a7d8).

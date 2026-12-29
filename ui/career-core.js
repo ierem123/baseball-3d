@@ -50,6 +50,9 @@ const CAREER_MLB_GRADES = ["S", "A"];                                         //
 const CAREER_HS_YEARS = 3;                                                    // 9차: 고교 3년제(1학년 → 2학년 → 3학년 졸업 KBO 드래프트) · 고교는 이적 없음
 const CAREER_MLB_SEASON = 5;                                                  // MLB는 5경기마다 1년(연차) 결산
 const CAREER_MAX_HISTORY = 12;
+// ── 25차: 훈련 포인트(집중 훈련 직접 실행 횟수) — 새 커리어 2 · 직접 뛴 경기 1판마다 +1 · 최대 5 보유 ──
+const CAREER_TRAIN_START = 2, CAREER_TRAIN_MAX = 5;
+const CAREER_TRAIN_XP_MAIN = 60, CAREER_TRAIN_XP_SUB = 35, CAREER_TRAIN_XP_BAL = 25;   // 특화 주 스텟 +60 · 부 스텟 +35 · 균형 성장 각 +25
 
 
 function careerClub(id) {
@@ -87,7 +90,8 @@ function newCareer(name, pos, club) {
     skills: { kneelThrowUnlocked: false }, kneelThrowProg: 0, kneelTrainSessions: 1,
     popularity: 50, chemistry: 50, rings: [], postHistory: [], postStats: zeroCareerStats(), postseason: null, interviews: {},
     community: [], commFlags: [], standings: null, streak: { type: null, n: 0 }, lastGame: null,
-    xp: {} };   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
+    xp: {},   // 20차: 스텟별 실시간 XP 게이지(0~100) — 100 도달 시 스텟 +1
+    trainPts: CAREER_TRAIN_START };   // 25차: 집중 훈련 직접 실행 횟수(시작 2 · 경기 1판마다 +1 · 최대 5)
 }
 function careerSanitize(c) {
   if (!c || typeof c !== "object" || !c.active || !CAREER_LEAGUES[c.league]) return null;
@@ -177,6 +181,9 @@ function careerSanitize(c) {
   // 20차: 스텟별 XP 게이지(0~100) 마이그레이션
   if (!c.xp || typeof c.xp !== "object") c.xp = {};
   for (const xk in c.xp) { const xv = Number(c.xp[xk]); c.xp[xk] = (isFinite(xv) && xv > 0) ? Math.min(99, Math.floor(xv)) : 0; }
+  // 25차: 훈련 포인트 마이그레이션 — 옛 세이브에도 시작 2회 지급
+  if (c.trainPts == null || !isFinite(Number(c.trainPts))) c.trainPts = CAREER_TRAIN_START;
+  c.trainPts = clamp(Math.floor(Number(c.trainPts) || 0), 0, CAREER_TRAIN_MAX);
   c.v = 2;
   return c;
 }
@@ -574,9 +581,10 @@ function careerApplyGame(result) {
   }
   c.games = (c.games || 0) + 1;
   careerKneelEarnSession(c, 1);   // 18차: 경기를 직접 뛰면 특수 기술 훈련 슬롯 +1
+  const trainEarn = careerTrainEarnPt(c, 1);   // 25차: 직접 뛴 경기 1판마다 훈련 포인트 +1 (최대 5)
   careerAddStats(c.season, gs); careerAddStats(c.total, gs);
   if (typeof careerRecordSeasonResult === "function") careerRecordSeasonResult(c, result, gameNo);   // 6차: 순위표·일정·연승연패 갱신
-  const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null };
+  const out = { from: c.league, pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "pending", goalsNew: [], seasonEnd: false, chosen: null, trainPts: trainEarn };
   if (!isP && S.hl && S.hl.bat) {   // 7차: 경기 결과 카드용 내 타격 성적 + 하이라이트 요약
     out.bat = { pa: S.hl.bat.pa || 0, ab: gs.ab, h: gs.h, b2: gs.b2, b3: gs.b3, hr: gs.hr, rbi: gs.rbi, bb: gs.bb, so: gs.so };
     out.hl = { innings: S.hl.innings, batPlan: S.hl.batPlan, batDone: S.hl.batDone, fieldPlan: S.hl.fieldPlan, fieldDone: S.hl.fieldDone };
@@ -806,9 +814,10 @@ function careerApplyPostseasonGame(result) {
   if (!c.postStats) c.postStats = zeroCareerStats();
   careerAddStats(c.postStats, gs);
   careerKneelEarnSession(c, 2);   // 가을야구 경기는 특수 훈련 슬롯 +2
+  const trainEarn = careerTrainEarnPt(c, 1);   // 25차: 가을야구 직접 경기도 훈련 포인트 +1
   const res = result === "draw" ? "무" : ((result === "win" || result === "walkoff") ? "승" : "패");
   const scoreTxt = (S.runs.home || 0) + ":" + (S.runs.away || 0);
-  const out = { postseason: true, from: "kbo", pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "postseason",
+  const out = { postseason: true, from: "kbo", pos: c.pos, name: c.name, club: c.club, isP: isP, gs: gs, result: result, verdict: "postseason", trainPts: trainEarn,
     stage: s.stage, stageName: s.name, short: s.short, gameNo: s.gameNo, oppId: s.oppId, oppName: careerClubName(s.oppId), oppShort: careerClubShort(s.oppId),
     best: s.best, myW: s.myW, oppW: s.oppW, score: scoreTxt, draw: res === "무", seriesOver: false, seriesWon: false, eliminated: false, champ: false,
     postseasonOver: false, seasonEnd: false, chosen: null, goalsNew: [], year: c.year || 1, settleOnly: false, seed: ps.seed };
@@ -866,6 +875,20 @@ function careerKneelEarnSession(c, n) {
   if (!c) return;
   c.kneelTrainSessions = clamp(Math.floor(Number(c.kneelTrainSessions) || 0) + (n || 1), 0, 9);
 }
+// ── 25차: 훈련 포인트(집중 훈련 직접 실행 횟수) ───────────────────
+function careerTrainPts(c) {
+  c = c || career; if (!c) return 0;
+  return clamp(Math.floor(Number(c.trainPts == null ? CAREER_TRAIN_START : c.trainPts) || 0), 0, CAREER_TRAIN_MAX);
+}
+function careerTrainEarnPt(c, n) {
+  c = c || career; if (!c) return { before: 0, after: 0, gained: 0, capped: false };
+  const before = careerTrainPts(c);
+  const add = Math.max(0, Math.floor(Number(n == null ? 1 : n) || 0));
+  const after = clamp(before + add, 0, CAREER_TRAIN_MAX);
+  c.trainPts = after;
+  return { before: before, after: after, gained: after - before, capped: after >= CAREER_TRAIN_MAX };
+}
+function careerTrainPtsNote(pts) { return pts > 0 ? "핵심 경기 1판마다 +1 충전" : "다음 핵심 경기를 뛰면 +1 충전돼요"; }
 function careerKneelTrain(c) {
   c = c || career; if (!c) return { ok: false, reason: "커리어 없음" };
   const k = careerKneelState(c);
@@ -1071,6 +1094,7 @@ function showCareerResult() {
       }
     }
   }
+  if (o.trainPts && o.trainPts.gained > 0) tip += " · 🏋️ 훈련 포인트 +" + o.trainPts.gained + " (" + o.trainPts.after + "/" + CAREER_TRAIN_MAX + ")";
   $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
   const rq = $cr("cr-reqs");
   if (o.reqs) rq.innerHTML = o.reqs.map(reqRowHtml).join("");
@@ -1141,6 +1165,7 @@ function showPostseasonResultCard(o) {
   }
   const evEl = $cr("cr-eval"); if (evEl) evEl.classList.add("hidden");
   const clEl = $cr("cr-club"); if (clEl) clEl.classList.add("hidden");
+  if (o.trainPts && o.trainPts.gained > 0) tip += " · 🏋️ 훈련 포인트 +" + o.trainPts.gained + " (" + o.trainPts.after + "/" + CAREER_TRAIN_MAX + ")";
   $cr("cr-verdict").textContent = tip; $cr("cr-verdict").className = "cr-verdict" + vcls;
   const rq = $cr("cr-reqs");
   rq.innerHTML = (o.seriesLog || []).map((t) => `<div class="ps-logrow">${commEsc(t)}</div>`).join("");
