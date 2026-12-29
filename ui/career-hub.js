@@ -286,6 +286,8 @@ function careerHubTopHtml(c) {
   const hsDisp = (c.league === "hs") ? (c.pending && c.pending.from === "hs" ? { year: c.pending.year, league: "hs" } : c) : null;
   set("hub-meta", c.pos + " · " + careerAge(c) + "세 · " + (hsDisp ? careerHsLabel(hsDisp) : careerStageText(c)));
   set("hub-league", c.league === "hs" ? careerHsShortLabel(hsDisp) : L.short);
+  // 24차: 커리어 허브 헤더 — 현재 리그 수비 난이도 단계(고교 · 쉬움 / KBO · 보통 / MLB · 어려움)
+  { const dfc = $("hub-def-chip"); if (dfc && typeof rttsDefenseTierText === "function") dfc.textContent = "🧤 수비 난이도 " + rttsDefenseTierText(c.league); }
   set("hub-ovr", String(ovr));
   const ogEl = $("hub-ovr-grade"); if (ogEl) { ogEl.textContent = og; ogEl.className = "g-" + og.toLowerCase(); }
   const mc = $("hub-mil-chip"); if (mc) { mc.textContent = careerMilLabel(c); mc.className = "hub-chip hub-mil-chip " + careerMilChipClass(c); }
@@ -335,6 +337,9 @@ function careerNextCardHtml(c) {
   const ticker = latestPost ? `<button class="hbn-ticker" id="hbn-ticker" type="button" data-tab="comm"><span class="hb-src s-${latestPost.srcCls || "mp"}">${commEsc(latestPost.src)}</span><span class="tick-t">${commEsc(latestPost.title)}</span><span class="tick-go">›</span></button>` : "";
   const rosterCount = (typeof careerKboRosterCounts === "function" && c.league === "kbo") ? careerKboRosterCounts(c.club).total : 0;
   const ringTxt = (c.rings && c.rings.length) ? `<span class="hbn-ring">🏆 우승 ×${c.rings.length}</span>` : "";
+  // 24차: 홈 매치업 카드 — 이 경기에 적용되는 수비 난이도 배지(리그가 올라갈수록 좁아짐)
+  const defTier = (typeof rttsDefenseTierText === "function") ? rttsDefenseTierText(c.league) : "";
+  const defRow = defTier ? `<div class="hbn-def-row"><span class="hbn-def" id="hbn-def-chip" title="리그가 올라갈수록 포구 반경이 좁아지고 정밀 송구 조준 시간·존이 짧아집니다">🧤 수비 난이도 <b>${commEsc(defTier)}</b></span></div>` : "";
   return `<div class="hub-card wide hb-next${isPost ? " post" : ""}" id="hub-next-card" style="--club:${color};--opp:${opp}">` +
     `<div class="hbn-top">` +
       `<div class="hbn-l"><span class="hbn-tag">${isPost ? "🔥 가을야구" : "다음 경기"} · ${isPost ? (commEsc(ng.short) + " " + ng.gameNo + "차전") : (ng.no + "차전 / " + ng.total)}</span>${keyBadge}${stadBadge}${ringTxt}</div>` +
@@ -353,7 +358,7 @@ function careerNextCardHtml(c) {
         `${rosterCount ? `<button class="hbn-roster" id="hub-roster-link" type="button">👥 선수단 ${rosterCount}명 ›</button>` : ""}` +
         `${stadBadgeSmall}` +
       `</div>` +
-    `</div>` + ticker +
+    `</div>` + defRow + ticker +
   `</div>`;
 }
 function careerHubHomeHtml(c) {

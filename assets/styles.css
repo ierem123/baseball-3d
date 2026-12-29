@@ -1189,7 +1189,7 @@ body.hub-open .title-screen, body.hub-open .title-panel { display: none !importa
 .hub-name { font-size: 15px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
 .hub-meta { font-size: 10px; font-weight: 800; color: #b9cde0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hub-league { flex: none; font-size: 9px; font-weight: 900; color: #1a1203; background: var(--gold); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
-.hub-chips { display: flex; align-items: center; gap: 4px; flex: none; }
+.hub-chips { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; max-width: 100%; }   /* 24차: 수비 난이도 칩 추가 후 좁은 세로 화면에서 줄바꿈으로 넘침 방지 */
 .hub-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 800; color: #cfe3f3; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 999px; padding: 2px 7px; white-space: nowrap; line-height: 1.25; }
 .hub-chip.hub-ovr b { font-family: "Barlow Condensed", sans-serif; font-size: 16px; font-weight: 900; color: var(--gold); line-height: 1; }
 .hub-chip.hub-ovr em { font-style: normal; font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 900; border-radius: 4px; padding: 0 4px; line-height: 1.3; }
@@ -2535,6 +2535,14 @@ body.rtts-mode .rtts-toast {
 
 .rtts-precise-chip { align-self: flex-start; pointer-events: auto; font-family: "Pretendard", -apple-system, sans-serif; font-size: 9.5px; font-weight: 900; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,209,102,0.55); background: rgba(255,209,102,0.16); color: #ffe6a6; cursor: pointer; }
 .rtts-precise-chip.off { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); color: #94a3b8; }
+/* ── 24차: 리그별 수비 난이도 칩 — RTTS 인게임 상단 · 커리어 허브 헤더 · 홈 매치업 카드 ── */
+.rtts-chips { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: nowrap; align-self: flex-start; pointer-events: none; }
+.rtts-chips .rtts-precise-chip { align-self: center; flex: none; }
+.rtts-def-chip { pointer-events: none; font-family: "Pretendard", -apple-system, sans-serif; font-size: 9.5px; font-weight: 900; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(125,211,252,0.5); background: rgba(56,189,248,0.14); color: #cdeaff; white-space: nowrap; }
+.hub-chip.hub-def-chip { color: #cdeaff; border-color: rgba(125,211,252,0.5); background: rgba(56,189,248,0.14); }
+.hbn-def-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hbn-def { flex: none; font-size: 9px; font-weight: 900; color: #cdeaff; border: 1px solid rgba(125,211,252,0.45); border-radius: 999px; padding: 1px 7px; background: rgba(56,189,248,0.12); white-space: nowrap; }
+.hbn-def b { color: #fff; }
 
 /* ═══════════ 22차: 투수 플레이 대개편 — 포수 사인 · 궤적 미리보기 · 릴리스 미터 · 결과 배지 · 삼진 연출 ═══════════ */
 /* 구종 버튼: 구종명 + 무브먼트 아이콘 + 예상 구속 + 포수 사인 추천 배지 */

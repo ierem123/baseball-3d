@@ -453,3 +453,61 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - 검증: `python3 /workspace/tmp/task23/verify23.py` → **71 OK / 0 FAIL** — 데스크톱·세로·가로(실제 CDP touch)에서 단순 탭 점프 0 · 빈 공간 드래그 1:1 상대 이동(Δpx = 손가락 이동 px) · 손 뗀 뒤 유지 · 존 중앙→유인구 바깥 한 번의 스와이프(데스크톱 81px · 세로 78px · 가로 44px, 오차 0.000pt) · 미리보기 곡선/3D aimDots/레티클/안내 필 실시간 추적 · 사인 일치 골드↔에메랄드 왕복 · UI 버튼 가드 · 게이지 탭 → 투구 결과 배지 · 타격 탭 스윙 · RTTS 투수 aim 드래그 · pageerrors 0.
 - 스크린샷 `/workspace/tmp/task23/shots/`: `pitch_drag_before.png`(변경 전 탭 방식) · `pitch_drag_after.png` · `pitch_drag_mobile_port.png` · `pitch_drag_mobile_land.png` · `pitch_drag_before_{desk,port,land}.png`.
 - 백업: `/workspace/backups/baseball-3d_before_23rd/` · git tag `v0.21-before-23rd` (0a376ad).
+
+---
+
+## 14. 24차 — 커리어 리그별 수비 난이도 단계화 (고교 쉬움 → KBO 보통 → MLB 어려움, v0.23)
+
+새 파일 없음(기존 모듈 확장). 로드 순서·파일 목록 변화 0.
+유진님 원문: **"친구의 평으로는 수비가 어렵다는 평이 있음"** · **"커리어 모드에서 그 리그 올라갈수록 어렵게 하자 고등학교는 좀 쉽게!"**
+추가 요구: **"다이빙이 좀 더 효율적이면 좋겠어 더 어렵잖아"** · **"유격수 같은 데서 플라잉 아웃이 너무 쉬운걸 많이 주진 않았으면 좋겠어 좀 가끔 조금 멀리 있어서 거기까지 뛰어 가야지 잡을 수 있는 어려운 플라잉 아웃만 줬으면해"**
+정정: **"일어나는 시간은 나쁘지 않은 것 같은데"** → 다이빙 기상 시간은 기존 0.96초(fld 연동 0.85~1.10초) 그대로 유지.
+
+### 1) 단일 헬퍼 `rttsDefenseTuning()` — `engine/rtts-defense.js`
+- **`RTTS_DEF_TUNE`** 표 하나가 포구 반경 · 정밀 송구 시간/존 · 조준 속도/시작 반경을 전부 결정한다(매직넘버 분산 0).
+
+| 리그 | 일반 | 파울 | 다이빙 공중 | 다이빙 땅볼 | 조준 시간 | PERFECT / GOOD / OK | 조준 속도 |
+|---|---|---|---|---|---|---|---|
+| `hs` 고교 · 쉬움 | 1.55m | 1.40m | **2.85m** | **2.70m** | **1.65s** | **0.30 / 0.68 / 0.96** | 1.05 |
+| `kbo` KBO · 보통 | 1.20m | 1.10m | **2.60m** | **2.45m** | **1.25s** | **0.24 / 0.60 / 0.88** | 1.28 |
+| `mlb` MLB · 어려움 | 1.00m | 0.92m | **2.40m** | **2.25m** | **0.95s** | **0.18 / 0.52 / 0.82** | 1.50 |
+
+- **`rttsDefenseLeagueKey()`** — `S.careerOn && S.career.league` 이면 그 리그, 아니면 **`kbo`(보통) = '바로 한 판' 기본값**. `rttsDefenseTuning(leagueKey)` 는 명시 리그 키도 받는다(허브 UI가 `c.league` 로 호출). `rttsDefenseTierText()` → `"고교 · 쉬움" / "KBO · 보통" / "MLB · 어려움"`.
+- **`rttsTryField`** — 공중: `diving ? diveAirR : (파울 ? foulCatchR : catchR)` · 땅볼: `diving ? diveGroundR : catchR` (모두 `× careerStatMul("fld")`). 18차 현실화 반경을 리그별로 단계화.
+- **중요 보존** — `rttsAssistTarget()` 은 `return null` 100% 유지(손 떼면 0.000m 정지). 난이도는 오직 **포구 반경 + 정밀 송구 여유**로만 조절한다.
+
+### 2) 정밀 송구 — 리그별 시간·존·감도
+- `rttsAimBegin`: `dur = T.aimDur`, 시작 반경 `T.startR0~T.startR1`(0.72~0.94, 골드 존 바깥). `PRECISE_THROW_DUR/SPEED` 상수 제거(튜닝으로 일원화), 슬로우 모션 `PRECISE_THROW_TS = 0.27` 유지.
+- `rttsAimGradeOf(r)`: `r ≤ T.perfect ? perfect : r ≤ T.good ? good : r ≤ T.ok ? ok : miss`.
+- `rttsAimAccuracy`: `acc = clamp(1 − (r − 0.6·T.perfect)/(1.15 − 0.6·T.perfect), 0.05, 1)`.
+- `rttsAimTick`: 조준 이동 `spd = T.aimSpeed` (고교 완화 1.05 → MLB 1.50).
+
+### 3) 레티클 존 렌더링 — `engine/scene-sync.js` `drawFxOverlay`
+- **`aimColStops()` / `aimColAt(r)`** — 색 경계가 `T.perfect / T.good / T.ok` 에 비례해 이동(고교 골드 넓고 OK 레드 구간 좁음 · MLB 골드 좁고 OK 바깥 레드 구간 넓음).
+- 레티클 링: 골드 존 `zP`(후광 1.5×zP · 내부 링 1.225×zP) · GOOD 링 `zG` · **OK 링 `zO`**(악송구 시작 한계선, 벗어나면 레드 펄스) · 바깥 최대 한계 `1.0`. 픽셀 실측: hs 골드 0.30·GOOD 0.67·OK 0.95 / kbo 0.23·0.60·0.88 / mlb 0.17·0.52·0.82 (R=74.3px, 오차 ≤0.01).
+
+### 4) 다이빙 효율 상향 — `engine/rtts-defense.js`
+- **`rttsDiveAutoDir(ent)`** — 무입력·약입력(`u.mag ≤ 0.25`)이면 공중은 **낙구 예측점(`rttsPredictPoint`)**, 땅볼은 예측 요격점 방향으로 자동 돌진(0.45m 이내면 공 실제 방향, 0.25m 이내면 선수 yaw). 강한 조이스틱 입력(>0.25)은 입력 방향 그대로(자동 방향 덮어씀).
+- **`RTTS_DIVE_DUR = 0.66` · `RTTS_DIVE_LUNGE_OF = 13.4` · `RTTS_DIVE_LUNGE_IF = 14.0`** (기존 9.2 / 9.6 → ×1.45). 같은 슬라이드 구간에서 다이빙 이동 거리 실측 **약 2.2m → 3.18m**.
+- 다이빙 포구 반경을 일반 대비 **+1.17~1.40m** 로 확대(위 표) → 같은 시점 달리기 대비 1.2~1.8m 더 먼 타구까지 도달. 실측: CF 깊은 뜬공에서 달리기만(무입력) 2.5m·4.0m 모두 못 잡음 → 무입력 다이빙은 4.0m 포구 성공(hs·kbo·mlb 모두), 6.0m 는 실패.
+- **기상 시간 변경 없음** — `RTTS_GETUP_BASE = 0.96 / MIN 0.85 / MAX 1.10` 그대로. 다이빙 포구 직후 선입력 송구는 `S.rttsPending=1` 로 버퍼 → 기상 종료(`rttsFinishGetup`) 후 `windup` 자동 시작(실측 기상 0.94초 샘플 → 0.95초 후 windup).
+
+### 5) 내야(SS/2B/3B) 쉬운 뜬공 축소 · 원거리/텍사스 뜬공 강화 — `engine/rtts-chance-highlight.js`
+- `rttsRollChance()` 내야 분기: `chasePos = pos !== "1B"` 인 SS·2B·3B 는 **텍사스 19% → 42%** (`r < 0.42`) · **팝플라이 17% → 4%** · 병살/피벗 13%(r 0.42~0.55, SS·2B 피벗 7% · DP 6%) · 땅볼 r<0.68 · 하드 r<0.82 · 라이너 r<0.96. 1루수는 기존 분포 그대로(팝 17% · 땅볼 54% · 병살 33%).
+- `rttsChanceAccept` texas 분기: **`d0 = hypot(sh.x − me.x, sh.z − me.z)` 가 4.6~11.5m** 일 때만 채택(출발 위치에서 실제로 달리거나 다이빙해야 닿는 거리). 기존 `dz 1.0~16.5` · `|dx| ≤ 10.5` · `ac.d ≤ 12.5` · `ac.d+0.5 ≤ second` 유지.
+- `rttsChanceBall` texas: **`c.exit /= leaguePowerMul()`** 보정 — 리그 파워 배율과 무관하게 모든 리그에서 낙하 4.6~11.5m(평균 ~8.5m) 유지. 채움 시도 160→280.
+- 실측: SS 뜬공 찬스 20회 표본 hs 0/20 근거리(원거리 20/20) · kbo 1/20(19/20) · mlb 2/20(18/20), null 0. 텍사스 낙하 전부 4.6~11.5m.
+
+### 6) UI 표시 — 커리어 허브 헤더 · 홈 매치업 · RTTS 인게임 칩
+- **`index.html`** — `rtts-bar` 안에 `.rtts-chips`(정밀 송구 토글 + `#rtts-def-chip`) · `hub-chips` 맨 앞 `#hub-def-chip` · 타이틀 버튼/패치노트 부제 `v0.23`.
+- **`assets/styles.css`** — `.rtts-chips` / `.rtts-def-chip` / `.hub-chip.hub-def-chip` / `.hbn-def-row·.hbn-def` 추가, `.hub-chips` 에 `flex-wrap: wrap; max-width: 100%`(세로 390·360px에서 칩 추가로 허브 밖으로 넘치던 것 방지).
+- **`engine/rtts-defense.js` `syncRttsDefChip()`** — `updateRttsHUD` 에서 호출, `"🧤 수비 난이도 " + rttsDefenseTierText()`.
+- **`ui/career-hub.js`** — `careerHubTopHtml` 이 `#hub-def-chip` 갱신(`rttsDefenseTierText(c.league)`), `careerNextCardHtml` 이 홈 매치업 카드에 `.hbn-def-row`(`#hbn-def-chip`) 렌더.
+
+### 7) 테스트 훅 · 패치노트 · 문서 · 검증
+- **`engine/test-hooks.js`** — `__BB.defense24` (`tuning/tuningFor/leagueKey/tierText/radii/gradeOf/Rmax/colStops/assist/chip/hubChip`).
+- `data/patch-notes.js` v0.23 추가(v0.22 `latest:false`, 7개 항목 — 다이빙 효율 상향·내야 쉬운 뜬공 축소 포함) · `index.html` 버튼/부제 v0.23 · `ARCHITECTURE.md` 14장(이 문서).
+- 검증: `python3 /workspace/tmp/task24/verify24.py` → **88 OK / 0 FAIL** — hs/kbo/mlb/quick 튜닝·단조(hs>kbo>mlb)·quick==kbo · 실제 포구 반경 경계 실측(5종 × 4모드) · 조준 시간 1.65/1.25/0.95초 실측·자동 확정·등급(r=0.25 hs PERFECT / kbo·mlb GOOD · r=0.90 hs OK / kbo·mlb MISS) · 레티클 링 픽셀 반경 일치 + hs vs mlb 교차 렌더 차이 · 무입력 다이빙 자동 방향·돌진 3.18m·4.0m 포구·6.0m 실패·강입력 방향 유지 · 유령 관성 0.000m · 기상 0.96초 유지·선입력 송구 연결 · 내야 찬스 분포(팝 4.1% · 텍사스 42%)·20회 표본 · 3뷰포트 겹침 0·pageerrors 0.
+- 스크린샷 `/workspace/tmp/task24/shots/`: `def_hs_aim_1280.png`(고교 골드 존 넓음·PERFECT) · `def_mlb_aim_1280.png`(MLB 좁음·GOOD) · `def_hs_hub_1280.png`(허브 헤더+홈 매치업 칩) · `def_kbo_rtts_land.png` · `def_hs_rtts_port.png`.
+- 회귀: `tmp/task17/verify17_fly.py` **0 FAIL** · `tmp/task23/verify23.py` 67 OK / 3 FAIL(v0.22 버전 문자열 단언만 — v0.23 범프로 인한 예상된 것) · esprima 24파일 ALL OK.
+- 백업: `/workspace/backups/baseball-3d_before_24th/` · git tag `v0.22-before-24th` (45204d9).

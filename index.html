@@ -87,8 +87,11 @@
         <button class="pos-chip" data-pos="C">C</button>
       </div>
       <div class="rtts-stat" id="rtts-stat">SS #2 박선우 · 처리 0 · 실책 0 · 병살 0</div>
-      <!-- 20차: 정밀 송구 인게임 소형 토글 -->
-      <button class="rtts-precise-chip" id="rtts-precise-toggle" type="button">🎯 정밀 송구 ON</button>
+      <!-- 20차: 정밀 송구 인게임 소형 토글 · 24차: 현재 리그 수비 난이도 칩 -->
+      <div class="rtts-chips">
+        <button class="rtts-precise-chip" id="rtts-precise-toggle" type="button">🎯 정밀 송구 ON</button>
+        <span class="rtts-def-chip" id="rtts-def-chip">🧤 수비 난이도 KBO · 보통</span>
+      </div>
     </div>
 
     </div>
@@ -346,13 +349,13 @@
     </div>
 
     <!-- 14차: 타이틀 구석 초소형 패치노트 버튼 (flex 흐름 — 메뉴 아래 오른쪽 구석) -->
-    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.22</span><span class="tpb-dot">·</span>패치노트</button>
+    <button class="title-patch-btn" id="title-patch-btn" type="button" aria-label="패치노트 열기"><span class="tpb-ver">v0.23</span><span class="tpb-dot">·</span>패치노트</button>
 
     <!-- 14차: 전체 개발 히스토리 모달 (최신순 · 다크 글래스) -->
     <div id="patch-notes-modal" role="dialog" aria-modal="true" aria-label="패치노트">
       <div class="pn-card">
         <div class="pn-head">
-          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.22</small></div>
+          <div class="pn-title">패치노트<small>KBO 야구 3D · 전체 개발 히스토리 v0.1 → v0.23</small></div>
           <button class="pn-x" id="pn-close-btn" type="button" aria-label="패치노트 닫기">✕</button>
         </div>
         <div class="pn-list" id="pn-list"></div>
@@ -372,6 +375,7 @@
           <span class="hub-league" id="hub-league">고교</span>
         </div>
         <div class="hub-chips">
+          <span class="hub-chip hub-def-chip" id="hub-def-chip">🧤 수비 난이도 고교 · 쉬움</span>
           <span class="hub-chip hub-ovr">OVR <b id="hub-ovr">57</b><em id="hub-ovr-grade" class="g-d">D</em></span>
           <span class="hub-chip hub-mil-chip mil-none" id="hub-mil-chip">미필</span>
           <span class="hub-chip hub-sal">연봉 <b id="hub-salary">—</b></span>

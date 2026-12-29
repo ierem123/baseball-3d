@@ -24,6 +24,37 @@ let rttsHudPrev = { skip: null, pend: -1, dp: null, cool: null, toast: "", ap: 0
 let rttsCardOpen = false;
 const rttsThrowBtns = {};
 
+// ═════════════════════════════════════════════════════════════
+// 24차: 커리어 리그별 수비 난이도 단계화 — 고교(쉬움) → KBO(보통) → MLB(어려움)
+//   · 단일 헬퍼 rttsDefenseTuning() 이 포구 반경 · 정밀 송구 시간/존 · 조준 감도를 전부 결정한다(매직넘버 분산 0)
+//   · 커리어(S.careerOn && S.career.league)에서만 리그 배율 적용 · '바로 한 판'(!S.careerOn)은 KBO(보통) 기본값
+//   · 18차에서 제거한 유령 자동 끌어당김(rttsAssistTarget → null)은 그대로 유지 — 난이도는 오직 포구 반경 + 정밀 송구 여유로만 조절
+// ═════════════════════════════════════════════════════════════
+const RTTS_DEF_TUNE = {
+  //              포구 반경(m)          정밀 송구 — 조준 시간(s) · 존 경계(조준 반경 r: 0~1.15) · 조준 속도 · 시작 반경
+  // 24차 추가(유진님 "다이빙이 좀 더 효율적이면 좋겠어 더 어렵잖아"): 다이빙 반경을 일반 대비 시원하게(+1.17~1.40m) — 다이빙이 진짜 더 멀리 잡는다
+  hs:  { key: "hs",  label: "고교", tier: "쉬움",   catchR: 1.55, foulCatchR: 1.40, diveAirR: 2.85, diveGroundR: 2.70, aimDur: 1.65, perfect: 0.30, good: 0.68, ok: 0.96, aimSpeed: 1.05, startR0: 0.72, startR1: 0.88 },
+  kbo: { key: "kbo", label: "KBO",  tier: "보통",   catchR: 1.20, foulCatchR: 1.10, diveAirR: 2.60, diveGroundR: 2.45, aimDur: 1.25, perfect: 0.24, good: 0.60, ok: 0.88, aimSpeed: 1.28, startR0: 0.76, startR1: 0.90 },
+  mlb: { key: "mlb", label: "MLB",  tier: "어려움", catchR: 1.00, foulCatchR: 0.92, diveAirR: 2.40, diveGroundR: 2.25, aimDur: 0.95, perfect: 0.18, good: 0.52, ok: 0.82, aimSpeed: 1.50, startR0: 0.78, startR1: 0.94 }
+};
+function rttsDefenseLeagueKey() {
+  if (S.careerOn && S.career && S.career.league && RTTS_DEF_TUNE[S.career.league]) return S.career.league;
+  return "kbo";   // 바로 한 판 = KBO(보통) 기본
+}
+function rttsDefenseTuning(leagueKey) {
+  const k = (leagueKey && RTTS_DEF_TUNE[leagueKey]) ? leagueKey : rttsDefenseLeagueKey();
+  return RTTS_DEF_TUNE[k];
+}
+function rttsDefenseTierText(leagueKey) {
+  const T = rttsDefenseTuning(leagueKey);
+  return T.label + " · " + T.tier;
+}
+function syncRttsDefChip() {
+  if (typeof document === "undefined" || !document.getElementById) return;
+  const el = document.getElementById("rtts-def-chip");
+  if (el) el.textContent = "🧤 수비 난이도 " + rttsDefenseTierText();
+}
+
 function isRttsP() { return S.mode === "rtts" && S.rttsPos === "P"; }
 function isPitchCtrl() { return S.mode === "pitch" || isRttsP(); }
 function pitchDockVisible() {
@@ -328,6 +359,7 @@ function updateRttsHUD() {
   if (ui.rttsPad) ui.rttsPad.classList.toggle("hidden", !on || (isRttsP() && pitchDockVisible()));
   if (ui.rttsSkip) { if (!on) ui.rttsSkip.classList.add("hidden"); }
   if (!on) { if (ui.rttsToast) { ui.rttsToast.classList.remove("show"); rttsToastUntil = 0; } return; }
+  syncRttsDefChip();   // 24차: 인게임 수비 난이도 칩(고교 · 쉬움 / KBO · 보통 / MLB · 어려움)
   const info = rttsPlayerInfo();
   const st = S.rttsStats || { chances: 0, errors: 0, dp: 0 };
   if (ui.rttsStat) {
@@ -517,6 +549,25 @@ function rttsStepCatcher(dt) {
   if (c._rttsMove) c.runPh = (c.runPh || 0) + dt * clamp(3.6 + Math.hypot(c.vx, c.vz) * 1.15, 4.4, 10.2);
   c.tx = c.x + c.vx * 0.25; c.tz = c.z + c.vz * 0.25;
 }
+// 24차: 무입력·약입력 다이빙의 자동 돌진 방향 — 공(공중은 낙구 예측점 · 땅볼은 예측 요격점) 방향으로 날아가 허공 다이빙을 줄인다
+function rttsDiveAutoDir(ent) {
+  let tx = null, tz = null;
+  const play = S.play;
+  if (play && play.kind === "hit" && (play.stage === "air" || play.stage === "ground")) {
+    let p = null;
+    try { p = rttsPredictPoint(); } catch (e) { p = null; }
+    if (p && isFinite(p.x) && isFinite(p.z)) { tx = p.x; tz = p.z; }
+  }
+  let dx = (tx != null ? tx - ent.x : S.ball.x - ent.x), dz = (tz != null ? tz - ent.z : S.ball.z - ent.z);
+  let l = Math.hypot(dx, dz);
+  if (l < 0.45) { dx = S.ball.x - ent.x; dz = S.ball.z - ent.z; l = Math.hypot(dx, dz); }   // 이미 도착점 위면 공 실제 (x,z) 방향
+  if (l < 0.25) { dx = Math.sin(ent.yaw || 0); dz = Math.cos(ent.yaw || 0); l = 1; }
+  return { x: dx / l, z: dz / l };
+}
+const RTTS_DIVE_DUR = 0.66;
+// 24차: 다이빙 돌진 상향 — 초기 속도 ×1.45 (외야 9.2→13.4 · 내야 9.6→14.0 m/s)
+//   같은 다이빙 시간(0.62 슬라이드 구간)에 이동 거리 약 2.2m → 3.1~3.2m (+약 1.0m) · 다이빙 포구 반경도 일반 대비 +1.17~1.40m
+const RTTS_DIVE_LUNGE_OF = 13.4, RTTS_DIVE_LUNGE_IF = 14.0;
 function rttsDive() {
   if (S.mode !== "rtts" || S.paused) return;
   const play = S.play;
@@ -526,17 +577,13 @@ function rttsDive() {
   if (ent.diveT > 0 || S.t < (S.rttsDiveCd || 0) || play.holder === idx) return;
   const u = rttsInputVec();
   let dx, dz;
-  if (u.mag > 0.12) { dx = u.x; dz = u.z; }
-  else {
-    const bx = S.ball.x - ent.x, bz = S.ball.z - ent.z; const bl = Math.hypot(bx, bz);
-    if (bl > 0.35) { dx = bx / bl; dz = bz / bl; }
-    else { dx = Math.sin(ent.yaw || 0); dz = Math.cos(ent.yaw || 0); }
-  }
+  if (u.mag > 0.25) { dx = u.x; dz = u.z; }   // 24차: 약입력(<=0.25)은 무입력에 가깝다고 보고 자동 방향 사용
+  else { const a = rttsDiveAutoDir(ent); dx = a.x; dz = a.z; }
   const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-  const dur = 0.66;
+  const dur = RTTS_DIVE_DUR;
   ent.diveDur = dur; ent.diveT = dur; ent.diveYaw = Math.atan2(dx, dz); ent._rttsGetUp = 0; ent._rttsGetUpDur = 0; ent._diveRecover = null; S.rttsWasDiving = false;
   const _fldMul = careerStatMul("fld");   // 5차: 커리어 수비력(다이빙 거리·회복)
-  const lunge = (idx >= 4 && idx <= 6 ? 9.2 : 9.6) * _fldMul;
+  const lunge = (idx >= 4 && idx <= 6 ? RTTS_DIVE_LUNGE_OF : RTTS_DIVE_LUNGE_IF) * _fldMul;
   ent.diveVx = dx * lunge; ent.diveVz = dz * lunge;
   ent._rttsMove = false;
   S.rttsDiveCd = S.t + dur + rttsGetupDur();   // 다이빙 쿨다운 = 다이빙 + 현실적인 기상 시간(기상이 끝날 때까지 다시 다이빙 불가)
@@ -662,8 +709,9 @@ function rttsTryField(play, b, pbx, pby, pbz) {
     if (b.y > 2.45 || b.y < 0.02) return;
     if (play.t <= (play.reaction || 0.24) * 0.4) return;
     const diving = ent.diveT > 0;
-    // 18차: 일반(걸어서/뛰어서) 포구 반경을 실제 글러브 리치(≈1.05m)로 현실화 — 멀리 떨어진 타구는 진짜 다이빙해야만 잡힌다 (다이빙 2.35m ≈ 2.24배)
-    const rad = (diving ? 2.35 : (isFoulBall ? 0.95 : 1.05)) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
+    // 24차: 리그별 포구 반경(고교 1.55 / KBO 1.20 / MLB 1.00 · 파울 1.40/1.10/0.92 · 다이빙 2.85/2.60/2.40) — 18차 현실화를 리그별로 단계화 + 다이빙 보상 강화
+    const _dt = rttsDefenseTuning();
+    const rad = (diving ? _dt.diveAirR : (isFoulBall ? _dt.foulCatchR : _dt.catchR)) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
     let hit = false;
     for (let s = 1; s <= 5 && !hit; s++) {
       const fr = s / 5;
@@ -681,8 +729,9 @@ function rttsTryField(play, b, pbx, pby, pbz) {
   } else if (play.stage === "ground") {
     if (b.y >= 1.35) return;
     const diving = ent.diveT > 0;
-    // 18차: 땅볼도 일반 포구 1.05m(다이빙 2.2m) — 걸어서 잡는 범위 축소, 다이빙 가치 복원
-    const rad = (diving ? 2.2 : 1.05) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
+    // 24차: 땅볼도 리그별 포구 반경(일반 1.55/1.20/1.00 · 다이빙 2.70/2.45/2.25)
+    const _dt = rttsDefenseTuning();
+    const rad = (diving ? _dt.diveGroundR : _dt.catchR) * careerStatMul("fld");   // 5차: 커리어 수비력(포구 범위)
     const dxS = b.x - pbx, dzS = b.z - pbz; const l2 = dxS * dxS + dzS * dzS || 1e-6;
     const u = clamp(((ent.x - pbx) * dxS + (ent.z - pbz) * dzS) / l2, 0, 1);
     const px2 = pbx + dxS * u, pz2 = pbz + dzS * u;
@@ -962,15 +1011,14 @@ function rttsThrowInput(base) {
 }
 // ═════════════════════════════════════════════════════════════
 // 20차: 더쇼(MLB The Show) 스타일 정밀 송구 — 슬로우 모션 + 조준 레티클 + ON/OFF
-//   · ON: 공을 잡고 1/2/3/홈 송구 버튼을 누르면 약 1.05초(실시간) 동안 게임 타임스케일 ×0.27 슬로우 모션
-//     → 베이스 위 레티클(골드 존=완벽 / 안쪽 링=보통 / 바깥=벗어남) 위에서 조이스틱·방향키·마우스로 조준점을 움직이고
+//   · ON: 공을 잡고 1/2/3/홈 송구 버튼을 누르면 실시간 조준 시간(24차: 리그별 1.65 / 1.25 / 0.95초) 동안 게임 타임스케일 ×0.27 슬로우 모션
+//     → 베이스 위 레티클(골드 존=완벽 / GOOD 링 / OK 링 / 바깥=벗어남) 위에서 조이스틱·방향키·마우스로 조준점을 움직이고
 //     송구 버튼을 다시 누르거나 시간이 끝나면 조준 정확도에 따라 송구 구속·정확도 반영(완벽=레이저 · 벗어남=악송구)
 //   · OFF: 기존 원터치 즉시 송구 그대로
+//   · 24차: 조준 시간·PERFECT/GOOD/OK 존 크기·조준 속도·시작 반경은 전부 rttsDefenseTuning() 의 리그별 값
 // ═════════════════════════════════════════════════════════════
 const PRECISE_THROW_LS_KEY = "baseball3d_v26_precise_throw";
-const PRECISE_THROW_DUR = 1.05;          // 실시간 조준 시간(초)
 const PRECISE_THROW_TS = 0.27;           // 슬로우 모션 타임스케일(×0.25~0.30)
-const PRECISE_THROW_SPEED = 1.28;        // 조준점 이동 속도(정규화 반지름/초)
 function preciseThrowLoad() {
   try { const v = localStorage.getItem(PRECISE_THROW_LS_KEY); S.preciseThrow = (v !== "0"); } catch (e) { S.preciseThrow = true; }
   preciseThrowSyncUI();
@@ -992,9 +1040,10 @@ function preciseThrowSet(on) {
 }
 function rttsAimBegin(base, fromAir, ground) {
   const play = S.play; if (!play || play.ended) return false;
-  const r0 = 0.80 + Math.random() * 0.14;                       // 시작 조준점은 골드 존 바깥(무작위 방향)
+  const _dt = rttsDefenseTuning();
+  const r0 = _dt.startR0 + Math.random() * (_dt.startR1 - _dt.startR0);   // 시작 조준점은 골드 존 바깥(무작위 방향 · 리그별 0.72~0.94)
   const a0 = Math.random() * Math.PI * 2;
-  S.rttsAim = { base: base, t: 0, dur: PRECISE_THROW_DUR, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground };
+  S.rttsAim = { base: base, t: 0, dur: _dt.aimDur, ax: Math.cos(a0) * r0, ay: Math.sin(a0) * r0, fromAir: !!fromAir, ground: !!ground };
   S.timeScale = PRECISE_THROW_TS;
   S.preciseFx = null; S.preciseImpact = null;   // 21차: 새 조준 시작 — 이전 확정/임팩트 피드백 정리
   // 21차: 조준 시작 토스트는 생략 — 레티클 안내 배지·비네트·슬로모션이 이미 진입을 알려줌(작은 화면에서 레티클과 겹침 방지)
@@ -1015,13 +1064,16 @@ function rttsAimVec() {
   return { x: ix, y: iy };
 }
 function rttsAimGradeOf(r) {
-  // 21차: 조준 반경(0~1.15) → 등급. perfect ≤0.20 / good ≤0.55 / ok ≤0.85 / miss >0.85
-  return r <= 0.20 ? "perfect" : (r <= 0.55 ? "good" : (r <= 0.85 ? "ok" : "miss"));
+  // 24차: 조준 반경(0~1.15) → 등급. 존 경계는 리그별 rttsDefenseTuning() — 고교 0.30/0.68/0.96 · KBO 0.24/0.60/0.88 · MLB 0.18/0.52/0.82
+  const T = rttsDefenseTuning();
+  return r <= T.perfect ? "perfect" : (r <= T.good ? "good" : (r <= T.ok ? "ok" : "miss"));
 }
 function rttsAimAccuracy(am) {
+  const T = rttsDefenseTuning();
   const r = Math.hypot(am.ax, am.ay);
   const grade = rttsAimGradeOf(r);
-  const acc = clamp(1 - (r - 0.12) / 0.88, 0.05, 1);
+  const accFloor = T.perfect * 0.6;                               // 60점 만점 시작점(고교 0.18 · KBO 0.144 · MLB 0.108)
+  const acc = clamp(1 - (r - accFloor) / (1.15 - accFloor), 0.05, 1);
   return { r: r, grade: grade, acc: acc };
 }
 function rttsAimTick(rawDt) {
@@ -1029,8 +1081,9 @@ function rttsAimTick(rawDt) {
   am.t += rawDt;
   const v = rttsAimVec();
   if (v.x || v.y) {
-    am.ax += v.x * PRECISE_THROW_SPEED * rawDt;
-    am.ay += v.y * PRECISE_THROW_SPEED * rawDt;
+    const spd = rttsDefenseTuning().aimSpeed;   // 24차: 리그별 조준 민감도(고교 1.05 완화 · KBO 1.28 · MLB 1.50)
+    am.ax += v.x * spd * rawDt;
+    am.ay += v.y * spd * rawDt;
     const r = Math.hypot(am.ax, am.ay);
     if (r > 1.15) { am.ax *= 1.15 / r; am.ay *= 1.15 / r; }
   }

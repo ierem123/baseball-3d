@@ -1396,13 +1396,18 @@ function fxPillText(ctx, text, cx, cyCenter, font, textCol, bgFill, borderCol) {
   ctx.restore();
   return { x: x, y: y, w: w, h: h, cx: x + w * 0.5 };
 }
-// 조준 반경 r(0~1.15)에 따른 연속 색: 골드(중앙) → 옐로우/화이트(안쪽) → 앰버 → 레드(바깥)
-const AIM_COL_STOPS = [
-  [0.00, 255, 226, 120], [0.20, 255, 209, 102], [0.36, 255, 244, 190], [0.55, 255, 250, 232],
-  [0.70, 255, 170, 86], [0.85, 255, 104, 92], [1.15, 255, 64, 68]
-];
+// 24차: 조준 반경 r(0~1.15)에 따른 연속 색 — 존 경계(PERFECT/GOOD/OK)가 리그별 rttsDefenseTuning() 값에 비례해 이동
+//   골드(중앙) → 옐로우/화이트(GOOD 안쪽) → 앰버(OK 안쪽) → 레드(OK 바깥)
+function aimColStops() {
+  const T = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.20, good: 0.55, ok: 0.85 };
+  const p = T.perfect, g = T.good, o = T.ok;
+  return [
+    [0.00, 255, 226, 120], [p, 255, 209, 102], [p + (g - p) * 0.46, 255, 244, 190], [g, 255, 250, 232],
+    [g + (o - g) * 0.50, 255, 170, 86], [o, 255, 104, 92], [1.15, 255, 64, 68]
+  ];
+}
 function aimColAt(r) {
-  const s = AIM_COL_STOPS;
+  const s = aimColStops();
   if (r <= s[0][0]) return [s[0][1], s[0][2], s[0][3]];
   for (let i = 0; i < s.length - 1; i++) {
     if (r <= s[i + 1][0]) {
@@ -1721,7 +1726,9 @@ function drawFxOverlay(now) {
       const Rmax = ctr ? ctr.R : 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35);
       const k = clamp(1 - am.t / am.dur, 0, 1);
       const ax = am.ax, ay = am.ay, rr = Math.hypot(ax, ay);
-      const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : (rr <= 0.20 ? "perfect" : (rr <= 0.55 ? "good" : (rr <= 0.85 ? "ok" : "miss")));
+      const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.20, good: 0.55, ok: 0.85 };
+      const zP = Z.perfect, zG = Z.good, zO = Z.ok;   // 24차: 리그별 존 경계(조준 반경 r 비율)
+      const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : (rr <= zP ? "perfect" : (rr <= zG ? "good" : (rr <= zO ? "ok" : "miss")));
       const colArr = aimColAt(rr);
       const col = aimCss(colArr);
       const colA = (a) => aimCss(colArr, a);
@@ -1757,34 +1764,39 @@ function drawFxOverlay(now) {
         fxCtx.beginPath(); fxCtx.moveTo(sp.x + Math.cos(ang) * r0, sp.y + Math.sin(ang) * r0);
         fxCtx.lineTo(sp.x + Math.cos(ang) * r1, sp.y + Math.sin(ang) * r1); fxCtx.stroke();
       }
-      // 4) 구역 링 — 바깥(벗어남 경계) · 안쪽(GOOD 경계) · 골드 존(PERFECT)
+      // 4) 구역 링 — 바깥(최대 조준 한계 1.0) · OK 경계(악송구 시작 = 리그별 zO) · GOOD 경계(zG) · 골드 존(PERFECT = zP)
       fxCtx.strokeStyle = "rgba(2,8,14,0.55)"; fxCtx.lineWidth = 4.6;
       fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax, 0, Math.PI * 2); fxCtx.stroke();
-      if (missZ) { fxCtx.shadowColor = "#ff4d4f"; fxCtx.shadowBlur = 14 + 12 * pulse; }
-      fxCtx.strokeStyle = missZ ? ("rgba(255,84,84," + (0.78 + 0.22 * pulse) + ")") : colA(0.92);
-      fxCtx.lineWidth = missZ ? 3.0 : 2.2;
+      fxCtx.strokeStyle = "rgba(255,255,255,0.30)"; fxCtx.lineWidth = 1.4;
       fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax, 0, Math.PI * 2); fxCtx.stroke();
+      // OK 경계 — 악송구가 나지 않는 마지막 한계선(고교 0.96 넓음 · KBO 0.88 · MLB 0.82 좁음 · 벗어나면 레드 펄스)
+      fxCtx.strokeStyle = "rgba(2,8,14,0.50)"; fxCtx.lineWidth = 4.6;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zO, 0, Math.PI * 2); fxCtx.stroke();
+      if (missZ) { fxCtx.shadowColor = "#ff4d4f"; fxCtx.shadowBlur = 14 + 12 * pulse; }
+      fxCtx.strokeStyle = missZ ? ("rgba(255,84,84," + (0.78 + 0.22 * pulse) + ")") : (grade === "ok" ? "rgba(255,196,128,0.98)" : "rgba(255,128,104,0.80)");
+      fxCtx.lineWidth = (missZ || grade === "ok") ? 3.0 : 2.0;
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zO, 0, Math.PI * 2); fxCtx.stroke();
       fxCtx.shadowBlur = 0;
       // 안쪽(GOOD 경계) — 옐로우/화이트
       fxCtx.strokeStyle = "rgba(2,8,14,0.42)"; fxCtx.lineWidth = 3.4;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.55, 0, Math.PI * 2); fxCtx.stroke();
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zG, 0, Math.PI * 2); fxCtx.stroke();
       fxCtx.strokeStyle = grade === "good" ? "rgba(255,252,232,0.98)" : "rgba(255,226,150,0.72)";
       fxCtx.lineWidth = grade === "good" ? 2.4 : 1.7;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.55, 0, Math.PI * 2); fxCtx.stroke();
-      // 골드 존(PERFECT) — 골드-에메랄드 글로우
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zG, 0, Math.PI * 2); fxCtx.stroke();
+      // 골드 존(PERFECT) — 골드-에메랄드 글로우(반지름 = zP · 후광 = 1.5×zP)
       const goldPulse = 1 + (goldIn ? 0.10 * pulse : 0);
-      const gz = fxCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, Rmax * 0.30 * goldPulse);
+      const gz = fxCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, Rmax * zP * 1.5 * goldPulse);
       gz.addColorStop(0, "rgba(255,236,150," + (goldIn ? 0.62 : 0.36) + ")");
       gz.addColorStop(0.62, "rgba(255,209,102," + (goldIn ? 0.44 : 0.26) + ")");
       gz.addColorStop(1, "rgba(74,222,128,0)");
       fxCtx.fillStyle = gz;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.30 * goldPulse, 0, Math.PI * 2); fxCtx.fill();
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * 1.5 * goldPulse, 0, Math.PI * 2); fxCtx.fill();
       fxCtx.shadowColor = "#4ade80"; fxCtx.shadowBlur = goldIn ? 18 : 8;
       fxCtx.strokeStyle = goldIn ? "#ffe066" : "#ffd166"; fxCtx.lineWidth = 2.6;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.20 * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
       fxCtx.shadowBlur = 0;
       fxCtx.strokeStyle = "rgba(134,239,172,0.85)"; fxCtx.lineWidth = 1.2;
-      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * 0.245 * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
+      fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, Rmax * zP * 1.225 * goldPulse, 0, Math.PI * 2); fxCtx.stroke();
       // 5) 남은 시간 호 게이지(제일 바깥) — 줄어들며 긴장감
       fxCtx.strokeStyle = "rgba(2,8,14,0.50)"; fxCtx.lineWidth = 6.4;
       fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, arcR, 0, Math.PI * 2); fxCtx.stroke();
