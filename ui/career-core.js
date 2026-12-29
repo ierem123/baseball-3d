@@ -52,7 +52,7 @@ const CAREER_MLB_SEASON = 5;                                                  //
 const CAREER_MAX_HISTORY = 12;
 // ── 25차: 훈련 포인트(집중 훈련 직접 실행 횟수) — 새 커리어 2 · 직접 뛴 경기 1판마다 +1 · 최대 5 보유 ──
 const CAREER_TRAIN_START = 2, CAREER_TRAIN_MAX = 5;
-const CAREER_TRAIN_XP_MAIN = 60, CAREER_TRAIN_XP_SUB = 35, CAREER_TRAIN_XP_BAL = 25;   // 특화 주 스텟 +60 · 부 스텟 +35 · 균형 성장 각 +25
+const CAREER_TRAIN_XP_MAIN = 60, CAREER_TRAIN_XP_SUB = 35;   // 특화 주 스텟 +60 · 부 스텟 +35 (26차: 균형 성장 제거)
 
 
 function careerClub(id) {
@@ -145,6 +145,7 @@ function careerSanitize(c) {
   }
   // ── 6차 마이그레이션: 연봉·집중 훈련·병역·커뮤니티·순위표·계약·최근 경기 ──
   c.salary = Math.max(0, Math.round(Number(c.salary) || 0));
+  // 26차: 균형 성장('bal') 제거 — 옛 세이브에 남은 bal은 목록에 없으므로 'none' → null(미선택)로 안전 초기화
   c.training = (c.training && careerTrainingOption(c.pos, c.training).key !== "none") ? careerTrainingOption(c.pos, c.training).key : null;
   if (!c.military || typeof c.military !== "object") c.military = { status: "none", seasonsLeft: 0, defer: false, warn: false, forced: false, agTries: 0, agLastYear: 0, log: [] };
   careerMil(c);
@@ -315,7 +316,7 @@ function careerApplySeasonGrowth(c, grade, trainingKey) {
   const keys = careerStatKeys(c.pos), core = CAREER_CORE_STATS[c.pos] || [];
   const base = CAREER_GRADE_GROWTH[grade] || 0;
   const tKey = trainingKey || c.training || "none";
-  const tBonus = (typeof careerTrainingBonus === "function") ? careerTrainingBonus(c.pos, tKey) : {};   // 6차: 집중 훈련 보너스 (특화 +2~+3 · 균형 +1씩), 미선택이면 0
+  const tBonus = (typeof careerTrainingBonus === "function") ? careerTrainingBonus(c.pos, tKey) : {};   // 6차: 집중 훈련 보너스 (특화 +2~+3), 미선택이면 0
   const growth = {};
   keys.forEach((k) => {
     const before = c.stats[k];

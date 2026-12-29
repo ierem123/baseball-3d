@@ -15,21 +15,19 @@
 const CAREER_MIL = { MAX_AGE: 27, SANGMU_OVR: 64, AG_YEAR: 3, AG_OVR: 70, AG_CYCLE: 4, AG_BASE_YEAR: 2026 };   // 아시안게임: 2026·2030·2034… 4년 주기 고정 개최 해에만 열림
 const CAREER_MIL_LABEL = { none: "미필", sangmu: "상무 복무", active: "현역 복무", done: "군필", exempt: "면제" };
 
-// ── 집중 훈련: 시즌 결산 성장에 추가 보너스(특화 핵심 스텟 +2~+3 · 균형 성장은 전 스텟 +1씩 낮게) ─────────────
+// ── 집중 훈련: 시즌 결산 성장에 추가 보너스(특화 핵심 스텟 +2~+3) — 26차: 균형 성장(bal) 제거로 야수·투수 각 4개(2×2) ──
 const CAREER_TRAINING = {
   DEF: [
     { key: "hit", name: "타격", sub: "컨택 · 파워", bonus: { con: 2, pow: 2 }, desc: "컨택 +2 · 파워 +2" },
     { key: "spd", name: "주력", sub: "스피드", bonus: { spd: 3 }, desc: "주력 +3" },
     { key: "fld", name: "수비 / 어깨", sub: "수비 · 송구", bonus: { fld: 2, arm: 2 }, desc: "수비 +2 · 어깨 +2" },
-    { key: "eye", name: "선구안", sub: "볼넷 · 존 판단", bonus: { eye: 3 }, desc: "선구안 +3" },
-    { key: "bal", name: "균형 성장", sub: "전체 골고루 · 안정형", bonus: "all", desc: "전 스텟 +1씩" }
+    { key: "eye", name: "선구안", sub: "볼넷 · 존 판단", bonus: { eye: 3 }, desc: "선구안 +3" }
   ],
   P: [
     { key: "vel", name: "구속", sub: "직구 · 포심", bonus: { vel: 3 }, desc: "구속 +3" },
     { key: "ctl", name: "제구", sub: "존 컨트롤", bonus: { ctl: 3 }, desc: "제구 +3" },
     { key: "brk", name: "변화구", sub: "슬라이더 · 커브", bonus: { brk: 3 }, desc: "변화구 +3" },
-    { key: "sta", name: "체력", sub: "이닝 소화", bonus: { sta: 3 }, desc: "체력 +3" },
-    { key: "bal", name: "균형 성장", sub: "전체 골고루 · 안정형", bonus: "all", desc: "전 스텟 +1씩" }
+    { key: "sta", name: "체력", sub: "이닝 소화", bonus: { sta: 3 }, desc: "체력 +3" }
   ]
 };
 function careerTrainingList(pos) { return CAREER_TRAINING[pos === "P" ? "P" : "DEF"]; }
@@ -44,18 +42,15 @@ function careerTrainingKey(c) { return careerTrainingOption(c ? c.pos : "SS", c 
 function careerTrainingBonus(pos, key) {
   const o = careerTrainingOption(pos, key); const out = {}; const keys = careerStatKeys(pos);
   if (o.key === "none") return out;
-  if (o.bonus === "all") keys.forEach((k) => { out[k] = 1; });
-  else for (const k in o.bonus) out[k] = o.bonus[k];
+  for (const k in o.bonus) out[k] = o.bonus[k];
   return out;
 }
 
 // ── 25차: 집중 훈련 직접 실행(훈련 포인트 1 소모 → 스텟 XP 즉시 지급 · 100 도달 시 스텟 +1 영구 상승) ──
-//   특화 훈련: 주 스텟 +60 · 부 스텟 +35 / 균형 성장('bal'): 전 스텟 +25
+//   특화 훈련: 주 스텟 +60 · 부 스텟 +35 (26차: 균형 성장 제거)
 function careerTrainXpGain(pos, key) {
   const o = careerTrainingOption(pos, key), out = {};
   if (!o || o.key === "none") return out;
-  const keys = careerStatKeys(pos);
-  if (o.bonus === "all") { keys.forEach(function (k) { out[k] = CAREER_TRAIN_XP_BAL; }); return out; }
   const bk = Object.keys(o.bonus || {});
   bk.forEach(function (k, i) { out[k] = (i === 0) ? CAREER_TRAIN_XP_MAIN : CAREER_TRAIN_XP_SUB; });
   return out;
@@ -481,7 +476,7 @@ function careerHubTrainHtml(c) {
   const ptsBar = `<div class="hb-train-pts" id="hb-train-pts-row">` +
     `<span class="htp-badge">🏋️ 남은 훈련 기회: <b id="hb-train-pts">${pts}</b> / ${CAREER_TRAIN_MAX}</span>` +
     `<span class="htp-pips" aria-hidden="true">${pips}</span>` +
-    `<span class="htp-note${canTrain ? "" : " empty"}" id="hb-train-pts-note">${careerTrainPtsNote(pts)}</span></div>`;
+    `<span class="htp-note${canTrain ? "" : " empty"}" id="hb-train-pts-note">${careerTrainPtsNote(pts).replace("+1", "<b class=\"htp-plus\">+1</b>")}</span></div>`;
   const curLine = cur === "none" ? `<div class="hb-train-cur"><b>미선택</b><span>위에서 집중 훈련을 하나 골라 주세요 — 고른 항목에 시즌 결산 보너스가 붙습니다</span><em>보너스 없음</em></div>` : "";
   const co = careerTrainingOption(c.pos, cur);
   const keys = careerStatKeys(c.pos); const bonus = careerTrainingBonus(c.pos, cur);
@@ -495,7 +490,7 @@ function careerHubTrainHtml(c) {
     `<div class="hub-card-title"><span>이번 시즌 훈련 계획</span><small>${cur === "none" ? "아직 미선택" : (commEsc(co.name) + " · " + commEsc(co.sub || ""))}</small></div>` +
     (curLine || `<div class="hb-train-cur"><b>${commEsc(co.name)}</b><span>${commEsc(co.desc)}</span><em>${commEsc(bonusText)}</em></div>`) +
     `<div class="hb-train-preview">${preview}</div>` +
-    `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. <b>특화 훈련</b>은 핵심 스텟 +2~+3, <b>균형 성장</b>은 전 스텟 +1씩(안정형)이라 개별 스텟은 특화가 더 크게 오릅니다. 선택은 자동 저장.<span class="htn-direct"><br><b>🏋️ 훈련 실행</b>은 훈련 기회 1회를 써서 <b>스텟 XP를 바로</b> 지급합니다(특화 주 +60 · 부 +35 · 균형 각 +25 · XP 100에서 스텟 +1, 상한 99/하한 30). 기회는 직접 뛴 핵심 경기 1판마다 +1 충전(최대 5).</span></div>` +
+    `<div class="hb-train-note">시즌 결산 등급 성장(S +5 ~ D +1 · F 핵심 −1)에 <b>훈련 보너스</b>가 더해져 실제 스텟에 반영됩니다. <b>특화 훈련</b>은 핵심 스텟 +2~+3. 선택은 자동 저장.<span class="htn-direct"><br><b>🏋️ 훈련 실행</b>은 훈련 기회 1회를 써서 <b>스텟 XP를 바로</b> 지급합니다(특화 주 +60 · 부 +35 · XP 100에서 스텟 +1, 상한 99/하한 30). 기회는 직접 뛴 핵심 경기 1판마다 <b class="htp-plus">+1</b> 충전(최대 5).</span></div>` +
     `<div class="hub-card-sub">등급별 기본 성장</div><div class="hb-grade-row"><span>S <b>+5</b></span><span>A <b>+4</b></span><span>B <b>+3</b></span><span>C <b>+2</b></span><span>D <b>+1</b></span><span>E <b>±0</b></span><span>F <b>−1</b></span></div>` +
     `</div>` + careerSpecialTrainHtml(c);
 }
