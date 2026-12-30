@@ -996,3 +996,37 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - ③ 1루/2루/3루/홈 **전 베이스 양방향**(AI 수비 + RTTS 수비).
 - ④ 제보 시나리오 회귀: 깊은 갭 타구에서 1루 주자 2루 안착 + AI 2루 송구 → **아웃 0 · "세이프! 2루 세이프"** · 타자주자 1루 복귀(dest 1). 랜덤 40타구(깊은 타구) + 전체 베이스 구성 160타구 스윕 → **오판 0 · 같은 베이스 충돌 0**.
 - ⑤ 회귀: `verify17_fly.py` 0 FAIL · `esprima` 0 · `scope_check` 0 · `pageerrors 0` / `consoleErrors 0`. 패치노트 v0.33 · `index.html` v0.33.
+
+## 25. 36차 — 수비 난이도 한 단계 완화: 고교·KBO·MLB 전체 + 정밀 송구 조준 여유 (v0.34)
+
+> 작업 전 백업: git 태그 `v0.33-stable`(056490c) 그대로 보존 · 작업 후 `/workspace/backups/baseball-3d_36th_stable`. 수정 범위: `engine/rtts-defense.js`(`RTTS_DEF_TUNE` 3개 행 · `PRECISE_THROW_TS` · 주석) · `engine/scene-sync.js`(존 폴백 기본값만 KBO 신값으로) · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+### 유진님 요청
+- `"수비 어렵대 수비 조금 더 쉽게 해주셈"` (2026-12-30 13:04 · 라이브 v0.33 `056490c`).
+- 18차에서 제거한 유령 자동 끌어당김(`rttsAssistTarget() → null`)은 되살리지 않는다. 난이도는 오직 단일 테이블 `RTTS_DEF_TUNE` + `PRECISE_THROW_TS` 로만 완화한다.
+
+### 변경 전 → 후 (`engine/rtts-defense.js` `RTTS_DEF_TUNE`)
+| 항목 | 고교 이전 → 이후 | KBO 이전 → 이후 | MLB 이전 → 이후 |
+|---|---|---|---|
+| `catchR` 포구 반경(m) | 1.55 → **1.90** | 1.20 → **1.55** | 1.00 → **1.28** |
+| `foulCatchR` 파울 반경(m) | 1.40 → **1.75** | 1.10 → **1.42** | 0.92 → **1.18** |
+| `diveAirR` 다이빙 공중(m) | 2.85 → **3.25** | 2.60 → **2.95** | 2.40 → **2.70** |
+| `diveGroundR` 다이빙 땅볼(m) | 2.70 → **3.10** | 2.45 → **2.80** | 2.25 → **2.55** |
+| `aimDur` 조준 시간(s) | 1.65 → **2.00** | 1.25 → **1.55** | 0.95 → **1.20** |
+| `perfect` 골드 존 | 0.30 → **0.38** | 0.24 → **0.32** | 0.18 → **0.25** |
+| `good` GOOD 존 | 0.68 → **0.76** | 0.60 → **0.68** | 0.52 → **0.60** |
+| `ok` OK 존 | 0.96 → **1.02** | 0.88 → **0.95** | 0.82 → **0.88** |
+| `aimSpeed` 조준 감도 | 1.05 → **0.95** | 1.28 → **1.12** | 1.50 → **1.32** |
+| `startR0`~`startR1` 시작 반경 | 0.72~0.88 → **0.58~0.76** | 0.76~0.90 → **0.64~0.80** | 0.78~0.94 → **0.70~0.86** |
+| `PRECISE_THROW_TS` 슬로우 | ×0.19 → **×0.16** (전 리그 공통) | | |
+
+- 고교(쉬움) > KBO(보통 · '바로 한 판' 기본값) > MLB(어려움) 단계 단조 유지. 자동 발사는 폐지 상태 그대로(늦게 맞추면 주자가 계속 달려 세이프).
+- 3D 타깃 존(`syncAimZone` → `Z.ok` · `Z.perfect`), 2D 연속 색(`aimColStops` → `T.perfect/good/ok`), 등급 판정(`rttsAimGradeOf` → `T.*`), 레티클 안내는 모두 `rttsDefenseTuning()` 을 그대로 읽는다. `scene-sync.js` 의 폴백 리터럴 2곳(함수 미정의 시에만 쓰임)만 KBO 신값(0.32/0.68/0.95)으로 맞췄다.
+
+### 검증 — `python3 /workspace/tmp/task36/verify36.py`
+- ① 정적: esprima 전 .js 0 · scope_check 0 · 패치노트 v0.34 최상단(v0.33 latest 해제) · `index.html` v0.34 · 소스 불변식(`PRECISE_THROW_TS = 0.16`, `RTTS_DEF_TUNE` 3행 수치, `rttsAssistTarget` null, 기상 0.96s).
+- ② 튜닝: hs/kbo/mlb/quick 11개 필드 실측 일치 · 단조 · quick == KBO · tier 라벨 · assist null · 다이빙 기상 0.96s.
+- ③ 실제 포구 반경 경계 실측(`rttsTryField`): 일반/파울/다이빙 공중/땅볼/다이빙 땅볼 × 4모드 = 경계 ±0.03m.
+- ④ 정밀 송구: 조준 시간·시작 반경·조준 감도·존 등급 경계 실측, 조준 중 `timeScale === 0.16`, 자동 발사 없음(시간 경과 후에도 조준 유지), 수동 확정 시 정상 송구.
+- ⑤ 3D 존/레티클 픽셀: 골드/GOOD/OK 링 반경이 새 존 경계와 일치(고교 vs MLB 차이 확인).
+- ⑥ 회귀: `verify35.py` 0 FAIL(2루 선착 세이프) · `verify17_fly.py` 0 FAIL · pageerrors 0 / consoleErrors 0 · 스크린샷 저장.

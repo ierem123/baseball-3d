@@ -1333,7 +1333,7 @@ function syncAimZone(now) {
   const am = S.rttsAim;
   const rr = Math.hypot(am.ax, am.ay);
   const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : "good";
-  const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.24, good: 0.6, ok: 0.88 };
+  const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.32, good: 0.68, ok: 0.95 };
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
   const perfect = grade === "perfect", miss = grade === "miss", good = grade === "good";
   const col = perfect ? 0xffe066 : (miss ? 0xff5c5c : (good ? 0xfff7e0 : 0xffc478));
@@ -1465,7 +1465,7 @@ function fxPillText(ctx, text, cx, cyCenter, font, textCol, bgFill, borderCol) {
 // 24차: 조준 반경 r(0~1.15)에 따른 연속 색 — 존 경계(PERFECT/GOOD/OK)가 리그별 rttsDefenseTuning() 값에 비례해 이동
 //   골드(중앙) → 옐로우/화이트(GOOD 안쪽) → 앰버(OK 안쪽) → 레드(OK 바깥)
 function aimColStops() {
-  const T = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.20, good: 0.55, ok: 0.85 };
+  const T = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.32, good: 0.68, ok: 0.95 };
   const p = T.perfect, g = T.good, o = T.ok;
   return [
     [0.00, 255, 226, 120], [p, 255, 209, 102], [p + (g - p) * 0.46, 255, 244, 190], [g, 255, 250, 232],

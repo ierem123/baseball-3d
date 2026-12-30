@@ -1,5 +1,5 @@
 /**
- * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.33) + 타이틀 패치노트 모달(#pn-list) 렌더
+ * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.34) + 타이틀 패치노트 모달(#pn-list) 렌더
  *   · PATCH_NOTES: 최신순 배열. 각 항목 { v, date, latest, newLabel, items[] } — items는 <li> 안에 들어가는 HTML.
  *   · 새 차수 추가: PATCH_NOTES 맨 앞에 항목을 넣고 이전 항목의 latest를 지운다.
  *   · index.html의 #patch-notes-modal > #pn-list 에 로드 직후 innerHTML로 그려진다.
@@ -8,7 +8,18 @@
 "use strict";
 const PATCH_NOTES = [
   {
-    v: "v0.33", date: "2026.12.29", latest: true, newLabel: "최신",
+    v: "v0.34", date: "2026.12.30", latest: true, newLabel: "최신",
+    items: [
+      "<b>🧤 수비 난이도 한 단계 완화 (고교·KBO·MLB 전체)</b> — 유진님 \"수비 어렵대 수비 조금 더 쉽게 해주셈\": RTTS 직접 수비의 난이도를 단일 테이블 <code>RTTS_DEF_TUNE</code> 에서 전체 한 단계씩 내렸습니다. <b>포구 반경</b>: 고교 1.55→<b>1.90m</b> · KBO 1.20→<b>1.55m</b> · MLB 1.00→<b>1.28m</b> (파울 1.75/1.42/1.18). <b>다이빙 반경</b>: 공중 2.85/2.60/2.40→<b>3.25/2.95/2.70m</b> · 땅볼 2.70/2.45/2.25→<b>3.10/2.80/2.55m</b> — 한 번 더 멀리 날아가 잡습니다.",
+      "<b>🎯 정밀 송구 조준 여유 확대</b> — 조준 시간이 고교 1.65→<b>2.00초</b> · KBO 1.25→<b>1.55초</b> · MLB 0.95→<b>1.20초</b> 로 길어지고, 골드(PERFECT)/GOOD/OK 존도 고교 0.38/0.76/1.02 · KBO 0.32/0.68/0.95 · MLB 0.25/0.60/0.88 로 넓어졌습니다. 조준 감도는 고교 0.95 · KBO 1.12 · MLB 1.32 로 둔해지고 시작 위치도 골드 존에 더 가깝게(0.58~0.76 / 0.64~0.80 / 0.70~0.86) 시작합니다. 슬로우 모션 타임스케일은 <b>×0.19 → ×0.16</b> 으로 조금 더 느려졌습니다. <b>자동 발사는 여전히 폐지</b> — 가운데를 맞추고 직접 눌러야 발사되며, 늦게 맞추면 주자가 계속 달려 세이프되는 규칙 그대로입니다.",
+      "<b>고교 → KBO → MLB 단계감 유지</b> — 고교(쉬움) &gt; KBO(보통 · '바로 한 판' 기본값) &gt; MLB(어려움) 순서의 난이도 차이는 그대로 남아 있습니다. 유령 자동 끌어당김(<code>rttsAssistTarget() === null</code>)은 되살리지 않았고, 수비 난이도는 오직 <code>RTTS_DEF_TUNE</code> 과 <code>PRECISE_THROW_TS</code> 로만 조절했습니다. 3D 타깃 존·레티클도 모두 <code>rttsDefenseTuning()</code> 값을 그대로 읽습니다.",
+      "<b>🔎 검증</b> — <code>verify36.py</code>: ① 고교/KBO/MLB·'바로 한 판' <code>rttsDefenseTuning()</code> 11개 수치 전부 일치 · 단계 단조(hs &gt; kbo &gt; mlb) ② 실제 포구 반경 실측(일반·파울·다이빙 공중·다이빙 땅볼) ③ 정밀 송구 조준 시간 실측(2.00/1.55/1.20초) · 존 경계 등급 · <code>PRECISE_THROW_TS === 0.16</code> ④ <code>rttsAssistTarget() === null</code> · 다이빙 기상 0.96s 불변 ⑤ 회귀 verify35(선착 세이프) · verify17_fly 0 FAIL · esprima·scope_check 0 · pageerrors 0 / consoleErrors 0.",
+      "<b>백업 완료</b> — 기존 <b>v0.33-stable</b>(056490c) 태그는 그대로 두었고(건드리지 않음), 작업 후 <b>/workspace/backups/baseball-3d_36th_stable</b> 저장본도 남겼습니다.",
+      "기존 기능 100% 보존(타자 폼 마크 3 · 투수 폼 704b38e · 시그니처 폼 6+5종 · 32차 송구 8종+스파크 0개 · 34차 투구 모션·매투구 등장 방지·수비 REPLAY 차단 · 35차 2루 선착 세이프 판정 · 다이빙 기상 0.96s · rttsAssistTarget null · 30차 커뮤/카톡 이벤트 · 19차 10구장) · 60fps 저소사양·태블릿 최적화 유지 · 검증 verify36.py + verify35.py + verify17_fly 0 FAIL · 패치노트 v0.34 · 타이틀 버전 동기화",
+    ]
+  },
+  {
+    v: "v0.33", date: "2026.12.29", latest: false, newLabel: "",
     items: [
       "<b>⚡ (긴급 수정) 1루 주자가 2루에 먼저 도착했는데 송구가 오면 아웃되던 버그</b> — 유진님 \"1루 주자가 2루 잘 갔는데 송구 했더니만 아웃 되는 버그있음\": 깊은 외야 타구에서 1루 주자가 2루를 돌아 3루를 노렸다가 송구 ETA에 밀려 <b>2루로 되돌아와 안착(hold)</b>하면, <code>beginThrow</code>의 타자주자 2루 ETA 판정이 <code>brIsLead</code>(앞선 주자 조건 <code>dest &gt;= br.dest</code>)에 걸려 통째로 건너뛰어졌습니다. 그래서 타자주자가 <code>dest=2</code> 로 남은 채 외야수가 2루로 송구 → <b>이미 2루에 안착한 1루 주자 옆에서 뒤늦은 2루 송구가 '아웃(2루 송구 아웃)'으로 오판</b>되고, 같은 베이스에 두 주자가 겹치기도 했습니다(타자·수비 AI 수비 · RTTS 유격수 등 내야수일 때 AI 외야수 처리 포함). 이제 앞선 주자가 <b>같은 베이스</b>로 향하거나 머물면 타자주자는 2루 진루를 포기하고 1루로 복귀합니다(<code>dest &gt; br.dest</code> 일 때만 '앞선 주자가 더 먼 베이스로 뛰는' 기존 예외 유지 + 같은 목적지면 직전 베이스 복귀 캡). 1루 주자가 2루에 먼저 도착하면 어떤 송구가 늦게 와도 <b>세이프(아웃카운트 0, 주자 2루 유지)</b>입니다.",
       "<b>🔎 검증</b> — <code>verify35.py</code>: ① 1루 주자 2루 선착 → 2루 송구 도착 <b>세이프</b>(AI 수비 · RTTS 수비 · 정밀 송구 늦은 타이밍(×0.19) · 원바운드 송구 · 병살 피벗 모두) ② 반대로 공이 먼저 도착 → 정상 <b>아웃(+1)</b> ③ 1루·2루·3루·홈 <b>전 베이스 양방향</b> ④ 깊은 갭 타구(랜덤 40타구 + 전체 베이스 구성 160타구) <b>오판 0 · 같은 베이스 충돌 0</b> ⑤ 회귀 verify17_fly 0 FAIL · esprima·scope_check 0 · pageerrors 0 / consoleErrors 0.",
