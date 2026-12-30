@@ -1316,14 +1316,43 @@ function syncSparks() {
 }
 
 // ═════════════════════════════════════════════════════════════
-// 31차: 캐주얼 3D 정밀 송구 타깃 존 동기화 — 3D 원판·골드 스윗스팟·앵커 빔·조준점 위치/색/펄스
+// 31차: 캐주얼 3D 정밀 송구 타깃 존 동기화 — 3D 원판·스윗스팟·앵커 빔·조준점 위치/색/펄스
+// 38차: 구간별 색상 구분 — PERFECT 초록 · GOOD 노랑 · OK 주황 · MISS 빨강 (3D 존·조준점·안내 pill 공용 팔레트)
 // ═════════════════════════════════════════════════════════════
+const AIM_GRADE_HEX = { perfect: 0x22c55e, good: 0xfacc15, ok: 0xf97316, miss: 0xef4444 };
+const AIM_DOT_HEX = { perfect: 0x4ade80, good: 0xfde047, ok: 0xfb923c, miss: 0xef4444 };
+const AIM_GRADE_CSS = { perfect: "#22c55e", good: "#facc15", ok: "#f97316", miss: "#ef4444" };
+const AIM_GRADE_LABEL = { perfect: "PERFECT", good: "GOOD", ok: "OK", miss: "MISS" };
+// 38차: 이 엔진은 r128 + outputEncoding=sRGBEncoding(레거시 컬러 관리)라 hex 를 그대로 넣으면 화면에서 더 밝고 파스텔톤으로 뜬다.
+//   구간 색은 의도한 sRGB 값(#22c55e · #facc15 · #f97316 · #ef4444)이 그대로 보이도록 선형으로 변환해 넣는다.
+function aimSetHex(mat, hex) {
+  const c = mat.color;
+  c.setHex(hex);
+  if (c.convertSRGBToLinear) c.convertSRGBToLinear();
+}
 const _aimM4 = T3 ? new T3.Matrix4() : null;
 const _aimQ = T3 ? new T3.Quaternion() : null;
 const _aimV1 = T3 ? new T3.Vector3() : null, _aimV2 = T3 ? new T3.Vector3() : null, _aimV3 = T3 ? new T3.Vector3() : null;
 function aimZoneHide() {
   const z = ENG.aimZone; if (!z) return;
   z.grp.visible = false; z.beam.visible = false; z.groundRing.visible = false; z.dot.visible = false; z.dotRing.visible = false;
+}
+// 38차: 리그별 존 경계(T.perfect/T.good/T.ok)에 맞춰 구간 메시 스케일·도넛 띠 반지름 비율을 맞춘다(리그가 바뀔 때만 지오메트리 재생성)
+function aimZoneShape(z, T) {
+  const key = T.perfect + "/" + T.good + "/" + T.ok;
+  if (z.shapeKey === key) return;
+  z.shapeKey = key;
+  if (z.goodBand.geometry) z.goodBand.geometry.dispose();
+  if (z.okBand.geometry) z.okBand.geometry.dispose();
+  z.goodBand.geometry = new T3.RingGeometry(T.perfect / T.good, 1, 48);
+  z.okBand.geometry = new T3.RingGeometry(T.good / T.ok, 1, 48);
+  z.backing.scale.setScalar(T.ok);
+  z.perfDisc.scale.setScalar(T.perfect);
+  z.goodBand.scale.setScalar(T.good);
+  z.okBand.scale.setScalar(T.ok);
+  z.perfRing.scale.setScalar(T.perfect);
+  z.goodRing.scale.setScalar(T.good);
+  z.okRing.scale.setScalar(T.ok);
 }
 function syncAimZone(now) {
   const z = ENG.aimZone; if (!z) return;
@@ -1334,9 +1363,10 @@ function syncAimZone(now) {
   const rr = Math.hypot(am.ax, am.ay);
   const grade = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(rr) : "good";
   const Z = (typeof rttsDefenseTuning === "function") ? rttsDefenseTuning() : { perfect: 0.32, good: 0.68, ok: 0.95 };
+  aimZoneShape(z, Z);
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
-  const perfect = grade === "perfect", miss = grade === "miss", good = grade === "good";
-  const col = perfect ? 0xffe066 : (miss ? 0xff5c5c : (good ? 0xfff7e0 : 0xffc478));
+  const perfect = grade === "perfect", miss = grade === "miss", good = grade === "good", ok = grade === "ok";
+  const ghex = AIM_GRADE_HEX[grade] || 0xfacc15;
   // 3D 존 자세: 위치 C + 기저(rv, uv, -nv) + 세계 반지름 Rw (스케일 = 원근 그대로 반영)
   // 37차: 시뮬 좌표(rv=화면 오른쪽 · uv=화면 위)는 worldGroup.scale.x=-1 미러 때문에 수치상 왼손계라서
   //   makeBasis(rv, uv, nv) 는 det=-1(반사) → setFromRotationMatrix 가 잘못된 회전을 만들어 존이 가로로 찌그러졌다.
@@ -1348,23 +1378,28 @@ function syncAimZone(now) {
   _aimQ.setFromRotationMatrix(_aimM4);
   z.grp.quaternion.copy(_aimQ);
   z.grp.scale.setScalar(fr.Rw);
-  z.outer.material.color.setHex(col); z.outer.material.opacity = 0.80 + 0.16 * pulse;
-  z.disc.material.color.setHex(miss ? 0xff9a6a : (perfect ? 0xfff0b0 : 0x8fd8ff));
-  z.disc.material.opacity = (perfect ? 0.11 : 0.08) + 0.04 * pulse;
-  z.ok.scale.setScalar(Z.ok);
-  z.ok.material.color.setHex(miss ? 0xff5c5c : 0xffe9c0);
-  z.ok.material.opacity = miss ? 0.82 + 0.18 * pulse : 0.36;
-  const gp = perfect ? 1.0 + 0.12 * pulse : 0.9;
-  z.goldDisc.scale.setScalar(Z.perfect * 1.55 * gp);
-  z.goldDisc.material.opacity = perfect ? 0.38 + 0.12 * pulse : 0.24;
-  z.goldRing.scale.setScalar(Z.perfect * gp);
-  z.goldRing.material.opacity = perfect ? 1.0 : 0.78;
-  // 앵커 빔(베이스 바닥 → 존 중심) + 바닥 링
+  // 38차: 구간 색(선형 변환) — 채움/테두리 링. MISS 면 외곽 테두리·빔이 빨강으로 바뀐다
+  z.okRing.material.color.setHex(miss ? 0xef4444 : 0xf97316);
+  if (z.okRing.material.color.convertSRGBToLinear) z.okRing.material.color.convertSRGBToLinear();
+  // 38차: 구간별 채움(초록/노랑/주황) — NormalBlending 반투명, 현재 구간만 살짝 밝게
+  z.backing.material.opacity = miss ? 0.26 : 0.34;
+  z.perfDisc.material.opacity = (perfect ? 0.78 : 0.68) + 0.04 * pulse;
+  z.goodBand.material.opacity = (good ? 0.74 : 0.64) + 0.04 * pulse;
+  z.okBand.material.opacity = (ok ? 0.74 : 0.64) + 0.04 * pulse;
+  // 경계 테두리 링 — 불투명하게. MISS 면 맨 바깥 외곽 테두리가 빨강으로 즉시 반응
+  z.perfRing.material.opacity = perfect ? 1.0 : 0.85;
+  z.goodRing.material.opacity = good ? 1.0 : 0.88;
+  z.okRing.material.opacity = miss ? 0.72 + 0.28 * pulse : 0.96;
+  // 앵커 빔(베이스 바닥 → 존 중심) + 바닥 링 — 현재 구간 색을 따라간다
   const gy = 0.04;
   z.beam.visible = true;
+  z.beam.material.color.setHex(ghex);
+  if (z.beam.material.color.convertSRGBToLinear) z.beam.material.color.convertSRGBToLinear();
   z.beam.position.set(fr.C.x, (gy + fr.C.y) / 2, fr.C.z);
   z.beam.scale.set(Math.max(0.5, fr.Rw * 0.85), Math.max(0.2, fr.C.y - gy), Math.max(0.5, fr.Rw * 0.85));
   z.groundRing.visible = true;
+  z.groundRing.material.color.setHex(ghex);
+  if (z.groundRing.material.color.convertSRGBToLinear) z.groundRing.material.color.convertSRGBToLinear();
   z.groundRing.position.set(fr.C.x, 0.05, fr.C.z);
   z.groundRing.scale.setScalar(Math.max(0.55, fr.Rw * 0.62));
   // 조준점(3D 존 평면 위 ax·ay 위치) — 37차: am.ax/am.ay 는 화면 기준(오른쪽 +x · 아래쪽 +y)이고 fr.uv 는 '화면 위' 벡터라
@@ -1375,12 +1410,15 @@ function syncAimZone(now) {
   // 37차: 원거리(Rw 큼)에서도 조준점 화면 반경이 일정하도록 상한 제거 — dotR*pxPerM = 0.085*Rpx (약 7~12px)
   const dotR = Math.max(0.04, fr.Rw * 0.085);
   z.dot.visible = true; z.dot.position.set(dx, dy, dz); z.dot.scale.setScalar(dotR);
-  z.dot.material.color.setHex(perfect ? 0xfff3bf : col);
+  // 38차: 조준점 = 현재 구간 색(초록/노랑/주황/빨강) + 흰 테두리 링 대비
+  aimSetHex(z.dot.material, AIM_DOT_HEX[grade] || 0xffffff);
+  z.dot.material.opacity = 1.0;
   z.dotRing.visible = true; z.dotRing.position.set(dx, dy, dz);
   z.dotRing.quaternion.copy(_aimQ);
-  z.dotRing.scale.setScalar(dotR * (perfect ? 1.5 + 0.15 * pulse : 1.35));
-  z.dotRing.material.color.setHex(perfect ? 0xfff3bf : col);
-  z.dotRing.material.opacity = 0.7 + 0.25 * pulse;
+  //   dotRing 원형 지오메트리(1.25~1.55)×scale — 조준점 바로 바깥을 감싀는 흰 테두리(1.05~1.30 × dotR)
+  z.dotRing.scale.setScalar(dotR * (perfect ? 0.86 + 0.04 * pulse : (miss ? 0.85 : 0.82)));
+  aimSetHex(z.dotRing.material, 0xffffff);
+  z.dotRing.material.opacity = 0.95;
 }
 
 function syncEngine(now) {
@@ -1778,13 +1816,18 @@ function drawFxOverlay(now) {
   }
 
   // ── 31차: 캐주얼 정밀 송구 안내 한 줄 — 타깃 존·조준점은 3D 메시(syncAimZone)로 표시, 복잡한 2D 눈금·브래킷·점선·시간 호 없음 ──
+  //   38차: pill 텍스트·테두리가 현재 구간 색(초록/노랑/주황/빨강)을 따라가고 구간 이름(PERFECT/GOOD/OK/MISS)을 표시
   if (aimOn) {
     const fr = (typeof rttsAimZoneFrame === "function") ? rttsAimZoneFrame() : null;
     if (fr) {
       const fh = "800 " + Math.round(clamp(Math.min(W, H) * 0.0148, 10, 12.5)) + "px Pretendard, sans-serif";
-      const hint = "→ " + baseName(S.rttsAim.base) + " · 가운데 맞추고 탭/클릭/Space";
+      const amP = S.rttsAim;
+      const gP = (typeof rttsAimGradeOf === "function") ? rttsAimGradeOf(Math.hypot(amP.ax, amP.ay)) : "good";
+      const gLabel = AIM_GRADE_LABEL[gP] || "GOOD";
+      const gCss = AIM_GRADE_CSS[gP] || "#facc15";
+      const hint = gLabel + " · → " + baseName(S.rttsAim.base) + " · 가운데 맞추고 탭/클릭/Space";
       fxCtx.save();
-      fxPillText(fxCtx, hint, fr.sx, Math.min(H - 20, fr.sy + fr.Rpx * 1.05 + 24), fh, "rgba(255,247,225,0.96)", "rgba(6,16,28,0.72)", "rgba(255,224,150,0.5)");
+      fxPillText(fxCtx, hint, fr.sx, Math.min(H - 20, fr.sy + fr.Rpx * 1.05 + 24), fh, gCss, "rgba(6,16,28,0.82)", gCss);
       fxCtx.restore();
     }
   }

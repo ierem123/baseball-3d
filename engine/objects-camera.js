@@ -153,26 +153,36 @@ function buildBallAndFx() {
 }
 
 // ═════════════════════════════════════════════════════════════
-// 31차: 캐주얼 3D 정밀 송구 타깃 존 — 타겟 베이스 위(가슴 높이)에 실제로 떠 있는 반투명 3D 원판 + 중앙 골드 스윗스팟 + 앵커 빛기둥
-//   · 전부 저폴리 MeshBasicMaterial(가산 합성 · depthWrite/depthTest off) — 조준 중에만 visible, 평시 드로우콜 0
-//   · 좌표·회전·크기는 scene-sync 의 syncAimZone 이 매 프레임 갱신
+// 31차: 캐주얼 3D 정밀 송구 타깃 존 — 타겟 베이스 위(가슴 높이)에 실제로 떠 있는 반투명 3D 원판 + 중앙 스윗스팟 + 앵커 빛기둥
+//   · 38차: 구간별 색상 구분(더쇼 스타일) — PERFECT 초록 · GOOD 노랑 · OK 주황 · MISS 빨강
+//     단위 반경(1) 메시를 두고 scene-sync 의 syncAimZone 이 리그별 T.perfect / T.good / T.ok 로 스케일한다.
+//   · 채움(원판·도넛 띠)은 NormalBlending 반투명(가산 눈부심 제거 · 뒤 잔디·야수 비침), 경계 링은 불투명에 가깝게.
+//   · 전부 저폴리 MeshBasicMaterial(depthWrite/depthTest off) — 조준 중에만 visible, 평시 드로우콜 0
+//   · 좌표·회전·크기·구간 스케일·색은 scene-sync 의 syncAimZone 이 매 프레임 갱신
 // ═════════════════════════════════════════════════════════════
 function buildAimZone3D() {
   if (!T3 || !worldGroup) return;
-  const mkMat = (hex, op) => new T3.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, fog: false });
+  // 38차: 레거시 컬러 관리(r128 · outputEncoding=sRGBEncoding)에서 의도한 sRGB 색이 그대로 보이게 생성 시 선형 변환
+  const lin = (m) => { if (m.color && m.color.convertSRGBToLinear) m.color.convertSRGBToLinear(); return m; };
+  const mkMat = (hex, op) => { const m = new T3.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: T3.NormalBlending, side: T3.DoubleSide, fog: false }); return lin(m); };
+  const mkGlow = (hex, op) => { const m = new T3.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, fog: false }); return lin(m); };
   const g = new T3.Group(); g.visible = false;
   worldGroup.add(g);
-  const z = { grp: g };
-  const mkRing = (inner, outer, hex, op, seg) => { const m = new T3.Mesh(new T3.RingGeometry(inner, outer, seg || 44), mkMat(hex, op)); m.renderOrder = 14; return m; };
-  z.disc = new T3.Mesh(new T3.CircleGeometry(0.94, 36), mkMat(0x8fd8ff, 0.10)); z.disc.renderOrder = 12; g.add(z.disc);
-  z.outer = mkRing(0.93, 1.0, 0xffffff, 0.9); g.add(z.outer);
-  z.ok = mkRing(0.90, 0.95, 0xffffff, 0.4); g.add(z.ok);
-  z.goldDisc = new T3.Mesh(new T3.CircleGeometry(1, 28), mkMat(0xffd166, 0.32)); z.goldDisc.renderOrder = 13; g.add(z.goldDisc);
-  z.goldRing = mkRing(0.86, 1.0, 0xffe066, 0.95, 36); g.add(z.goldRing);
-  z.beam = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.16, 1, 10, 1, true), mkMat(0xffd166, 0.22)); z.beam.renderOrder = 11; z.beam.visible = false; worldGroup.add(z.beam);
-  z.groundRing = new T3.Mesh(new T3.RingGeometry(0.62, 0.74, 28), mkMat(0xffd166, 0.5)); z.groundRing.rotation.x = -Math.PI / 2; z.groundRing.renderOrder = 11; z.groundRing.visible = false; worldGroup.add(z.groundRing);
-  z.dot = new T3.Mesh(new T3.SphereGeometry(1, 12, 8), mkMat(0xffffff, 0.95)); z.dot.renderOrder = 16; z.dot.visible = false; worldGroup.add(z.dot);
-  z.dotRing = new T3.Mesh(new T3.RingGeometry(1.25, 1.55, 26), mkMat(0xffffff, 0.85)); z.dotRing.renderOrder = 16; z.dotRing.visible = false; worldGroup.add(z.dotRing);
+  const z = { grp: g, shapeKey: "" };
+  // 받침(어두운 반투명) — 잔디는 비치되 초록/노랑/주황이 또렷하게 보이도록 뒤를 살짝 가라앉힌다
+  z.backing = new T3.Mesh(new T3.CircleGeometry(1, 40), mkMat(0x06121f, 0.30)); z.backing.renderOrder = 10; g.add(z.backing);
+  // 구간 채움(단위 반경 1 → scale = T.perfect / T.good / T.ok)
+  z.perfDisc = new T3.Mesh(new T3.CircleGeometry(1, 36), mkMat(0x22c55e, 0.52)); z.perfDisc.renderOrder = 11; g.add(z.perfDisc);
+  z.goodBand = new T3.Mesh(new T3.RingGeometry(0.5, 1, 48), mkMat(0xfacc15, 0.46)); z.goodBand.renderOrder = 11; g.add(z.goodBand);
+  z.okBand = new T3.Mesh(new T3.RingGeometry(0.7, 1, 48), mkMat(0xf97316, 0.46)); z.okBand.renderOrder = 11; g.add(z.okBand);
+  // 경계 테두리 링(선명하게)
+  z.perfRing = new T3.Mesh(new T3.RingGeometry(0.86, 1, 44), mkMat(0x15803d, 0.95)); z.perfRing.renderOrder = 14; g.add(z.perfRing);
+  z.goodRing = new T3.Mesh(new T3.RingGeometry(0.92, 1, 44), mkMat(0xfacc15, 0.98)); z.goodRing.renderOrder = 14; g.add(z.goodRing);
+  z.okRing = new T3.Mesh(new T3.RingGeometry(0.94, 1, 48), mkMat(0xf97316, 0.98)); z.okRing.renderOrder = 14; g.add(z.okRing);
+  z.beam = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.16, 1, 10, 1, true), mkGlow(0xffd166, 0.22)); z.beam.renderOrder = 9; z.beam.visible = false; worldGroup.add(z.beam);
+  z.groundRing = new T3.Mesh(new T3.RingGeometry(0.62, 0.74, 28), mkGlow(0xffd166, 0.5)); z.groundRing.rotation.x = -Math.PI / 2; z.groundRing.renderOrder = 9; z.groundRing.visible = false; worldGroup.add(z.groundRing);
+  z.dot = new T3.Mesh(new T3.SphereGeometry(1, 12, 8), mkMat(0x4ade80, 1.0)); z.dot.renderOrder = 16; z.dot.visible = false; worldGroup.add(z.dot);
+  z.dotRing = new T3.Mesh(new T3.RingGeometry(1.25, 1.55, 26), mkMat(0xffffff, 0.95)); z.dotRing.renderOrder = 17; z.dotRing.visible = false; worldGroup.add(z.dotRing);
   ENG.aimZone = z;
 }
 

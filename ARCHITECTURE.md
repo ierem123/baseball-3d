@@ -1079,3 +1079,61 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - ④ 회귀: 36차 튜닝 11개 수치 · 실제 포구 경계(±0.03m) · `rttsAssistTarget() === null` · 자동 발사 없음 · 수동 확정 → `verify36_adapted37.py` PASS 79 · FAIL 0 · `verify17_fly.py` FAILS 0.
 - 결과: `verify37.py` **PASS 162 · FAIL 0** · 링 픽셀 밝기(반경 Rpx 원 254/251/252 vs 바깥 1.16R 102/94/97).
 - ⑤ 스크린샷: `/workspace/tmp/task37/shots/aim37_mobile_port_390.png` · `aim37_mobile_land_844.png` · `aim37_ss_1b_1280.png` (링 픽셀 밝기로 실제 그려진 반경 확인).
+
+## 27. 38차 — 정밀 송구 3D 타깃 존 구간별 색상 구분 (v0.36)
+
+> 작업 전 백업: git 태그 `v0.35-stable`(3eae3c8) 그대로 보존 · 작업 후 `/workspace/backups/baseball-3d_38th_stable`. 수정 범위: `engine/objects-camera.js`(`buildAimZone3D`) · `engine/scene-sync.js`(`syncAimZone` · `aimZoneShape` · `aimSetHex` · `AIM_GRADE_*` · 안내 pill) · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+### 유진님 제보
+- `"그 구간을 색깔로 구별할 수 있게 해줘"` (2026-12-30 14:13 · 라이브 v0.35 `3eae3c8`).
+- 37차 스크린샷(`tmp/task37/shots/aim37_ss_1b_1280.png`)에서는 3D 타깃 존의 모든 링·원판이 `AdditiveBlending` 하얀/연노랑 톤으로 겹쳐 `PERFECT / GOOD / OK / MISS` 경계가 한눈에 구분되지 않았다.
+
+### 변경 내용
+1. **구간별 색상 분리 (MLB The Show 스타일)** — `engine/objects-camera.js` `buildAimZone3D()` · `engine/scene-sync.js` `syncAimZone()` / `aimZoneShape()`
+   - **PERFECT (0 ~ `T.perfect`)**: 선명한 초록 원판 `#22c55e` + 진한 초록 테두리 링 `#15803d`(0.86~1.0 × `T.perfect`)
+   - **GOOD (`T.perfect` ~ `T.good`)**: 노랑 도넛 띠 `#facc15`(`RingGeometry(T.perfect/T.good, 1)`) + 노랑 테두리 링 `#facc15`(0.92~1.0 × `T.good`)
+   - **OK (`T.good` ~ `T.ok`)**: 주황 도넛 띠 `#f97316`(`RingGeometry(T.good/T.ok, 1)`) + 주황 테두리 링 `#f97316`(0.94~1.0 × `T.ok`)
+   - **MISS (`T.ok` 바깥)**: 조준점 · 맨 바깥 외곽 테두리 링 · 앵커 빔 · 바닥 링이 즉시 빨강 `#ef4444`(외곽 링 opacity 0.72~1.0 펄스)
+   - 모든 구간 메시는 단위 반경(1) 지오메트리 + `scale = T.perfect / T.good / T.ok` — 리그별 `rttsDefenseTuning()` 값(고교 0.38/0.76/1.02 · KBO 0.32/0.68/0.95 · MLB 0.25/0.60/0.88)을 그대로 따라가고, 리그가 바뀔 때만 `aimZoneShape()` 가 도넛 띠 지오메트리를 재생성한다(`shapeKey` 캐시).
+   - 어두운 반투명 받침(`backing`, `#06121f`, 0.34)을 깔아 잔디는 비치면서도 초록·노랑·주황이 또렷하게 보이게 함. 메시는 받침 1 + 원판 1 + 띠 2 + 링 3 = 6개 추가(전부 저폴리, 조준 중에만 visible → 평시 드로우콜 0).
+2. **하얗게 타는 눈부심 제거** — 존 원판·도넛 띠·테두리·조준점을 `AdditiveBlending` → **`NormalBlending`** 반투명(채움 0.64~0.82 · 테두리 0.85~1.0 · 조준점 1.0)으로 변경. 앵커 빔·바닥 링만 가산 유지.
+3. **조준점 = 현재 구간 색 + 흰 테두리** — `dot`(`#4ade80` PERFECT · `#fde047` GOOD · `#fb923c` OK · `#ef4444` MISS) + `dotRing` 흰색 0.95(조준점 반지름의 1.05~1.30배로 조여 "테두리"답게).
+4. **레거시 sRGB 출력 색 보정** — 이 엔진은 three r128 + `renderer.outputEncoding = sRGBEncoding`(레거시 컬러 관리)이라 `color.setHex()` 를 그대로 넣으면 화면에서 더 밝고 파스텔톤으로 뜬다(이전 빨강 `#ef4444` 가 (240,140,138) 핑크로 보이던 원인). `aimSetHex()` / `mkMat` 에서 `color.convertSRGBToLinear()` 를 적용해 의도한 sRGB 팔레트가 화면에 그대로 나오게 했다.
+5. **하단 안내 pill 연동** — `drawFxOverlay()` 의 정밀 송구 안내 pill 이 `PERFECT · → 1루 · 가운데 맞추고 탭/클릭/Space` 처럼 현재 구간 이름을 표시하고 글자·테두리 색이 현재 구간 색(`#22c55e/#facc15/#f97316/#ef4444`)을 따라간다(겹침 0 유지).
+
+### 실측 (38차, KBO · `rttsAimRmax()` 37차 그대로)
+| 항목 | 모바일 390×844 | 모바일 844×390 | 데스크톱 1280×720 |
+|---|---|---|---|
+| Rpx | 85.8 | 85.8 | 140.0 |
+| 외곽 링(`T.ok` 0.95) 투영 rx × ry | 82.1 × 84.5 | 82.2 × 84.4 | 134.0 × 137.7 |
+| PERFECT 링 rx | 27.6 | 27.6 | 45.1 |
+| GOOD 링 rx | 58.7 | 58.8 | 95.9 |
+| 안내 pill 폭 / 존 간격 | 224px / 19.1px | 224px / 19.2px | 245px / 22.7px |
+| HUD·하단 버튼·pill 겹침 | 0 | 0 | 0 |
+
+### 픽셀 RGB 실측 (`aim38_*` 스크린샷, 96점 원형 중앙값)
+| 구간(샘플 반지름) | aim38_perfect_1280.png | aim38_mobile_390.png |
+|---|---|---|
+| PERFECT 초록 원판 (0.16/0.24 R) | (42, 175, 89) | (40, 173, 88) |
+| GOOD 노랑 띠 (0.50 R) | (184, 160, 34) | (190, 156, 36) |
+| OK 주황 띠 (0.815 R) | (183, 101, 35) | (184, 100, 35) |
+| OK 주황 테두리 링 (0.92 R) | (202, 106, 30) | (226, 110, 26) |
+| PERFECT 테두리 링 (0.298 R) | (21, 127, 60) | (21, 127, 60) |
+| 색 분리 유클리드 | 초록-노랑 153 · 노랑-주황 59 · 주황-초록 168 | 초록-노랑 160 · 노랑-주황 56 · 주황-초록 170 |
+| 바깥 1.16R (잔디) | (64, 72, 73) | (72, 102, 79) |
+| aim38_miss_1280.png | — | — |
+| MISS 조준점 | (226, 65, 65) | — |
+| MISS 외곽 테두리 링 (0.92 R) | (206, 88, 43) | — |
+| MISS 중앙 초록 유지 (0.16 R) | (40, 153, 84) | — |
+| 조준점 흰 테두리 | (233, 233, 233) | — |
+
+- 구간 채움 최대 채널 ≤ 215(노랑 R 184~190) → 가산 하얗게 타던 눈부심 0. `miss` 에서 외곽 테두리·조준점이 빨강으로 즉시 전환.
+
+### 검증 — `python3 /workspace/tmp/task38/verify38.py`
+- ① 정적: esprima 0 · scope_check 0 · 패치노트 v0.36 최상단(v0.35 latest 해제) · `index.html` v0.36 · `ARCHITECTURE.md` 27장 · 소스 불변식(37차 상하 반전 식 `- fr.uv * am.ay` · `makeBasis(rv, uv, -nv)` · `rttsAimRmax()` · `Rw` 상한 26m · `dotR` 상한 제거 · 36차 `RTTS_DEF_TUNE` 3행 · `PRECISE_THROW_TS 0.16` · `rttsAssistTarget` null · 시그니처 폼 · 송구 8종 · 스파크 0 · 34/35차 유지).
+- ② 방향 회귀: 키보드 8입력 + 조이스틱 4입력 × 3뷰포트 36건 + 포인터 — 상하 반전 0건.
+- ③ 구간 색: 고교/KBO/MLB × PERFECT/GOOD/OK/MISS = 12조합 — 등급 일치 · 메시 스케일 `T.perfect/T.good/T.ok` · 도넛 띠 비율 · 전부 `NormalBlending`(1) · 조준점 색 `#4ade80/#fde047/#fb923c/#ef4444` · 흰 테두리 · MISS 외곽 링/빔/바닥 링 빨강 · 조준 취소 후 숨김 · 리그 전환 시 재빌드.
+- ④ 크기: SS→1B · 3B→1B · CF→Home × 3뷰포트 9조합 — `Rpx` 37차 값 유지 · 경계 링 투영 = `T.ok × Rpx` · 둥근 원 비율 0.94~1.07 · 잘림 0 · HUD/하단 버튼/pill 겹침 0.
+- ⑤ 픽셀 RGB 실측: `aim38_perfect_1280.png` · `aim38_miss_1280.png` · `aim38_mobile_390.png` — 위 표.
+- ⑥ 회귀: 36차 튜닝 11개 수치 · 실제 포구 경계(±0.03m) · `rttsAssistTarget() === null` · 자동 발사 없음 · 수동 확정 → `verify38.py` **PASS 294 · FAIL 0** · pageerrors 0 / consoleErrors 0.
+- ⑦ 스크린샷: `/workspace/tmp/task38/shots/aim38_perfect_1280.png` · `aim38_miss_1280.png` · `aim38_mobile_390.png`.

@@ -1,5 +1,5 @@
 /**
- * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.35) + 타이틀 패치노트 모달(#pn-list) 렌더
+ * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.36) + 타이틀 패치노트 모달(#pn-list) 렌더
  *   · PATCH_NOTES: 최신순 배열. 각 항목 { v, date, latest, newLabel, items[] } — items는 <li> 안에 들어가는 HTML.
  *   · 새 차수 추가: PATCH_NOTES 맨 앞에 항목을 넣고 이전 항목의 latest를 지운다.
  *   · index.html의 #patch-notes-modal > #pn-list 에 로드 직후 innerHTML로 그려진다.
@@ -8,7 +8,19 @@
 "use strict";
 const PATCH_NOTES = [
   {
-    v: "v0.35", date: "2026.12.30", latest: true, newLabel: "최신",
+    v: "v0.36", date: "2026.12.30", latest: true, newLabel: "최신",
+    items: [
+      "<b>🎨 정밀 송구 3D 타깃 존 구간별 색상 구분 (더쇼 스타일)</b> — 유진님 \"그 구간을 색깔로 구별할 수 있게 해줘\": 3D 타깃 존을 <b>PERFECT 초록(<code>#22c55e</code>) 원판 · GOOD 노랑(<code>#facc15</code>) 도넛 띠 · OK 주황(<code>#f97316</code>) 도넛 띠</b> 로 나누고, 각 경계에 진한 초록·노랑·주황 테두리 링을 둘렀습니다. 경계 반지름은 리그별 <code>rttsDefenseTuning()</code> 의 <code>T.perfect / T.good / T.ok</code> 를 그대로 따라갑니다(고교 0.38/0.76/1.02 · KBO 0.32/0.68/0.95 · MLB 0.25/0.60/0.88).",
+      "<b>🔴 MISS 즉시 반응</b> — 조준점이 OK 존 바깥(<code>T.ok</code> 초과)으로 나가면 <b>맨 바깥 외곽 테두리 링 · 앵커 빔 · 바닥 링 · 조준점</b> 이 한꺼번에 선명한 빨강(<code>#ef4444</code>)으로 바뀝니다.",
+      "<b>🎯 조준점 = 현재 구간 색 + 흰 테두리</b> — 조준점은 현재 위치한 구간 색(<code>PERFECT #4ade80 · GOOD #fde047 · OK #fb923c · MISS #ef4444</code>)으로 칠하고 흰 테두리 링을 둘러 어느 구간에 있는지 즉시 보이게 했습니다. 하단 안내 pill 도 구간 이름(<code>PERFECT/GOOD/OK/MISS</code>)과 테두리·글자 색이 현재 구간 색을 따라갑니다.",
+      "<b>💡 하얗게 타던 눈부심 제거 + 색 보정</b> — 존 원판·도넛 띠를 <code>AdditiveBlending</code> 에서 <b><code>NormalBlending</code> 반투명(불투명도 0.64~0.82)</b> 으로 바꿔 뒤 잔디·야수가 비치면서도 구간 경계가 선명하게 보입니다. 또 이 엔진은 r128 + <code>outputEncoding=sRGBEncoding</code>(레거시 컬러 관리)이라 hex 색이 화면에서 더 밝고 파스텔톤으로 뜨던 것을 <code>convertSRGBToLinear()</code> 로 보정해 의도한 초록·노랑·주황·빨강이 그대로 나오게 했습니다(실측 픽셀: 초록 (38,174,88) · 노랑 (185,158,35) · 주황 (183,101,35) · 빨강 (232,67,67)).",
+      "<b>🔎 검증</b> — <code>verify38.py</code>: ① 고교·KBO·MLB × PERFECT/GOOD/OK/MISS 4구간 메시 스케일(<code>T.perfect/T.good/T.ok</code>) · 도넛 띠 비율 · 조준점 색 전환 · MISS 외곽 테두리 빨강 ② 스크린샷 픽셀 RGB 실측으로 초록·노랑·주황 3구간이 서로 확실히 다른 색임을 증명 ③ 상하좌우 4방향 회귀(반전 0건) · 37차 크기 <code>Rpx</code>(모바일 85.8px · 데스크톱 140px) 유지 ④ esprima·scope_check 0 · pageerrors 0 / consoleErrors 0.",
+      "<b>백업 완료</b> — 기존 <b>v0.35-stable</b>(3eae3c8) 태그는 그대로 두었고(건드리지 않음), 작업 후 <b>/workspace/backups/baseball-3d_38th_stable</b> 저장본도 남겼습니다.",
+      "기존 기능 100% 보존(37차 상하 반전 수정 <code>- fr.uv * am.ay</code> · <code>makeBasis(rv, uv, -nv)</code> · <code>rttsAimRmax()</code> 크기 · 36차 <code>RTTS_DEF_TUNE</code> · <code>PRECISE_THROW_TS 0.16</code> · rttsAssistTarget null · 타자 폼 마크 3 · 투수 폼 704b38e · 시그니처 폼 6+5종 · 32차 송구 8종+스파크 0개 · 34차 투구 모션·매투구 등장 방지·수비 REPLAY 차단 · 35차 2루 선착 세이프 · 다이빙 기상 0.96s · 30차 커뮤/카톡 이벤트 · 19차 10구장) · 60fps 저소사양·태블릿 최적화 유지 · 검증 verify38.py + verify36(적응형) + verify17_fly 0 FAIL · 패치노트 v0.36 · 타이틀 버전 동기화",
+    ]
+  },
+  {
+    v: "v0.35", date: "2026.12.30", latest: false, newLabel: "",
     items: [
       "<b>🎯 정밀 송구 상하 반전 수정 — 위로 밀면 조준점이 아래로, 아래로 밀면 위로 가던 버그</b> — 유진님 \"그 정밀송구 왜 상하 대칭에대가 존나 작아서 안보여\": 조준 입력은 화면 기준(<code>W/↑ = 위 · S/↓ = 아래 · D/→ = 오른쪽 · A/← = 왼쪽</code>, 조이스틱·마우스/터치 포인터도 화면 기준)인데, <code>scene-sync.js</code> <code>syncAimZone()</code> 이 조준점 3D 위치에 <code>am.ay</code> 를 화면 위 벡터 <code>fr.uv</code> 쪽으로 그대로 더해 부호가 반대였습니다. 이제 <code>- fr.uv * am.ay * fr.Rw</code> 로 적용해 <b>입력 방향 == 조준점 화면 이동 방향</b>이 4방향·조이스틱·포인터 모두 일치합니다.",
       "<b>📏 3D 타깃 존 크기 대폭 확대 (모바일·원거리 대응)</b> — 화면 반경 <code>rttsAimRmax()</code> 를 <code>64*clamp(min/620, 0.82, 1.35)</code>(모바일 52.5px · 데스크톱 74.3px)에서 <b><code>clamp(min(W,H)*0.22, 82, 140)</code></b> 로: 모바일 세로·가로 390 → <b>85.8px</b>(짧은 변의 22%) · 데스크톱 1280×720 → <b>140px</b>. 또 원거리 송구에서 세계 반지름을 1.65m 로 강제 제한하던 상한(<code>Rw</code> 캡)을 <b>26m</b> 로 풀어 <b>SS→1B · 3B→1B · CF→Home</b> 어디서 던져도 화면 반경이 <code>Rpx</code> 그대로 유지됩니다(이전엔 SS→1B 가 모바일 가로 19px · 세로 39px · 데스크톱 37px 까지 줄어 점처럼 보였습니다). 조준점 <code>dotR</code> 도 0.28m 고정 상한을 없애고 <code>0.085×Rw</code>(화면 7~12px)로 일정하게, 커진 면적에 맞춰 골드 디스크·원판 불투명도만 살짝 낮춰 화면이 하얗게 타지 않게 했습니다.",
