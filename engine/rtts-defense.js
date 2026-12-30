@@ -1196,7 +1196,9 @@ function rttsAimCommit() {
   }
   rttsStartThrow(rttsMyIdx(), am.base, { fromAir: am.fromAir, ground: am.ground, prebuffered: false, pivot: false, aimAcc: ac.acc, aimGrade: ac.grade });
 }
-function rttsAimRmax() { return 64 * clamp(Math.min(W, H) / 620, 0.82, 1.35); }
+// 37차: 3D 타깃 존 화면 반경(px) — 모바일 세로/가로 390 → 85.8px(짧은 변의 22%) · 데스크톱 1280×720 → 140px.
+//   이전 64*clamp(min/620, 0.82, 1.35) 는 모바일 52.5px·데스크톱 74.3px 로 너무 작았다(유진님 "존나 작아서 안보여").
+function rttsAimRmax() { return clamp(Math.min(W, H) * 0.22, 82, 140); }
 // 22차: 정밀 송구 카메라 구도 — 내 선수 등 뒤 3/4 어깨너머에서 타겟 베이스를 화면 중앙~상단에 두는 시점 계산.
 //   카메라→베이스(레티클 기준 높이 y=1.0) 수평 방향을 시선 축으로 잡아 베이스가 항상 가로 중앙에 오게 하고,
 //   세로 위치는 상단 HUD·안내 pill 여백을 피한 뒤(가능하면 화면 46%)에 자동으로 맞춘다.
@@ -1301,8 +1303,9 @@ function rttsAimZoneFrame() {
     if (p1) pxPerM = Math.hypot(p1.x - sx, p1.y - sy);
   }
   if (!(pxPerM > 0.5)) pxPerM = 30;
-  // 31차: 3D 존이 실제 선수·베이스 크기에 어울리게 세계 반지름을 0.4~1.65m 로 제한(원거리 송구에서도 거대 원판이 되지 않게)
-  const Rw = clamp(Rpx / pxPerM, 0.40, 1.65);
+  // 37차: 원거리 송구(SS→1B · 3B→1B · CF→Home …)에서도 화면 반경이 Rpx 그대로 유지되게 상한을 1.65 → 26m 로 대폭 해제.
+  //   (존 메시는 depthTest off 가산 오버레이라 세계 크기가 커도 화면에는 항상 같은 크기의 타깃으로 보인다 — 1.65m 캡 때문에 원거리에서 점처럼 작아졌다)
+  const Rw = clamp(Rpx / pxPerM, 0.40, 26);
   const Rp = Rw * pxPerM;
   return { C: C, rv: rv, uv: uv, nv: nv, sx: sx, sy: sy, Rpx: Rp, Rw: Rw, pxPerM: pxPerM };
 }

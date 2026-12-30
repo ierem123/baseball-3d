@@ -1337,23 +1337,26 @@ function syncAimZone(now) {
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
   const perfect = grade === "perfect", miss = grade === "miss", good = grade === "good";
   const col = perfect ? 0xffe066 : (miss ? 0xff5c5c : (good ? 0xfff7e0 : 0xffc478));
-  // 3D 존 자세: 위치 C + 기저(rv, uv, nv) + 세계 반지름 Rw (스케일 = 원근 그대로 반영)
+  // 3D 존 자세: 위치 C + 기저(rv, uv, -nv) + 세계 반지름 Rw (스케일 = 원근 그대로 반영)
+  // 37차: 시뮬 좌표(rv=화면 오른쪽 · uv=화면 위)는 worldGroup.scale.x=-1 미러 때문에 수치상 왼손계라서
+  //   makeBasis(rv, uv, nv) 는 det=-1(반사) → setFromRotationMatrix 가 잘못된 회전을 만들어 존이 가로로 찌그러졌다.
+  //   제3축만 -nv 로 뒤집어 정상 회전(det=+1)으로 만든다(링은 DoubleSide 라 법선 부호는 무관 · 평면은 rv-uv 그대로).
   z.grp.visible = true;
   z.grp.position.set(fr.C.x, fr.C.y, fr.C.z);
-  _aimV1.set(fr.rv.x, fr.rv.y, fr.rv.z); _aimV2.set(fr.uv.x, fr.uv.y, fr.uv.z); _aimV3.set(fr.nv.x, fr.nv.y, fr.nv.z);
+  _aimV1.set(fr.rv.x, fr.rv.y, fr.rv.z); _aimV2.set(fr.uv.x, fr.uv.y, fr.uv.z); _aimV3.set(-fr.nv.x, -fr.nv.y, -fr.nv.z);
   _aimM4.makeBasis(_aimV1, _aimV2, _aimV3);
   _aimQ.setFromRotationMatrix(_aimM4);
   z.grp.quaternion.copy(_aimQ);
   z.grp.scale.setScalar(fr.Rw);
   z.outer.material.color.setHex(col); z.outer.material.opacity = 0.80 + 0.16 * pulse;
   z.disc.material.color.setHex(miss ? 0xff9a6a : (perfect ? 0xfff0b0 : 0x8fd8ff));
-  z.disc.material.opacity = (perfect ? 0.14 : 0.10) + 0.05 * pulse;
+  z.disc.material.opacity = (perfect ? 0.11 : 0.08) + 0.04 * pulse;
   z.ok.scale.setScalar(Z.ok);
   z.ok.material.color.setHex(miss ? 0xff5c5c : 0xffe9c0);
   z.ok.material.opacity = miss ? 0.82 + 0.18 * pulse : 0.36;
   const gp = perfect ? 1.0 + 0.12 * pulse : 0.9;
   z.goldDisc.scale.setScalar(Z.perfect * 1.55 * gp);
-  z.goldDisc.material.opacity = perfect ? 0.52 + 0.16 * pulse : 0.30;
+  z.goldDisc.material.opacity = perfect ? 0.38 + 0.12 * pulse : 0.24;
   z.goldRing.scale.setScalar(Z.perfect * gp);
   z.goldRing.material.opacity = perfect ? 1.0 : 0.78;
   // 앵커 빔(베이스 바닥 → 존 중심) + 바닥 링
@@ -1364,11 +1367,13 @@ function syncAimZone(now) {
   z.groundRing.visible = true;
   z.groundRing.position.set(fr.C.x, 0.05, fr.C.z);
   z.groundRing.scale.setScalar(Math.max(0.55, fr.Rw * 0.62));
-  // 조준점(3D 존 평면 위 ax·ay 위치)
-  const dx = fr.C.x + fr.rv.x * am.ax * fr.Rw + fr.uv.x * am.ay * fr.Rw;
-  const dy = fr.C.y + fr.rv.y * am.ax * fr.Rw + fr.uv.y * am.ay * fr.Rw;
-  const dz = fr.C.z + fr.rv.z * am.ax * fr.Rw + fr.uv.z * am.ay * fr.Rw;
-  const dotR = Math.max(0.04, Math.min(0.28, fr.Rw * 0.085));
+  // 조준점(3D 존 평면 위 ax·ay 위치) — 37차: am.ax/am.ay 는 화면 기준(오른쪽 +x · 아래쪽 +y)이고 fr.uv 는 '화면 위' 벡터라
+  //   ay 는 uv 를 빼는 방향(-uv)으로 적용해야 입력 방향 == 조준점 화면 이동 방향이 된다(이전엔 상하 반전!).
+  const dx = fr.C.x + fr.rv.x * am.ax * fr.Rw - fr.uv.x * am.ay * fr.Rw;
+  const dy = fr.C.y + fr.rv.y * am.ax * fr.Rw - fr.uv.y * am.ay * fr.Rw;
+  const dz = fr.C.z + fr.rv.z * am.ax * fr.Rw - fr.uv.z * am.ay * fr.Rw;
+  // 37차: 원거리(Rw 큼)에서도 조준점 화면 반경이 일정하도록 상한 제거 — dotR*pxPerM = 0.085*Rpx (약 7~12px)
+  const dotR = Math.max(0.04, fr.Rw * 0.085);
   z.dot.visible = true; z.dot.position.set(dx, dy, dz); z.dot.scale.setScalar(dotR);
   z.dot.material.color.setHex(perfect ? 0xfff3bf : col);
   z.dotRing.visible = true; z.dotRing.position.set(dx, dy, dz);

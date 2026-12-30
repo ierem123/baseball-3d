@@ -1,5 +1,5 @@
 /**
- * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.34) + 타이틀 패치노트 모달(#pn-list) 렌더
+ * data/patch-notes.js — 패치노트 히스토리 데이터 (v0.1 ~ v0.35) + 타이틀 패치노트 모달(#pn-list) 렌더
  *   · PATCH_NOTES: 최신순 배열. 각 항목 { v, date, latest, newLabel, items[] } — items는 <li> 안에 들어가는 HTML.
  *   · 새 차수 추가: PATCH_NOTES 맨 앞에 항목을 넣고 이전 항목의 latest를 지운다.
  *   · index.html의 #patch-notes-modal > #pn-list 에 로드 직후 innerHTML로 그려진다.
@@ -8,7 +8,18 @@
 "use strict";
 const PATCH_NOTES = [
   {
-    v: "v0.34", date: "2026.12.30", latest: true, newLabel: "최신",
+    v: "v0.35", date: "2026.12.30", latest: true, newLabel: "최신",
+    items: [
+      "<b>🎯 정밀 송구 상하 반전 수정 — 위로 밀면 조준점이 아래로, 아래로 밀면 위로 가던 버그</b> — 유진님 \"그 정밀송구 왜 상하 대칭에대가 존나 작아서 안보여\": 조준 입력은 화면 기준(<code>W/↑ = 위 · S/↓ = 아래 · D/→ = 오른쪽 · A/← = 왼쪽</code>, 조이스틱·마우스/터치 포인터도 화면 기준)인데, <code>scene-sync.js</code> <code>syncAimZone()</code> 이 조준점 3D 위치에 <code>am.ay</code> 를 화면 위 벡터 <code>fr.uv</code> 쪽으로 그대로 더해 부호가 반대였습니다. 이제 <code>- fr.uv * am.ay * fr.Rw</code> 로 적용해 <b>입력 방향 == 조준점 화면 이동 방향</b>이 4방향·조이스틱·포인터 모두 일치합니다.",
+      "<b>📏 3D 타깃 존 크기 대폭 확대 (모바일·원거리 대응)</b> — 화면 반경 <code>rttsAimRmax()</code> 를 <code>64*clamp(min/620, 0.82, 1.35)</code>(모바일 52.5px · 데스크톱 74.3px)에서 <b><code>clamp(min(W,H)*0.22, 82, 140)</code></b> 로: 모바일 세로·가로 390 → <b>85.8px</b>(짧은 변의 22%) · 데스크톱 1280×720 → <b>140px</b>. 또 원거리 송구에서 세계 반지름을 1.65m 로 강제 제한하던 상한(<code>Rw</code> 캡)을 <b>26m</b> 로 풀어 <b>SS→1B · 3B→1B · CF→Home</b> 어디서 던져도 화면 반경이 <code>Rpx</code> 그대로 유지됩니다(이전엔 SS→1B 가 모바일 가로 19px · 세로 39px · 데스크톱 37px 까지 줄어 점처럼 보였습니다). 조준점 <code>dotR</code> 도 0.28m 고정 상한을 없애고 <code>0.085×Rw</code>(화면 7~12px)로 일정하게, 커진 면적에 맞춰 골드 디스크·원판 불투명도만 살짝 낮춰 화면이 하얗게 타지 않게 했습니다.",
+      "<b>🪞 3D 존이 가로로 찌그러지던 문제(반사 기저) 수정</b> — <code>makeBasis(rv, uv, nv)</code> 는 <code>worldGroup.scale.x = -1</code> 미러 때문에 수치상 왼손계(det=-1)라 <code>setFromRotationMatrix</code> 가 잘못된 회전을 만들었고, 그래서 3D 존이 가로로 눌린 타원(2루행 74→47px · 1루행 37→16px)으로 보였습니다. 제3축을 <code>-nv</code> 로 뒤집어 정상 회전으로 만들어 이제 <b>화면 비율 그대로 둥근 원판</b>으로 보입니다.",
+      "<b>🔎 검증</b> — <code>verify37.py</code>: ① W/↑·S/↓·A/←·D/→ + 조이스틱 상/하/좌/우 <b>8입력 전부</b> 조준점 <code>projectToScreen</code> 이동 방향 100% 일치(상하 반전 0건) ② SS→1B · 3B→1B · CF→Home × 모바일 세로 390×844 · 가로 844×390 · 데스크톱 1280×720 <b>9조합 실측 Rpx</b> ③ 3D 메시 투영 원이 가로·세로 같은 둥근 원(찌그러짐 0) ④ 상단 HUD·하단 버튼·안내 pill 과 겹침 0 · 화면 밖 잘림 0 ⑤ 회귀 verify36(튜닝 11개 수치 · 실제 포구 반경 · <code>rttsAssistTarget() === null</code> · 자동 발사 없음) · verify17_fly 0 FAIL · esprima·scope_check 0 · pageerrors 0 / consoleErrors 0.",
+      "<b>백업 완료</b> — 기존 <b>v0.34-stable</b>(5ac6069) 태그는 그대로 두었고(건드리지 않음), 작업 후 <b>/workspace/backups/baseball-3d_37th_stable</b> 저장본도 남겼습니다.",
+      "기존 기능 100% 보존(36차 수비 난이도 <code>RTTS_DEF_TUNE</code> · <code>PRECISE_THROW_TS 0.16</code> · rttsAssistTarget null · 타자 폼 마크 3 · 투수 폼 704b38e · 시그니처 폼 6+5종 · 32차 송구 8종+스파크 0개 · 34차 투구 모션·매투구 등장 방지·수비 REPLAY 차단 · 35차 2루 선착 세이프 판정 · 다이빙 기상 0.96s · 30차 커뮤/카톡 이벤트 · 19차 10구장) · 60fps 저소사양·태블릿 최적화 유지 · 검증 verify37.py + verify36(적응형) + verify17_fly 0 FAIL · 패치노트 v0.35 · 타이틀 버전 동기화",
+    ]
+  },
+  {
+    v: "v0.34", date: "2026.12.30", latest: false, newLabel: "",
     items: [
       "<b>🧤 수비 난이도 한 단계 완화 (고교·KBO·MLB 전체)</b> — 유진님 \"수비 어렵대 수비 조금 더 쉽게 해주셈\": RTTS 직접 수비의 난이도를 단일 테이블 <code>RTTS_DEF_TUNE</code> 에서 전체 한 단계씩 내렸습니다. <b>포구 반경</b>: 고교 1.55→<b>1.90m</b> · KBO 1.20→<b>1.55m</b> · MLB 1.00→<b>1.28m</b> (파울 1.75/1.42/1.18). <b>다이빙 반경</b>: 공중 2.85/2.60/2.40→<b>3.25/2.95/2.70m</b> · 땅볼 2.70/2.45/2.25→<b>3.10/2.80/2.55m</b> — 한 번 더 멀리 날아가 잡습니다.",
       "<b>🎯 정밀 송구 조준 여유 확대</b> — 조준 시간이 고교 1.65→<b>2.00초</b> · KBO 1.25→<b>1.55초</b> · MLB 0.95→<b>1.20초</b> 로 길어지고, 골드(PERFECT)/GOOD/OK 존도 고교 0.38/0.76/1.02 · KBO 0.32/0.68/0.95 · MLB 0.25/0.60/0.88 로 넓어졌습니다. 조준 감도는 고교 0.95 · KBO 1.12 · MLB 1.32 로 둔해지고 시작 위치도 골드 존에 더 가깝게(0.58~0.76 / 0.64~0.80 / 0.70~0.86) 시작합니다. 슬로우 모션 타임스케일은 <b>×0.19 → ×0.16</b> 으로 조금 더 느려졌습니다. <b>자동 발사는 여전히 폐지</b> — 가운데를 맞추고 직접 눌러야 발사되며, 늦게 맞추면 주자가 계속 달려 세이프되는 규칙 그대로입니다.",

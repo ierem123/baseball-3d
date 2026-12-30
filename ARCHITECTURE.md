@@ -1030,3 +1030,52 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - ④ 정밀 송구: 조준 시간·시작 반경·조준 감도·존 등급 경계 실측, 조준 중 `timeScale === 0.16`, 자동 발사 없음(시간 경과 후에도 조준 유지), 수동 확정 시 정상 송구.
 - ⑤ 3D 존/레티클 픽셀: 골드/GOOD/OK 링 반경이 새 존 경계와 일치(고교 vs MLB 차이 확인).
 - ⑥ 회귀: `verify35.py` 0 FAIL(2루 선착 세이프) · `verify17_fly.py` 0 FAIL · pageerrors 0 / consoleErrors 0 · 스크린샷 저장.
+
+## 26. 37차 — 정밀 송구 상하 반전 수정 · 3D 타깃 존 대폭 확대 (v0.35)
+
+> 작업 전 백업: git 태그 `v0.34-stable`(5ac6069) 그대로 보존 · 작업 후 `/workspace/backups/baseball-3d_37th_stable`. 수정 범위: `engine/scene-sync.js`(`syncAimZone`) · `engine/rtts-defense.js`(`rttsAimRmax` · `rttsAimZoneFrame` Rw 캡) · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`.
+
+### 유진님 제보
+- `"그 정밀송구 왜 상하 대칭에대가 존나 작아서 안보여"` (2026-12-30 13:45 · 라이브 v0.34 `5ac6069`).
+
+### 근본 원인 3건
+1. **상하 반전 — `engine/scene-sync.js` `syncAimZone()` 조준점 3D 위치**
+   - 조준 입력 `rttsAimVec()` 은 화면 기준 2D 좌표(`ix +오른쪽 · iy +아래쪽` · `W/↑ = iy -1 · S/↓ = iy +1 · D/→ = ix +1 · A/← = ix -1`, 조이스틱 `S.rttsJoy.x/y` 도 화면 오른쪽/아래쪽 +, `rttsAimPointer` 도 `clientY - sy`).
+   - 그런데 `rttsAimZoneFrame()` 의 `uv` 는 `projectToScreen(C + uv)` 가 `sy` 보다 작으면(화면 위) 그대로인 **화면 위 벡터**다. `syncAimZone()` 이 조준점을 `C + rv*ax*Rw + uv*ay*Rw` 로 계산해 **위로 밀면(ay -) 조준점이 화면 아래로, 아래로 밀면 위로** 움직였다.
+   - 수정: `C + rv*ax*Rw − uv*ay*Rw` (세 성분 모두 `- fr.uv * am.ay * fr.Rw`). 포인터도 같은 식을 쓰므로 함께 정상화(가리키는 곳 = 조준점).
+2. **3D 타깃 존이 너무 작음 — `engine/rtts-defense.js` `rttsAimRmax()` · `rttsAimZoneFrame()` 의 `Rw` 상한**
+   - `rttsAimRmax() = 64 * clamp(min(W,H)/620, 0.82, 1.35)` → 모바일 390 52.5px · 데스크톱 1280×720 74.3px.
+   - 게다가 `Rw = clamp(Rpx/pxPerM, 0.40, 1.65)` 가 원거리 송구에서 세계 반지름을 1.65m 로 자르는 바람에 실제 화면 반경은 SS→1B 에서 모바일 세로 39.4px · 가로 19.3px · 데스크톱 37.0px, (SS→Home 34.5m) 36.0/17.6/33.8px 로 줄어 점처럼 보였다.
+   - 수정: `rttsAimRmax() = clamp(min(W,H) * 0.22, 82, 140)` → 모바일 세로·가로 390 **85.8px**(짧은 변의 22%) · 데스크톱 1280×720 **140px**. `Rw` 상한 **1.65 → 26m** (존 메시는 `depthTest:false` 가산 오버레이라 세계 크기가 커도 화면에는 같은 크기로 그려진다).
+   - 조준점 `dotR = clamp(Rw*0.085, 0.04, 0.28)` → `Math.max(0.04, Rw*0.085)` (상한 0.28 이 원거리에서 조준점을 3px 로 줄이던 것 제거 — 화면 반경 `0.085×Rpx` ≈ 7~12px 일정).
+   - 커진 면적에 맞춰 `disc` 불투명도 0.10/0.14 → **0.08/0.11**(+0.04 pulse) · `goldDisc` 0.30/0.52 → **0.24/0.38**(+0.12 pulse) 로 살짝 낮춰 화면이 하얗게 타지 않게 함(링·테두리 불투명도는 그대로).
+3. **3D 존 가로 찌그러짐 — `syncAimZone()` `makeBasis(rv, uv, nv)` 반사 기저**
+   - 시뮬 좌표는 `worldGroup.scale.x = -1` 미러 때문에 수치상 왼손계: `rv × uv = -nv` → `makeBasis(rv, uv, nv)` 는 det=-1(반사) 행렬이고 `Quaternion.setFromRotationMatrix()` 가 잘못된 회전을 만들었다. 그래서 3D 존이 **가로로 눌린 타원**으로 보였다(실측: 2루행 rx 47.4 vs ry 77.2px · 1루행 rx 16.3 vs ry 38.3px).
+   - 수정: 제3축을 `-nv` 로 뒤집어 `makeBasis(rv, uv, -nv)` (det=+1 정상 회전). 링·원판은 `DoubleSide` 라 법선 부호는 무관하고 평면은 `rv-uv` 그대로.
+
+### 변경 전 → 후 (실측 화면 반경, 3D 메시 투영 rx×ry)
+| 송구 | 390×844 세로 | 844×390 가로 | 1280×720 데스크톱 |
+|---|---|---|---|
+| SS→1B (v0.34) | rx 39.4 (Rpx 39.4) | rx 19.3 | rx 37.0 |
+| SS→1B (v0.35) | **rx 86.4 · ry 88.9** | **rx 86.6 · ry 88.8** | **rx 141.1 · ry 144.9** |
+| 3B→1B (v0.35) | rx 86.3 · ry 88.8 | rx 86.5 · ry 88.8 | rx 141.0 · ry 144.8 |
+| CF→Home (v0.35) | rx 86.1 · ry 88.6 | rx 86.2 · ry 88.5 | rx 140.6 · ry 144.4 |
+
+### 방향 실측 (SS→1B · KBO · 0.2초 입력 후 조준점 `projectToScreen` 이동, 1280×720)
+| 입력 (3뷰포트 공통 방향) | 390×844 Δx / Δy | 844×390 Δx / Δy | 1280×720 Δx / Δy | 판정 |
+|---|---|---|---|---|
+| W / ↑ / 조이스틱 위 | +0.22 / **−19.93** | −0.10 / **−19.88** | +0.18 / **−32.50** | 위 ✓ |
+| S / ↓ / 조이스틱 아래 | −0.22 / **+19.89** | +0.10 / **+19.92** | −0.18 / **+32.44** | 아래 ✓ |
+| A / ← / 조이스틱 왼쪽 | **−19.44** / 0.00 | **−19.55** / 0.00 | **−31.85** / 0.00 | 왼쪽 ✓ |
+| D / → / 조이스틱 오른쪽 | **+19.24** / 0.00 | **+19.14** / 0.00 | **+31.28** / 0.00 | 오른쪽 ✓ |
+
+- 3뷰포트 × 12입력 = 36건 전수 일치 · **상하 반전 0건**. 포인터: 존 중심 +0.5R/+0.35R 지점을 가리키면 조준점도 그 지점(±3px)으로 이동.
+- HUD·하단 버튼(3루/2루/1루/홈/다이빙/조이스틱)·안내 pill 겹침 0 · 화면 밖 잘림 0 (9조합 전수) · pageerrors 0 / consoleErrors 0.
+
+### 검증 — `python3 /workspace/tmp/task37/verify37.py`
+- ① 정적: esprima 0 · scope_check 0 · 패치노트 v0.35 최상단(v0.34 latest 해제) · `index.html` v0.35 · 소스 불변식(36차 `RTTS_DEF_TUNE` 3행 · `PRECISE_THROW_TS 0.16` · `rttsAssistTarget` null · 시그니처 폼 · 송구 8종 · 스파크 0 · 34/35차 유지).
+- ② 방향: 키보드 8입력 + 조이스틱 4입력 × 3뷰포트 36건 + 포인터 2건 — 화면 투영 이동 방향 100% 일치(상하 반전 0).
+- ③ 크기: SS→1B · 3B→1B · CF→Home × 3뷰포트 9조합 실측 `Rpx` = `rttsAimRmax()` · 메시 투영 rx/ry 둥근 원 비율 0.94~1.07 · 화면 안 · HUD 겹침 0 · pill 겹침 0.
+- ④ 회귀: 36차 튜닝 11개 수치 · 실제 포구 경계(±0.03m) · `rttsAssistTarget() === null` · 자동 발사 없음 · 수동 확정 → `verify36_adapted37.py` PASS 79 · FAIL 0 · `verify17_fly.py` FAILS 0.
+- 결과: `verify37.py` **PASS 162 · FAIL 0** · 링 픽셀 밝기(반경 Rpx 원 254/251/252 vs 바깥 1.16R 102/94/97).
+- ⑤ 스크린샷: `/workspace/tmp/task37/shots/aim37_mobile_port_390.png` · `aim37_mobile_land_844.png` · `aim37_ss_1b_1280.png` (링 픽셀 밝기로 실제 그려진 반경 확인).
