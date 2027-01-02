@@ -14,7 +14,7 @@
 
 const SIG_FORMS_VERSION = "v0.31";
 const SIG_DEG = Math.PI / 180;
-const SIG_ARM0_ELEV_DEG = 71.6;   // 기본 704b38e 릴리스(0.80) 순간 어깨→손 고도(몸통 로컬) — 기본 포즈는 여기서 출발
+const SIG_ARM0_ELEV_DEG = 17.4;   // 95차(v0.92): 기본 투구폼(실측 생체역학 재구성) 릴리스(0.80) 순간 어깨→손 고도(몸통 로컬) = atan2(0.1651, hypot(0.5179, 0.088)) — 기본 포즈는 여기서 출발(구 93차 704b38e는 71.6)
 const SIG_SIDE0_CM = 30;          // 기본 릴리스 좌우 기준(cm)
 const SIG_SIDE_SHIFT_K = 0.12;    // releaseSideCm 1cm당 몸통 로컬 x 이동(m) — 1.8m 모델 스케일
 
@@ -154,7 +154,7 @@ function sigBatterForm(id) {
 }
 
 const _SIG_PITCH_CACHE = {};
-const _SIG_PITCH_ZERO = { id: "default", active: false, armAngleDeg: SIG_ARM0_ELEV_DEG, targetReleaseY: 1.7276, releaseSideCm: SIG_SIDE0_CM, sideShiftM: 0,
+const _SIG_PITCH_ZERO = { id: "default", active: false, armAngleDeg: SIG_ARM0_ELEV_DEG, targetReleaseY: 1.6174, releaseSideCm: SIG_SIDE0_CM, sideShiftM: 0,
   leanDeltaRad: 0, hipDeltaM: 0, reachScale: 1, liftDeltaM: 0, strideDeltaM: 0 };
 function sigPitcherForm(id, armAngleDeg, releaseHeightCm, releaseSideCm) {
   const f = SIG_PITCHER_FORMS[id] ? SIG_PITCHER_FORMS[id] : SIG_PITCHER_FORMS.default;

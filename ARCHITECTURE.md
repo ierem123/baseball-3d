@@ -3207,3 +3207,60 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 - **캡처 (`shots94.py` → `shots/`, Android UA·터치·DPR2)**: `before94_p_390.png` vs `after94_p_390.png`(투수 390×844) · `after94_bat_390.png` · `after94_rtts_p_390.png`(RTTS 투수) · `after94_360x780.png`(작은 안드로이드 폰) · `after94_rtts_ss_390.png` · `after94_career_p_390.png` · `after94_career_ss_390.png` · `after94_p_callout_390.png` · `after94_p_banner_390.png` · `after94_rtts_ss_toast_390.png` · `after94_*_360x780.png` · before 세트 동일. 모든 캡처 pageerrors 0.
 - **보호(93차 그대로)**: KBO 10구단·국가대표 유니폼 22세트 · 얼굴·모자 엠블럼·장비 디테일 · 92차 전신 움직임·투수 시점 뜬공 카메라 · 국제대회 4종 · 시즌 어워드 21종 · 스킬 트리 76노드 · 78차 머리 관통 제거 · 3D 프로야구 밸런스·물리 0-diff · 실명 0건.
 - **백업 · 릴리스**: 기준선 `v0.90`(56d7253) · **`/workspace/backups/baseball-3d_94th_stable`** · 커밋 + 태그 **`v0.91-stable`** · origin 푸시 · 미러 `kbo3d/kbo3d.github.io` 배포 · 라이브 3곳 HTTP 200 · v0.91 · 변경 파일 SHA-256 일치. 되돌리기는 `v0.90-stable`(56d7253) 또는 백업 폴더.
+
+## 83. 95차(v0.92) — 실측 생체역학 투구폼 완전 재구성 (골반 3축 · 다리 실제 구동 · 92차 분리각 클램프 제거 · `kfS` 연속 보간)
+
+> 사용자 요청: “던지는 폼 더 이상해졌거든? 일단 수정해봐 완전히 그 자료 찾아서 다시 구성해봐 다리 움직이게 엉덩이 고정되어 있지 말고” · “서칭 해서 해 글만 서칭하지 말고 네 맘대로 만들지마”
+> 근거 자료: `/workspace/tmp/pitch-biomech/pitch-biomech.json`(실제 투수 연속 사진 64프레임에서 직접 측정 — 7단계·20키프레임 전 채널 `hipsPos`·`hipsYaw/Pitch/Roll`·`torsoYaw/Lean/Roll`·`rearLeg`·`leadLeg`·`throwArm`·`gloveArm`) + `report.md`(원인 진단·문헌 대조·리그 기하 한계). 사진은 게임 저장소에 넣지 않는다(코드·문서만).
+
+### ① v0.91(93차 키 + 92차 클램프) 진단
+
+| 항목 | v0.91 실측 | 원인 |
+|---|---|---|
+| 분리각 FC / 최대 / MER / 릴리스 | 24.05° / 24.06° / 23.39° / 0.86° | 92차 `pitchSepSoft()` 상한 0.42 rad(24.1°)이 실측 51–56°를 깎음 |
+| 착지 시 골반 yaw | +9.4°(거의 정면) | 93차 키가 착지 전에 골반을 다 열어버림(실제는 30–55° 닫힘) |
+| 보폭 | 0.770 m (신장 43.5%) | 93차 키 0.73 m — 문헌 65–85%의 절반 |
+| 리드 레그 리프트 | 앞 고관절 굴곡 46.7°(앞무릎 111.9°지만 골반과 어긋남) | 리드발 x −0.076(글러브 쪽), 골반은 +97°(3루)를 봄 |
+| 골반 pitch/roll | 없음 | `hipMesh.rotation.set(0, yaw, 0)` · 고관절 = yaw·병진만 |
+| 보간 | `kf()` (a≤0.85) | 키마다 도함수 0 — 골반 yaw 키 6개를 지나며 0.34 s 동안 6번 멈칫 |
+| 골반 전진 | 0.363 m · 최고 2.0 m/s | 설계 0.705 m · 4.0 m/s |
+
+### ② 구현 (`engine/poses-anim.js` · `engine/gameplay-sim.js` · `data/signature-forms.js`)
+
+- **`pitchSepSoft()` 제거**: `PITCH_SEP_KNEE/PITCH_SEP_MAX` 삭제, `torsoYaw = kfP(a, PITCH_TORSO_YAW)` 그대로. `PITCH_BELT_BLEND = 0.35` 유지.
+- **보간 통일**: `function kfP(t, keys) { return kfS(t, keys); }` — 0.00~2.20 전 구간 PCHIP(키를 관통하는 C1·키 값은 그대로 → 릴리스 손 좌표 계약 불변). `KF_PITCH_G0/G1` 삭제.
+- **골반 3축**: 새 키 `PITCH_HIPS_PITCH`(5→15→4°) · `PITCH_HIPS_ROLL`(0→−4→+4→2°) · `poseTorso(rig, …, hipsYaw, beltBlend, hipsPitch, hipsRoll)` — `hipMesh` 는 Euler YXZ 쿼터니언, `beltGroup` 은 골반↔가슴 사이 35% 블렌드(YXZ). `poseHipsAndLegs(rig, …, legSpread, hipsPitch, hipsRoll)` — 고관절 = `hip + R_pelvis·(±0.092, 0, 0)` (R = Ry(yaw)Rx(pitch)Rz(roll)). 새 인자를 생략하면 기존 공식 그대로 → 다른 포즈 0-diff.
+- **20키프레임 이식**: `a = t`(t≤0.80) / `0.80+(t−0.80)/0.20×0.52`(t>0.80 → 1.32). 회복 구간 a 1.32→2.20 은 94차 회복 키 궤적 모양을 유지하며 새 끝(1.32)·새 시작(2.20≡0.00) 자세로 모프(힌트는 골반 정면 방향으로 재계산, 발 y 는 클리트 지면 클리어런스로 보정).
+- **뒷발 루버 피벗 보정**: 실측 발 pitch(FC 60°·MER 82°)를 유지하면 클리트 발끝(0.212 m)이 최대 −6.7 cm 지면 아래로 들어가므로 발목 높이를 클리트 기하(SHG.cleat/cleatToe/sole 타원체)에 맞춰 상향 — 최저점 −0.004 m(서 있는 세트 자세와 동일) → 전 구간 지면 관통 0.
+- **`pitcherReleaseHand()`**: `kf` → `kfP`(=kfS), 클램프 제거 — `posePitcher(0.80)` 과 같은 키·보간·순서.
+- **`PITCH_PREVIEW = { x0: -0.2117, y0: 1.8824, z0: 17.1534 }`** — 실측 `pitcherReleasePoint()` 와 오차 0.00004 m.
+- **`PITCH_BREAK_T2K = 1.0633`** — 릴리스 z 17.6803→17.1534 로 비행시간 T 가 −3.0% 줄어 꺾임(0.125·a·T²)이 −6%로 줄지 않도록 `PITCH_BOOK` 의 ax/ay 에 곱한다(67차 Statcast 비율은 그대로, 꺾임 cm 는 v0.91 과 동일).
+- **시그니처 폼 상수**: `SIG_ARM0_ELEV_DEG` 71.6→**17.4**(새 기본 폼 릴리스 순간 어깨→손 고도) · `_SIG_PITCH_ZERO.targetReleaseY` 1.7276→**1.6174** — 5종 폼의 팔 각도·릴리스 높이 계약 유지.
+- `rig._pitchPose` 에 `hipsPitch · hipsRoll` 추가(검증용 스냅샷 · 렌더·판정 영향 0).
+
+### ③ 20키프레임 요약 (a = t, 릴리스 0.80)
+
+| t | 이벤트 | hipY/hipZ | 골반 yaw / pitch / roll | 몸통 yaw / lean / roll | 분리 | 앞무릎 | 뒷무릎 | 앞발 (x,y,z) | 뒷발 (x,y,z·pitch°) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.00 | 세트 | 0.915 / 0.055 | +86° / 5° / 0° | +86° / 5° / 0° | 0° | 45.6° | 46.2° | (−0.06, 0.085, 0.23) | (0.14, 0.085, −0.045·0°) |
+| 0.34 | 최고 무릎높이 | 0.985 / −0.020 | +101° / 5° / −3° | +106° / 1° / −1° | 5° | **110.0°** | 56.3° | (0.46, 0.63, 0.02) | (0.14, 0.1855, −0.045·35°) |
+| 0.60 | FOOT CONTACT | 0.830 / 0.605 | +45° / 11° / 2° | +96° / 9° / 1° | **51°** | **46.1°** | 50.1° | (0.05, 0.085, 1.03) | (0.138, 0.237, −0.015·60°) |
+| 0.64 | 최대 분리 | 0.818 / 0.668 | +27° / 12° / 3° | +83° / 11° / 3° | **56.2°** | 53.8° | 41.3° | 〃 | (0.14, 0.2397, 0.02·62°) |
+| 0.762 | MER | 0.868 / 0.746 | −19° / 15° / 4° | −6° / 22° / 21° | 13° | 40.4° | 62.6° | 〃 | (0.15, 0.335, 0.229·82°) 공중 |
+| 0.80 | BALL RELEASE | 0.878 / 0.760 | −21° / 12° / 3° | −26° / 33° / 20° | −5° | **38.2°** | 77.9° | 〃 | (0.155, 0.39, 0.297·80°) 공중 |
+| 1.00 | 팔로우스루 끝 | 0.900 / 0.790 | −23° / 4° / 2° | −66° / 60° / 7° | −43° | 48.5° | 98.1° | 〃 | (0.06, 0.085, 0.549) 앞 착지 |
+
+- 보폭 **1.045 m = 신장 58.7%** · 골반 전진 0.705 m(최고 4.21 m/s @0.573) · 뒷발 토오프 t 0.738 · 뒷발 최고 0.44 m.
+- 각속도(windupDur 0.90): 골반 **595.3°/s @0.661** → 몸통 **1065.7°/s @0.710** = **55.1 ms** 시차.
+- 최대 다리 길이 L 0.8529 · R 0.8798(한계 0.888) · NaN 0 · 60fps 최대 무릎 각 점프 11.16°/frame(v0.91 11.9).
+
+### ④ 호환 · 보호 · 검증 (`tmp/task95/`)
+
+- **릴리스 계약**: 손 로컬 (0.2117, 1.6174, 1.2866) → 월드 (−0.2117, 1.8824, 17.1534) · releaseY 1.8824(v0.91 1.9926·z 17.6803, −0.527 m) · `pitcherReleaseHand` vs `posePitcher(0.80)` 오차 **0.000000 m**.
+- **미리보기·물리**: `PITCH_PREVIEW` 와 실측 오차 0.00004 m · `PITCH_BREAK_T2K 1.0633` — 꺾임 cm v0.91 과 동일(curve breakX 0.2746·breakY −0.6004 · 사용자 투구 미드플라이트 0.0254 m · T 0.4048→0.3926 s). perfect+ 투구 교차 오차 0.0070 m(v0.91 0.0077).
+- **시그니처 5종**: 탑 armSlot 106.6°·릴리스 2.065 m · 오버핸드 72.0°·2.045 · 로우3Q 26.8°·1.905 · 잠수함 −37.4°·1.235 — 릴리스 높이 계약 전부 v0.91 과 동일·전 구간 NaN 0.
+- **0-diff**: `batterPoseAt` 222점 · `poseFielder` 10자세 = 232 refs 100% 비트 동일. `verify17_fly.py` 8시나리오 0 FAIL. `probe93_uni.py` 22세트 누수 0 · hair 관통 0(−3.78 mm).
+- **검증 스크립트**: `probe95_pitch.py`(before/after 실측) · `probe95_flow.py`(미리보기·릴리스·궤적) · `shots95.py`+`compose95.py`(캡처·시트) · `verify95.py` · `verify17_fly.py` · `probe93_uni.py`.
+- **캡처**: `pitch95_rear_strip.png`(후면 7연속) · `pitch95_side_strip.png`(측면 7연속) · `cmp95_rear_v91_vs_v92.png`(BEFORE v0.91 vs AFTER v0.92 후면 3단) · `after_game_a800.png`(실제 투수 모드 프레이밍).
+- **성능**: `posePitcher` 4.77→6.23 µs/call.
+- **변경 파일**: `engine/poses-anim.js` · `engine/gameplay-sim.js` · `data/signature-forms.js` · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`(83장). 기준선 `v0.91`(86bd601) · 백업 `/workspace/backups/baseball-3d_95th_stable` · 커밋 + 태그 **`v0.92-stable`** · origin 푸시 · 미러 `kbo3d/kbo3d.github.io` 배포 · 라이브 3곳 HTTP 200 · v0.92 · SHA-256 일치.

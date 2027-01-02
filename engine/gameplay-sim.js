@@ -27,6 +27,11 @@ const PITCH_BOOK = {
   sweeper: { key: "sweeper", name: "스위퍼",   kmh: 132, ax: 15.0, ay: -10.0,  col: "#22d3ee" }    // 최종 보스 결정구 · 시안 일렉트릭
 };
 const PITCH_ORDER = ["four", "two", "slider", "curve", "change", "fork", "sweeper"];
+// 95차(v0.92): 실측 생체역학 투구폼으로 릴리스 지점이 마운드에서 더 앞(월드 z 17.6803→17.1534 m, 높이 1.9926→1.8824)으로 이동했다 —
+//   비행시간 T=(z0−PLATE_Z)/mps 가 −3.0% 줄어 같은 가속도로는 꾀임(0.125·a·T²)이 −6.0% 로 줄어든다.
+//   67차 Statcast 실측 비율(ax/ay)은 그대로 두고, 비행시간 제곱 비율 (17.4303/16.9034)² = 1.0633 을 곱해 꾀임(cm)을 v0.91 과 동일하게 유지한다(구속·존·ABS 판정 불변).
+const PITCH_BREAK_T2K = 1.0633;
+for (const _pbk in PITCH_BOOK) { PITCH_BOOK[_pbk].ax *= PITCH_BREAK_T2K; PITCH_BOOK[_pbk].ay *= PITCH_BREAK_T2K; }
 // ── 22차: 구종별 무브먼트 아이콘(구종 버튼) · 포수 사인(미트 리드) · 궤적 미리보기 ──
 const PITCH_MOVE_ICON = { four: "↑", two: "↘", slider: "→", curve: "⤵", change: "↓", fork: "⇊", sweeper: "⤻" };
 // 22차: 구종별 연출 색(미리보기 궤적·트레일과 동일 계열) — 포심 화이트-골드 · 투심 그린 · 슬라이더 시안 · 커브 블루 · 체인지업 에메랄드 · 포크 앰버 · 89차 스위퍼 시안 일렉트릭
@@ -212,7 +217,7 @@ function pitchPreviewParams(key) {
   const breakX = 0.125 * ax * T * T, breakY = 0.125 * ay * T * T;
   return { def: def, key: def.key, kmh: kmh, T: T, ax: ax, ay: ay, breakX: breakX, breakY: breakY, x0: x0, y0: y0, z0: z0 };
 }
-const PITCH_PREVIEW = { x0: -0.13, y0: 1.99, z0: 17.68 };   // 29차: 실측 릴리스 지점(pitcherReleasePoint() ≈ -0.13, 1.99, 17.68)과 일치 — 미리보기 점선이 실제 공 궤도 위에 그려진다
+const PITCH_PREVIEW = { x0: -0.2117, y0: 1.8824, z0: 17.1534 };   // 95차(v0.92): 실측 생체역학 폼의 릴리스 지점(pitcherReleasePoint() = −0.2117, 1.8824, 17.1534)과 일치 — 미리보기 점선이 실제 공 궤도 위에 그려진다 (구 v0.91: −0.13, 1.99, 17.68)
 function pitchPreviewPoint(pr, aimX, aimY, s, out) {
   const pv = (pr && typeof pr === "object") ? pr : pitchPreviewParams(pr);
   const T = pv.T, ax = pv.ax, ay = pv.ay;
