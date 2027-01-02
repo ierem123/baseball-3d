@@ -3811,3 +3811,91 @@ body.in-play .callout-sub, body.in-play .banner-sub { flex: 0 1 auto; min-width:
   .intl-card { padding: 8px 9px 9px; }
   .intl-flag { font-size: 20px; }
 }
+
+/* ══════════════ 94차(v0.91): 모바일 세로 상단 HUD 적층 정리 — 화면 가림 제거 · 기능 100% 보존 ══════════════ */
+/* ═════════════════════════════════════════════════════════════
+   94차: 핸드폰 세로 플레이(≤640px portrait)에서만 상단에 쌓이던 HUD를 2줄 + 초슬림 보조줄로 압축한다.
+   요청: “그 핸드폰에서 세로 플레이 할때 위에 쭈루룩 이것 저것 쌓인게 화면 가려서 불편하니까 수정해주고”
+   · 적용 범위는 @media (max-width: 640px) and (orientation: portrait) 뿐 — PC(1024×640 · 1280×720)·
+     태블릿·가로 폰(844×390)은 이 블록을 아예 만나지 않는다(0-diff).
+   · 1번째 줄: [점수·이닝] [타자|투수|수비 모드] [⏸] [🔊] [🏠 홈]  (30px)
+   · 2번째 줄: [BSO + 타자 성향/구속 배지 + 투수·타자 매치업] [주자 다이아] [FPS·품질 칩]  (~34px)
+     → 홈 버튼은 .status-row 에서 빠져 1번째 줄 오른쪽 끝(top-row padding-right 31px 자리)으로,
+       FPS·품질 칩은 2번째 줄 오른쪽 끝(status-row padding-right 78px 자리)으로 들어간다(둘 다 절대배치).
+   · top-extra(커리어 바 · 하이라이트 배지 · RTTS 바)는 flex-wrap 한 덩어리로:
+       - 자유 RTTS : [포지션 칩 9개] / [RTTS 스탯 | 정밀 송구·수비 난이도 칩]  (2줄)
+       - 커리어    : [커리어 바(진행 문구 전체)] / [RTTS 스탯 | 하이라이트 배지] / [정밀·난이도 칩]
+       (.rtts-bar 는 display:contents 로 자식들을 top-extra 의 flex 항목으로 올리고 order 로 줄을 맞춘다)
+   · 콜아웃·배너는 updateHUD 가 실측한 .top-ui/.top-extra bottom(var --callout-top)을 그대로 쓰므로
+     줄어든 HUD 바로 아래(약 6px)에 자동으로 붙는다 — FPS·품질 칩도 2번째 줄 안에 들어가 겹침 0.
+     RTTS 토스트는 JS 고정 +46px 대신 이 블록에서 --callout-top+22px(HUD+28px)로 덮어, 커리어 투수에서
+     존 상단(간격 47.8~52.6px)을 덮지 않게 한다.
+   · 실측(390×844 / 360×780): 상단 HUD 130→70 / 184→111 / 212→128 px (−40% ~ −46%) · 요소 겹침 0 ·
+     탭 가능 컨트롤 전부 hit-test ok · 존 상단 여유 37→70px(투수) · 10→94px(커리어 수비).
+   ═════════════════════════════════════════════════════════════ */
+@media (max-width: 640px) and (orientation: portrait) {
+  .top-ui { padding: calc(env(safe-area-inset-top, 0px) + 4px) 6px 0; gap: 3px; }
+  .top-row { gap: 3px; padding-right: 31px; }
+  .scorebug { height: 30px; border-radius: 9px; padding: 0 4px; }
+  .sb-chip { height: 13px; width: 3px; }
+  .sb-name { font-size: 9.5px; }
+  .sb-num { font-size: 17px; min-width: 13px; }
+  .sb-inn { padding: 0 3px; }
+  .sb-inn-main { font-size: 9px; }
+  .sb-inn-sub { font-size: 7.5px; }
+  .mode-tabs { padding: 1px; gap: 1px; border-radius: 8px; }
+  .mode-btn { min-height: 24px; min-width: 24px; padding: 0 5px; font-size: 10px; border-radius: 6px; }
+  .mode-btn.rtts-tab { font-size: 0; padding: 0 6px; letter-spacing: 0; }
+  .mode-btn.rtts-tab::after { content: "수비"; font-size: 10px; }
+  .icon-btn { width: 28px; height: 28px; font-size: 12px; border-radius: 9px; }
+  .home-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 5px); right: 6px; width: 28px; height: 28px; border-radius: 9px; font-size: 7.5px; gap: 0; }
+  .home-btn i { font-size: 12px; }
+  .status-row { gap: 4px; padding-right: 78px; }
+  .status-card { padding: 2px 6px; gap: 1px; border-radius: 9px; }
+  .bso-line { gap: 2px; }
+  .bso-line .lbl { font-size: 11px; width: 8px; margin-left: 1px; }
+  .dot { width: 6px; height: 6px; }
+  .pitch-badge { font-size: 9px; padding: 1px 5px; border-radius: 5px; max-width: 56%; }
+  .matchup { font-size: 8.8px; line-height: 1.25; }
+  .matchup .stam { width: 28px; height: 5px; }
+  .matchup .stam-pct { font-size: 9px; margin-left: 2px; }
+  .diamond-card { width: 34px; border-radius: 9px; }
+  .diamond { width: 26px; height: 26px; }
+  .diamond .base { width: 7px; height: 7px; border-radius: 1px; }
+  .diamond .b2 { top: 0; left: 9.5px; }
+  .diamond .b1 { top: 9.5px; right: 0; }
+  .diamond .b3 { top: 9.5px; left: 0; }
+  .diamond .home-plate { bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; }
+  .perf-tools, body.rtts-mode .perf-tools, body.career-run .perf-tools, body.career-run:not(.rtts-mode) .perf-tools {
+    top: calc(env(safe-area-inset-top, 0px) + 42px); right: 6px; gap: 3px;
+  }
+  .fps-chip { font-size: 8.5px; padding: 1px 4px; border-radius: 6px; }
+  .quality-chip { font-size: 8.5px; padding: 1px 5px; min-height: 22px; border-radius: 6px; }
+
+  .top-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; }
+  .top-extra:not(:has(> :not(.hidden))) { display: none; }   /* 전부 숨김(자유 타자·투수 모드)이면 빈 상자·간격 0 */
+  .top-extra > .career-bar { flex: 1 1 100%; order: 1; min-width: 0; min-height: 18px; padding: 1px 6px; border-radius: 7px; font-size: 9px; gap: 4px; }
+  .top-extra .career-bar .cb-league { padding: 0 4px; font-size: 8px; border-radius: 5px; }
+  .top-extra .career-bar .cb-prog { font-size: 8.5px; }
+  .top-extra > .hl-badge { flex: 0 1 auto; order: 2; min-width: 0; max-width: min(220px, 58vw); min-height: 18px; padding: 1px 5px; gap: 3px; border-radius: 7px; font-size: 9px; }
+  .top-extra .hl-badge .hl-star { font-size: 8px; }
+  .top-extra .hl-badge .hl-count { font-size: 10px; }
+  .top-extra .hl-badge .hl-line { font-size: 8.5px; }
+  .top-extra > .ps-badge { flex: 1 1 100%; order: 5; min-height: 18px; padding: 1px 6px; font-size: 9px; border-radius: 7px; }
+  .top-extra > .rtts-bar { display: contents; }
+  .top-extra .rtts-pos-row { flex: 1 1 100%; order: 0; gap: 2px; }
+  .top-extra .pos-chip { height: 20px; font-size: 10px; border-radius: 6px; }
+  .top-extra .rtts-stat { flex: 1 1 0; order: 3; min-width: 0; min-height: 16px; padding: 0 5px; font-size: 8.5px; border-radius: 6px; line-height: 1.25; gap: 4px; }
+  .top-extra .rtts-stat .rs-num { font-size: 10px; }
+  .top-extra .rtts-chips { flex: 0 0 auto; order: 4; gap: 3px; align-self: center; }
+  .top-extra .rtts-precise-chip, .top-extra .rtts-def-chip { font-size: 8px; padding: 1px 5px; }
+  body.career-run .top-extra .rtts-chips { flex: 1 1 100%; justify-content: flex-start; }
+  /* RTTS 토스트(정밀 송구 ON·OFF · 호수비 등)도 콜아웃 밴드 안(HUD+28px)으로: 기존 +46px 는 커리어 투수에서 존 상단을 덮었다 */
+  .rtts-toast, body.rtts-mode .rtts-toast { top: calc(var(--callout-top, calc(env(safe-area-inset-top, 0px) + 76px)) + 22px) !important; }
+  .top-shade { height: 132px; }
+}
+@media (max-width: 379px) and (orientation: portrait) {
+  .top-extra .rtts-stat { font-size: 8px; }
+  .top-extra .rtts-stat .rs-num { font-size: 9.5px; }
+  .top-extra .rtts-precise-chip, .top-extra .rtts-def-chip { font-size: 7.5px; }
+}

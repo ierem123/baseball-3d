@@ -3128,3 +3128,82 @@ CSS 2건 (HTML/JS 어디에도 등장하지 않는 셀렉터): `.dock-top`(1줄)
 
 - **보호(92차 그대로)**: 투수 엉덩이↔상체 소프트 상한(`pitchSepSoft` 0.42 rad · 벨트 35% 블렌드) · 동작 크로스페이드 · 관성 기울기 · 대기 생동감 · 투수 시점 뜬공 카메라 상한 · 77~78차 머리 관통 제거 · 국제대회 4종·국가대표 로스터·병역 특례 · 시즌 어워드 21종 · 스킬 트리 76노드 · 3D 프로야구 밸런스/물리 0-diff · 실명 0건.
 - **릴리스**: 기존 `v0.89-stable`(3831ddf) 태그는 그대로 · `/workspace/backups/baseball-3d_92nd_stable` 보존 + **`/workspace/backups/baseball-3d_93rd_stable`** 백업 · 커밋 + 태그 **`v0.90-stable`** · origin 푸시 · 미러 `kbo3d/kbo3d.github.io` 배포 · 라이브 3곳 HTTP 200 · v0.90 · SHA-256 일치. 되돌리기는 `v0.89-stable`(3831ddf) 또는 위 백업 폴더.
+
+
+## 82. 94차(v0.91) — 모바일 세로 상단 HUD 적층 정리 (화면 가림 제거 · 기능 100% 보존)
+
+> 사용자 요청: “그 핸드폰에서 세로 플레이 할때 위에 쭈루룩 이것 저것 쌓인게 화면 가려서 불편하니까 수정해주고”
+> `assets/styles.css` 맨 끝에 `@media (max-width: 640px) and (orientation: portrait)` 블록 **1개만 추가** (JS·HTML 0줄 · 연출·물리 0-diff) · PC(1024×640 · 1280×720) · 모바일 가로(844×390)는 이 블록을 만나지 않아 **0-diff** · 상단 HUD **130→70px(bat/pitch, −46%)** · **184→111px(RTTS, −40%)** · **212→128px(커리어, −40%)** · 요소 겹침 0 · 잘림 0 · 탭 컨트롤 hit-test 전부 ok.
+
+### ① BEFORE 실측 (`tmp/task94/probe94_hud.py` → `hud_before.json`)
+
+- 측정: 6 시나리오(`bat` 자유 타자 · `pitch` 자유 투수 · `rttsP`/`rttsSS` 자유 RTTS 포지션 P·SS · `careerP`/`careerSS` 커리어(고교 1년차, `body.career-run.rtts-mode`) 를 결정론으로 세우고 `.top-ui`·`#perf-tools` 등 모든 HUD 요소의 rect · 상호 겹침(px²) · 텍스트 잘림 · `elementFromPoint` hit-test · 3D 앵커(존·투수·타자·전광판) 투영 가림 · `--callout-top` 밴드를 기록.
+
+| 뷰포트 | 시나리오 | 상단 HUD | 존 상단 여유 | HUD 요소 겹침 | 잘림 |
+|---|---|---|---|---|---|
+| 390×844 | bat / pitch | 130px (15.4%) | 251 / **36.9px** | 0 | 0 |
+| 390×844 | rttsP / rttsSS | 184px (21.8%) | 57.5 / 39.7px | **1,547px²** (rttsBar↔perfTools) | 0 |
+| 390×844 | careerP / careerSS | 212px (25.1%) | 29.5 / **10.4px** | 1,365px² | 1 (커리어 바 진행 문구) |
+| 360×780 | bat / pitch | 130px (16.7%) | 222.1 / 32.1px | 0 | 0 / 1 |
+| 360×780 | rttsP / rttsSS | 184px (23.6%) | 52.7 / 22.7px | 1,547px² | 1 / 0 |
+| 360×780 | careerP / careerSS | 212px (27.2%) | 24.7 / **−6.5px(가림)** | 1,365px² | 2 / 1 |
+
+- 적층 내용(390): `.top-row` 40px(점수판 38 · 모드 탭 34 · ⏸/🔊 32) + `.status-card` 47.5px(BSO 줄 18 + 매치업 13.5, 패딩 10) + `.diamond-card` 52px + `.home-btn` 38px + `.top-extra`(커리어 바 25 · 하이라이트 배지 22 · RTTS 포지션 칩 26 · 스탯 22.5 · 칩 19) + `#perf-tools` 24px(`top: safe+106px`, 2번째 줄 밖).
+- 토스트 밴드 문제: `--callout-top` = HUD bottom+6 이지만 `#perf-tools` 가 그 밖(106~130px)을 차지 → **배너가 FPS·품질 칩과 겹침 799.8 + 429.2px²**(360 bat 911.4 + 348px²) · 콜아웃 gap −22.7px · RTTS/커리어에선 콜아웃·배너·토스트가 존 상단·타자 머리를 덮음.
+
+### ② 새 상단 2줄 (`.top-ui` — 390×844 기준)
+
+| 줄 | 내용 | 높이 |
+|---|---|---|
+| 1 | `[점수·이닝]` `.scorebug` 38→**30px**(`.sb-num` 21→17 · `.sb-name` 11→9.5 · `.sb-inn-main` 9 · `sub` 7.5) · `[타자|투수|수비]` `.mode-btn` 34→**24px**(`rtts-tab` 은 `font-size:0` + `::after "수비"` — 가로 HUD 와 같은 축약) · `[⏸] [🔊]` `.icon-btn` 32→**28px** · `[🏠]` `.home-btn` 38→**28px**(1번째 줄 오른쪽 끝으로 이동) | 30px |
+| 2 | `.status-card` 패딩 5px 8px→**2px 6px** · gap 4→1: `[BSO .lbl 13→11px · .dot 7→6px · .pitch-badge 11→9px]` + `[.matchup 9.4→8.8px · 체력바 28×5 · % 9px]` · `[주자 다이아]` `.diamond-card` 52→**34px**(`.diamond` 40→26 · base 9.5→7) · `[FPS · 품질]` `.fps-chip`/`.quality-chip` 11→**8.5px**(품질 칩 `min-height` 24→22) | 33px |
+
+- **홈 버튼**: `.home-btn { position:absolute; top: calc(safe+5px); right: 6px; width:28px; height:28px }` — `.top-ui` 가 `position:absolute` 라 기준은 `.top-ui`. flex 흐름에서 빠지므로 `.top-row { padding-right: 31px }` 로 1번째 줄 오른쪽에 28+3px 자리를 비워 둔다(390: scorebug 6..195.6 · modeTabs 198.6..291 · ⏸ 294..322 · 🔊 325..353 · 🏠 356..384).
+- **FPS·품질 칩**: `#perf-tools, body.rtts-mode #perf-tools, body.career-run #perf-tools… { top: calc(safe+42px); right: 6px; gap: 3px }`(기존 106 / rtts 160 / career 188px 규칙을 모두 덮음) → 2번째 줄(y 37..70) 오른쪽 끝에 세로 중앙 정렬. flex 흐름 자리는 `.status-row { padding-right: 78px }` 로 확보(390: status-card 6..268 · 다이아 272..306 · 칩 314..384, worst 폭 73px 여유 5px). **칩이 `.top-ui` 안(높이 70px)에 들어오므로 콜아웃·배너 밴드가 칩을 침범하지 않는다.**
+
+### ③ 보조줄 `.top-extra` — flex-wrap + order
+
+- 기본(데스크톱·가로)은 `display: contents` 로 `.top-ui` 컬럼에 그대로 쌓이던 것을, 세로에서만 `display:flex; flex-wrap:wrap; align-items:center; gap:2px 4px` 로 바꾸고 `.rtts-bar { display: contents }` 로 자식 3개(`#rtts-pos-row` · `#rtts-stat` · `.rtts-chips`)를 항목으로 올린다(pointer-events 는 각 자식의 기존 `auto/none` 그대로, `.hidden{display:none!important}` 가 우선).
+- `order`: `#rtts-pos-row` 0 · `.career-bar` 1 · `.hl-badge` 2 · `#rtts-stat` 3 · `.rtts-chips` 4 · `.ps-badge` 5.
+  - **자유 RTTS**: `[포지션 칩 9개 flex 1 1 100%]`(26→**20px**, gap 2) → `[#rtts-stat flex 1 1 0 · 10→8.5px, 패딩 0 5px, min-height 16]` + `[.rtts-chips flex 0 0 auto · 9.5→8px]` 한 줄.
+  - **커리어(`body.career-run`)**: `[커리어 바 flex 1 1 100% · 25→18px, 폰트 9px, cb-league 8px, cb-prog 8.5px — 진행 문구가 390·360 모두 전체 표시]` → `[#rtts-stat | ⭐ 하이라이트 배지(22→18px, 폰트 9px, max-width min(220px,58vw), hl-line 8.5px — 길면 말줄임)]` → `[.rtts-chips flex 1 1 100% 왼쪽 정렬]`.
+  - 가을야구 `.ps-badge` 는 `flex 1 1 100%; order 5` 로 맨 아래 한 줄.
+- 보조줄이 전부 숨김인 자유 타자·투수 모드: `.top-extra:not(:has(> :not(.hidden))) { display: none }` → 빈 상자와 3px 간격까지 0 (70px = 4 + 30 + 3 + 33).
+- 좁은 폰(≤379px) 보정: `#rtts-stat` 8px · `.rs-num` 9.5px · 정밀/난이도 칩 7.5px (360에서 스탯 131px + 칩 181px = 312px ≤ 348px 여유 36px).
+
+### ④ 콜아웃·배너·토스트 밴드 — 스크립트 무변경으로 자동 추적
+
+- `updateHUD()` 가 `document.querySelectorAll(".top-ui, .top-extra")` 의 `getBoundingClientRect().bottom` 을 재 `--callout-top · --banner-top`(HUD+6) · `--rtts-toast-top · --metrics-top`(HUD+46) 를 documentElement 에 넣는다 — 세로에서는 `.top-extra` 가 실제 박스를 가지므로 보조줄 끝까지 HUD 로 잡힌다.
+- 390 AFTER: `--callout-top` **105→76px**(bat/pitch) · **183→117px**(RTTS) · **209→134px**(커리어). 콜아웃·배너는 HUD 아래 **6.0~7.8px**, RTTS 토스트는 **HUD+28px**(CSS 에서 `top: calc(var(--callout-top) + 22px) !important` 로 덮어씀 — JS 고정 +46px 는 커리어 투수에서 존 상단까지 6px 모자라 덮었음) → HUD·칩 겹침 **0px²**, 존·타자 앵커 가림 **0건**. 토스트는 `.rtts-toast` 기본 `translate(-50%,-4px)` 전환 중 측정이라 probe 값은 24.7~24.8px.
+
+### ⑤ AFTER 실측 (`hud_after.json`)
+
+| 뷰포트 | 시나리오 | BEFORE → AFTER | 감소 | 존 상단 여유 B→A |
+|---|---|---|---|---|
+| 390×844 | bat | 130 → **70px** (15.4→8.3%) | **−46.2%** | 251 → 311px |
+| 390×844 | pitch | 130 → **70px** | **−46.2%** | 36.9 → **70.1px** |
+| 390×844 | rttsP | 184 → **111px** (21.8→13.2%) | **−39.7%** | 57.5 → 69.6px |
+| 390×844 | rttsSS | 184 → **111px** | **−39.7%** | 39.7 → **112.7px** |
+| 390×844 | careerP | 212 → **128px** (25.1→15.2%) | **−39.6%** | 29.5 → 52.6px |
+| 390×844 | careerSS | 212 → **128px** | **−39.6%** | 10.4 → **94.4px** |
+| 360×780 | bat / pitch | 130 → **69px** (16.7→8.8%) | **−46.9%** | 222.1/32.1 → 283.1/**65.3px** |
+| 360×780 | rttsP / rttsSS | 184 → **110px** (23.6→14.1%) | **−40.2%** | 52.7/22.7 → 64.8/**96.7px** |
+| 360×780 | careerP / careerSS | 212 → **127px** (27.2→16.3%) | **−40.1%** | 24.7/**−6.5** → 47.8/**78.5px** |
+
+- 겹침 0(390·360 전 시나리오) · 텍스트 잘림 **0**(BEFORE 390 커리어 1 · 360 5) · hit-test 대상(일시정지·소리·홈·품질·FPS·모드 3버튼·포지션 칩 9개·정밀 송구 토글·RTTS 스킵) 전부 `ok` · pageerrors 0 · consoleErrors 0.
+- 모바일 에뮬레이션(`--mobile`: Android UA · has_touch · DPR 2 → `body.is-phone` · 회전 버튼 표시) 390×844 6 시나리오도 동일 결과.
+- **투수 모드 카메라 연동**: `pitchAnchors()` 가 `--callout-top` 을 읽어 존을 HUD 아래에 앉히므로 HUD 가 얇아진 만큼 존·타자·투수가 화면 위쪽에 더 크게 프레이밍된다(390 pitch 존 상단 166.9→140.1px — 가려짐이 아니라 구도 개선 · 자유/커리어 투수 동일). 가로·PC 는 HUD 높이가 그대로라 카메라도 그대로.
+- `.top-shade` 200→132px (세로 위쪽 어두운 그라데이션 축소).
+
+### ⑥ 0-diff — PC · 모바일 가로 (`hud_before.json` vs `hud_after.json`)
+
+- 1024×640 · 1280×720 · 844×390 전 시나리오: 새 규칙이 `(max-width: 640px) and (orientation: portrait)` 밖이라 아무 규칙도 대치하지 않는다.
+- 실측 비교(동적 요소 제외): `topRow · scorebug · modeTabs · pause · sound · statusRow · statusCard · bsoLine · pitchBadge · matchup · diamondCard · homeBtn · topExtra · careerBar · hlBadge · rttsBar · rttsPosRow · rttsStat · rttsChips · preciseChip · defChip · qualityChip · dockBat · dockPitch · rttsPad · rotBtn · topShade · fx` **rect 완전 동일** · 상단 HUD 높이 130 / 184 / 40px 동일 · 3D 앵커(존·투수·타자) 투영 동일. 콜아웃 등장 애니메이션 ±0.1px·FPS 숫자 폭(36↔41px)은 측정 시점 차이(동적).
+
+### ⑦ 보존 · 검증 · 캡처 · 릴리스 (`tmp/task94/`)
+
+- **기능 100% 보존**: 점수·이닝·공수 / BSO 점 7개 / 타자 성향·구종+구속 배지 / 투수·타자 매치업(ERA·체력바 %·타율) / 주자 다이아 3루 / 홈 / 일시정지 / 음소거 / 모드 전환(타자·투수·수비) / FPS 표시 전환 탭 / 품질 전환 탭 / 커리어 바 / 하이라이트 배지(타석·수비·투수 SP·RP·CP) / RTTS 포지션 칩 9개 / 처리·실책·병살 스탯(탭 → 수비 성적 카드) / 정밀 송구 ON·OFF 토글 / 수비 난이도 칩 / 가을야구 배지 / 지표·구속 결과 칩(도크 위 유지).
+- **검증 (`verify94.py`)**: esprima 0(전 .js 28개 + index 인라인 2블록) · `scope_check` 0 · 코드 diff `new THREE.` 0줄 · `verify17_fly.py` 8시나리오 0 FAIL · 실명 0건 · 패치노트 v0.91 · index v0.91 · ARCHITECTURE 82장 · 변경 파일 4개(`assets/styles.css` · `data/patch-notes.js` · `index.html` · `ARCHITECTURE.md`).
+- **캡처 (`shots94.py` → `shots/`, Android UA·터치·DPR2)**: `before94_p_390.png` vs `after94_p_390.png`(투수 390×844) · `after94_bat_390.png` · `after94_rtts_p_390.png`(RTTS 투수) · `after94_360x780.png`(작은 안드로이드 폰) · `after94_rtts_ss_390.png` · `after94_career_p_390.png` · `after94_career_ss_390.png` · `after94_p_callout_390.png` · `after94_p_banner_390.png` · `after94_rtts_ss_toast_390.png` · `after94_*_360x780.png` · before 세트 동일. 모든 캡처 pageerrors 0.
+- **보호(93차 그대로)**: KBO 10구단·국가대표 유니폼 22세트 · 얼굴·모자 엠블럼·장비 디테일 · 92차 전신 움직임·투수 시점 뜬공 카메라 · 국제대회 4종 · 시즌 어워드 21종 · 스킬 트리 76노드 · 78차 머리 관통 제거 · 3D 프로야구 밸런스·물리 0-diff · 실명 0건.
+- **백업 · 릴리스**: 기준선 `v0.90`(56d7253) · **`/workspace/backups/baseball-3d_94th_stable`** · 커밋 + 태그 **`v0.91-stable`** · origin 푸시 · 미러 `kbo3d/kbo3d.github.io` 배포 · 라이브 3곳 HTTP 200 · v0.91 · 변경 파일 SHA-256 일치. 되돌리기는 `v0.90-stable`(56d7253) 또는 백업 폴더.
